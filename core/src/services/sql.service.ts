@@ -41,7 +41,7 @@ export class SqlService {
         }
     }
 
-    public executeQuery(query: string): { success: boolean; data?: any[]; error?: string } {
+    public executeQuery(query: string): { success: boolean; data?: Record<string, unknown>[]; error?: string } {
         // 1. Guardrails: Prevent destructive commands
         const forbiddenPattern = /\b(DROP|DELETE|UPDATE|INSERT|ALTER|TRUNCATE|GRANT|REVOKE|REPLACE|CREATE)\b/i;
         if (forbiddenPattern.test(query)) {
@@ -49,31 +49,26 @@ export class SqlService {
         }
 
         try {
-            // 2. Execution with timeout (simulated by better-sqlite3's synchronous nature, 
-            // but we can wrap in a Promise with race if needed for strict timeout. 
-            // better-sqlite3 is fast enough for small in-memory DBs usually).
-            // For strict timeout, we might need a separate process or worker, but for this demo:
-
             const stmt = this.db.prepare(query);
 
             // 3. Row Limit
-            const results = stmt.all();
+            const results = stmt.all() as Record<string, unknown>[];
             if (results.length > 50) {
                 return { success: true, data: results.slice(0, 50), error: 'Result truncated to 50 rows.' };
             }
 
             return { success: true, data: results };
-        } catch (error: any) {
-            return { success: false, error: error.message };
+        } catch (error: unknown) {
+            return { success: false, error: error instanceof Error ? error.message : String(error) };
         }
     }
 
-    public getSchema(): any {
+    public getSchema(): Record<string, unknown[]> {
         // Return schema info for the frontend
-        const tables = this.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all();
-        const schema: any = {};
+        const tables = this.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[];
+        const schema: Record<string, unknown[]> = {};
 
-        for (const table of tables as any[]) {
+        for (const table of tables) {
             const columns = this.db.prepare(`PRAGMA table_info(${table.name})`).all();
             schema[table.name] = columns;
         }

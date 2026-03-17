@@ -3,7 +3,7 @@ import { getSession } from '../config/database';
 export interface ProfileNode {
     id: string;
     label: string;
-    [key: string]: any;
+    [key: string]: string | number | boolean | null;
 }
 
 export interface ProfileLink {
@@ -15,6 +15,34 @@ export interface ProfileLink {
 export interface ProfileGraph {
     nodes: ProfileNode[];
     links: ProfileLink[];
+}
+
+export interface ProfileUpdateData {
+    name?: string;
+    email?: string;
+    [key: string]: string | number | boolean | null | undefined;
+}
+
+export interface ExperienceEntry {
+    company: string;
+    role: string;
+    duration: string;
+    description?: string;
+}
+
+export interface EducationEntry {
+    institution: string;
+    degree: string;
+    field: string;
+    year?: string;
+}
+
+export interface AgentProfileData {
+    name?: string;
+    email?: string;
+    skills?: string[];
+    experience?: ExperienceEntry[];
+    education?: EducationEntry[];
 }
 
 export class ProfileService {
@@ -49,7 +77,7 @@ export class ProfileService {
         }
     }
 
-    async updateProfile(userId: string, data: any) {
+    async updateProfile(userId: string, data: ProfileUpdateData) {
         const session = getSession();
         try {
             console.log(`[Profile] Updating profile for user: ${userId}`);
@@ -77,7 +105,7 @@ export class ProfileService {
     async getProfileGraph(userId: string): Promise<ProfileGraph> {
         const session = getSession();
         try {
-            console.log(`[API:Graph] Fetching graph for user ${userId}`);
+            console.log(`[Profile:Graph] Fetching graph for user ${userId}`);
 
             const result = await session.run(
                 `
@@ -88,13 +116,13 @@ export class ProfileService {
                 { userId }
             );
 
-            console.log(`[API:Graph] Query returned ${result.records.length} records`);
+            console.log(`[Profile:Graph] Query returned ${result.records.length} records`);
 
             const nodes: ProfileNode[] = [];
             const links: ProfileLink[] = [];
             const nodeMap = new Map<string, ProfileNode>();
 
-            result.records.forEach((record, index) => {
+            result.records.forEach((record: import('neo4j-driver').Record, index: number) => {
                 // Add user node
                 const userNode = record.get('u');
                 if (userNode && !nodeMap.has(userNode.properties.userId)) {
@@ -105,7 +133,7 @@ export class ProfileService {
                     };
                     nodeMap.set(node.id, node);
                     nodes.push(node);
-                    console.log(`[API:Graph] User node added:`, userNode.properties);
+                    console.log(`[Profile:Graph] User node added:`, userNode.properties);
                 }
 
                 // Add connected nodes and relationships
@@ -118,7 +146,7 @@ export class ProfileService {
                         connectedNode.properties.title ||
                         connectedNode.identity.toString();
 
-                    console.log(`[API:Graph] Record ${index}: Relationship ${rel.type} -> ${connectedNode.labels[0]} (id: ${nodeId})`);
+                    console.log(`[Profile:Graph] Record ${index}: Relationship ${rel.type} -> ${connectedNode.labels[0]} (id: ${nodeId})`);
 
                     if (!nodeMap.has(nodeId)) {
                         const node: ProfileNode = {
@@ -139,7 +167,7 @@ export class ProfileService {
                 }
             });
 
-            console.log(`[API:Graph] Returning ${nodes.length} nodes and ${links.length} links`);
+            console.log(`[Profile:Graph] Returning ${nodes.length} nodes and ${links.length} links`);
             return { nodes, links };
         } catch (error) {
             console.error(`[Profile] Error fetching graph:`, error);
@@ -149,7 +177,7 @@ export class ProfileService {
         }
     }
 
-    async saveAgentProfile(userId: string, profileData: any): Promise<ProfileGraph> {
+    async saveAgentProfile(userId: string, profileData: AgentProfileData): Promise<ProfileGraph> {
         const session = getSession();
         try {
             console.log(`[Agent] Saving profile for user: ${userId}`, profileData);

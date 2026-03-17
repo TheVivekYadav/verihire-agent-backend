@@ -3,7 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { requestLogger } from './middleware/logger';
 import { errorHandler } from './middleware/errorHandler';
-import { initDriver, closeDriver } from './config/database';
+import { initDriver, closeDriver, verifyConnectivity } from './config/database';
 import { validateClerkConfig } from './config/clerk';
 import { validateLiveKitConfig } from './config/livekit';
 import routes from './routes';
@@ -38,7 +38,7 @@ const startServer = async () => {
 
         // Initialize database
         console.log('🔌 Initializing Neo4j connection...');
-        initDriver();
+        await verifyConnectivity();
 
         // Start server
         app.listen(PORT, () => {

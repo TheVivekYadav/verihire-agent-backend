@@ -20,6 +20,12 @@ export const initDriver = () => {
     return driver;
 };
 
+export const verifyConnectivity = async (): Promise<void> => {
+    const d = initDriver();
+    await d.verifyConnectivity();
+    console.log('✓ Neo4j connectivity verified');
+};
+
 export const getSession = (): Session => {
     if (!driver) {
         initDriver();
