@@ -69,6 +69,29 @@ export class ProfileController {
         }
     }
 
+    async getProfileForAgent(req: Request, res: Response) {
+        try {
+            const userId = req.agentUserId!;
+
+            const profile = await profileService.getProfile(userId);
+
+            if (!profile) {
+                return res.status(404).json({
+                    error: 'Profile not found',
+                    message: 'No profile exists for this user'
+                });
+            }
+
+            res.json(profile);
+        } catch (error: any) {
+            console.error('[Get Profile For Agent Error]', error);
+            res.status(500).json({
+                error: 'Failed to fetch profile',
+                message: error.message
+            });
+        }
+    }
+
     async saveAgentProfile(req: Request, res: Response) {
         try {
             const userId = req.agentUserId;

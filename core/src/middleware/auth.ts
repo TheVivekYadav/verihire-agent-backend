@@ -55,7 +55,12 @@ export const requireAgentAuth = async (
 ) => {
     try {
         const agentSecret = req.headers['x-agent-secret'];
-        const expectedSecret = process.env.AGENT_SECRET || 'dev-agent-secret-change-in-production';
+        const expectedSecret = process.env.AGENT_SECRET;
+
+        if (!expectedSecret) {
+            console.error('[Agent Auth] AGENT_SECRET environment variable is not set');
+            return res.status(500).json({ error: 'Server configuration error' });
+        }
 
         if (!agentSecret || agentSecret !== expectedSecret) {
             return res.status(401).json({
@@ -64,8 +69,8 @@ export const requireAgentAuth = async (
             });
         }
 
-        // Extract userId from request body (sent by agent)
-        const userId = req.body?.userId;
+        // Extract userId from request body (sent by agent) or URL params
+        const userId = req.body?.userId || req.params?.userId;
         if (!userId) {
             return res.status(400).json({
                 error: 'Bad Request',
