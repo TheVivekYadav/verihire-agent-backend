@@ -8,3 +8,4 @@ logs
 *.log
 *.pid
 .verihire.pid
+.env
