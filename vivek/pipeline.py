@@ -1,0 +1,136 @@
+"""Agent pipeline configuration and factory utilities.
+
+Centralises room-name parsing, model defaults, and session creation so
+that ``main.py`` stays thin and each concern can be tested independently.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any, Tuple
+
+from livekit.agents import AgentSession
+from livekit.plugins import deepgram, openai
+
+from profile_agent import ProfileBuilderAgent, ProfileData
+from interview_agent import InterviewAgent, InterviewData
+
+logger = logging.getLogger("verihire.pipeline")
+
+# ---------------------------------------------------------------------------
+# Model / plugin defaults – change here to affect the whole pipeline
+# ---------------------------------------------------------------------------
+
+LLM_MODEL: str = "gpt-4o-mini"
+STT_MODEL: str = "nova-3"
+TTS_VOICE: str = "alloy"
+
+
+# ---------------------------------------------------------------------------
+# Room-name parsing
+# ---------------------------------------------------------------------------
+
+class RoomKind(str, Enum):
+    """Type of agent session to start based on the LiveKit room name."""
+    PROFILE = "profile"
+    INTERVIEW = "interview"
+
+
+@dataclass(frozen=True)
+class RoomInfo:
+    """Structured room metadata parsed from a LiveKit room name."""
+    room_name: str
+    kind: RoomKind
+    user_id: str
+    topic: str = "general"
+
+
+# <userId>-interview-<topic>[-<timestamp>]
+_INTERVIEW_RE = re.compile(
+    r"^(?P<user_id>.+?)-interview-(?P<topic>[^-]+)(?:-\d+)?$"
+)
+
+# <userId>-profile
+_PROFILE_RE = re.compile(r"^(?P<user_id>.+)-profile$")
+
+
+def parse_room_name(room_name: str) -> RoomInfo:
+    """Parse a LiveKit room name into structured :class:`RoomInfo`.
+
+    Supported formats
+    -----------------
+    * ``<userId>-interview-<topic>[-<timestamp>]``  → :attr:`RoomKind.INTERVIEW`
+    * ``<userId>-profile``                          → :attr:`RoomKind.PROFILE`
+    * Anything else is treated as a profile session; the user ID is taken
+      from the text before the first ``-`` character (or the whole name).
+    """
+    m = _INTERVIEW_RE.match(room_name)
+    if m:
+        return RoomInfo(
+            room_name=room_name,
+            kind=RoomKind.INTERVIEW,
+            user_id=m.group("user_id"),
+            topic=m.group("topic"),
+        )
+
+    m = _PROFILE_RE.match(room_name)
+    if m:
+        return RoomInfo(
+            room_name=room_name,
+            kind=RoomKind.PROFILE,
+            user_id=m.group("user_id"),
+        )
+
+    # Fallback: anything before the first '-' is used as the user ID
+    user_id = room_name.split("-")[0] if "-" in room_name else room_name
+    logger.warning(
+        "Unrecognised room name format '%s'; defaulting to PROFILE agent",
+        room_name,
+    )
+    return RoomInfo(
+        room_name=room_name,
+        kind=RoomKind.PROFILE,
+        user_id=user_id,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Session factory
+# ---------------------------------------------------------------------------
+
+def build_session(room_info: RoomInfo, vad: Any) -> Tuple[AgentSession, object]:
+    """Build the ``(session, agent)`` pair for the given room.
+
+    The caller is responsible for calling ``session.start()``.
+    """
+    if room_info.kind == RoomKind.INTERVIEW:
+        logger.info(
+            "Creating InterviewAgent for user=%s topic=%s",
+            room_info.user_id,
+            room_info.topic,
+        )
+        session: AgentSession = AgentSession[InterviewData](
+            vad=vad,
+            llm=openai.LLM(model=LLM_MODEL),
+            stt=deepgram.STT(model=STT_MODEL),
+            tts=openai.TTS(voice=TTS_VOICE),
+            userdata=InterviewData(topic=room_info.topic),
+        )
+        agent = InterviewAgent(user_id=room_info.user_id, topic=room_info.topic)
+    else:
+        logger.info(
+            "Creating ProfileBuilderAgent for user=%s",
+            room_info.user_id,
+        )
+        session = AgentSession[ProfileData](
+            vad=vad,
+            llm=openai.LLM(model=LLM_MODEL),
+            stt=deepgram.STT(model=STT_MODEL),
+            tts=openai.TTS(voice=TTS_VOICE),
+            userdata=ProfileData(),
+        )
+        agent = ProfileBuilderAgent(user_id=room_info.user_id)
+
+    return session, agent

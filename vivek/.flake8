@@ -1,0 +1,12 @@
+[flake8]
+max-line-length = 120
+# W291/W293: trailing whitespace on lines/blank lines – cosmetic pre-existing issues
+extend-ignore = W291,W293
+exclude =
+    .git,
+    __pycache__,
+    .venv,
+    venv,
+per-file-ignores =
+    # Allow longer inline comments in interview agent
+    interview_agent.py:E261

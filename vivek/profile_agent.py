@@ -212,7 +212,8 @@ class ProfileBuilderAgent(Agent):
                 "X-Agent-Secret": AGENT_SECRET,
             }
             
-            async with httpx.AsyncClient() as client:
+            transport = httpx.AsyncHTTPTransport(retries=3)
+            async with httpx.AsyncClient(transport=transport) as client:
                 response = await client.post(
                     f"{BACKEND_URL}/api/profile/agent",
                     json=payload,
