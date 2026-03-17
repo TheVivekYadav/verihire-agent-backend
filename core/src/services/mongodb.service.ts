@@ -108,6 +108,52 @@ export class MongoDBService {
             .findOne({ userId }, { sort: { uploadedAt: -1 } });
         return doc ?? null;
     }
+
+    async deleteResume(userId: string): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db.collection('resumes').deleteMany({ userId });
+        return result.deletedCount > 0;
+    }
+
+    // ────────────────────────────────────────────
+    // Extended Interview Session Methods
+    // ────────────────────────────────────────────
+
+    async getInterviewSessionById(sessionId: string, userId: string): Promise<InterviewSession | null> {
+        if (!this.db) return null;
+        const doc = await this.db
+            .collection<InterviewSession>('interview_sessions')
+            .findOne({ sessionId, userId });
+        return doc ?? null;
+    }
+
+    async deleteInterviewSession(sessionId: string, userId: string): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db
+            .collection('interview_sessions')
+            .deleteOne({ sessionId, userId });
+        return result.deletedCount > 0;
+    }
+
+    async getInterviewSessionsPaginated(
+        userId: string,
+        page: number,
+        limit: number
+    ): Promise<{ sessions: InterviewSession[]; total: number }> {
+        if (!this.db) return { sessions: [], total: 0 };
+        const skip = (page - 1) * limit;
+        const [sessions, total] = await Promise.all([
+            this.db
+                .collection<InterviewSession>('interview_sessions')
+                .find({ userId })
+                .sort({ endedAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .toArray(),
+            this.db.collection('interview_sessions').countDocuments({ userId }),
+        ]);
+        return { sessions, total };
+    }
 }
 
 export const mongoDBService = new MongoDBService();

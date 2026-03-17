@@ -83,8 +83,62 @@ export class InterviewService {
         }
     }
 
-    async getInterviewHistory(userId: string) {
-        return mongoDBService.getInterviewSessions(userId);
+    async getInterviewHistory(userId: string, page = 1, limit = 20) {
+        return mongoDBService.getInterviewSessionsPaginated(userId, page, limit);
+    }
+
+    async getInterviewById(userId: string, interviewId: string) {
+        const session = getSession();
+        try {
+            // Fetch from MongoDB for rich data
+            const mongoSession = await mongoDBService.getInterviewSessionById(interviewId, userId);
+            if (mongoSession) return mongoSession;
+
+            // Fall back to Neo4j if not in MongoDB
+            const result = await session.run(
+                `
+                MATCH (u:User {userId: $userId})-[:COMPLETED]->(i:Interview {id: $interviewId})
+                RETURN i
+                `,
+                { userId, interviewId }
+            );
+            if (result.records.length === 0) return null;
+            return result.records[0].get('i').properties;
+        } catch (error) {
+            console.error(`[Interview] Error fetching interview by id:`, error);
+            throw error;
+        } finally {
+            await session.close();
+        }
+    }
+
+    async deleteInterview(userId: string, interviewId: string): Promise<boolean> {
+        const session = getSession();
+        try {
+            // Delete from MongoDB – best-effort; log and continue on failure
+            try {
+                await mongoDBService.deleteInterviewSession(interviewId, userId);
+            } catch (mongoErr) {
+                console.warn(`[Interview] MongoDB deletion failed for ${interviewId}:`, mongoErr);
+            }
+
+            // Delete from Neo4j
+            const result = await session.run(
+                `
+                MATCH (u:User {userId: $userId})-[r:COMPLETED]->(i:Interview {id: $interviewId})
+                DELETE r, i
+                RETURN count(i) AS deleted
+                `,
+                { userId, interviewId }
+            );
+            const deleted = result.records[0]?.get('deleted')?.toNumber() ?? 0;
+            return deleted > 0;
+        } catch (error) {
+            console.error(`[Interview] Error deleting interview:`, error);
+            throw error;
+        } finally {
+            await session.close();
+        }
     }
 }
 

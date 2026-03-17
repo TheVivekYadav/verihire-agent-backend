@@ -288,6 +288,96 @@ export class ProfileService {
 export const profileService = new ProfileService();
 
 // ────────────────────────────────────────────────────────────────────────────
+// Profile completeness
+// ────────────────────────────────────────────────────────────────────────────
+
+export class ProfileCompletenessService {
+    async getProfileCompleteness(userId: string): Promise<{
+        score: number;
+        checks: Record<string, boolean>;
+    }> {
+        const session = getSession();
+        try {
+            const result = await session.run(
+                `
+                MATCH (u:User {userId: $userId})
+                OPTIONAL MATCH (u)-[:HAS_SKILL]->(s:Skill)
+                OPTIONAL MATCH (u)-[:HAS_EXPERIENCE]->(e:Experience)
+                OPTIONAL MATCH (u)-[:HAS_EDUCATION]->(edu:Education)
+                OPTIONAL MATCH (u)-[:COMPLETED]->(i:Interview)
+                RETURN
+                    u.name        AS name,
+                    u.email       AS email,
+                    u.linkedinUrl AS linkedinUrl,
+                    u.githubUrl   AS githubUrl,
+                    count(DISTINCT s)   AS skillCount,
+                    count(DISTINCT e)   AS expCount,
+                    count(DISTINCT edu) AS eduCount,
+                    count(DISTINCT i)   AS interviewCount
+                `,
+                { userId }
+            );
+
+            if (result.records.length === 0) {
+                return { score: 0, checks: {} };
+            }
+
+            const r = result.records[0];
+            const checks = {
+                hasName: Boolean(r.get('name')),
+                hasEmail: Boolean(r.get('email')),
+                hasLinkedIn: Boolean(r.get('linkedinUrl')),
+                hasGitHub: Boolean(r.get('githubUrl')),
+                hasSkills: (r.get('skillCount')?.toNumber() ?? 0) > 0,
+                hasExperience: (r.get('expCount')?.toNumber() ?? 0) > 0,
+                hasEducation: (r.get('eduCount')?.toNumber() ?? 0) > 0,
+                hasCompletedInterview: (r.get('interviewCount')?.toNumber() ?? 0) > 0,
+            };
+
+            const passed = Object.values(checks).filter(Boolean).length;
+            const score = Math.round((passed / Object.keys(checks).length) * 100);
+
+            return { score, checks };
+        } catch (error) {
+            console.error(`[Profile] Error calculating completeness:`, error);
+            throw error;
+        } finally {
+            await session.close();
+        }
+    }
+}
+
+export const profileCompletenessService = new ProfileCompletenessService();
+
+// ────────────────────────────────────────────────────────────────────────────
+// Skill management
+// ────────────────────────────────────────────────────────────────────────────
+
+export class SkillService {
+    async removeSkill(userId: string, skillName: string): Promise<boolean> {
+        const session = getSession();
+        try {
+            const result = await session.run(
+                `
+                MATCH (u:User {userId: $userId})-[r:HAS_SKILL]->(s:Skill {name: $skillName})
+                DELETE r
+                RETURN count(r) AS deleted
+                `,
+                { userId, skillName }
+            );
+            return (result.records[0]?.get('deleted')?.toNumber() ?? 0) > 0;
+        } catch (error) {
+            console.error(`[Profile] Error removing skill:`, error);
+            throw error;
+        } finally {
+            await session.close();
+        }
+    }
+}
+
+export const skillService = new SkillService();
+
+// ────────────────────────────────────────────────────────────────────────────
 // GitHub integration
 // ────────────────────────────────────────────────────────────────────────────
 

@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import multer from 'multer';
 import { requireAuth } from '../middleware/auth';
 import { resumeService } from '../services/resume.service';
+import { mongoDBService } from '../services/mongodb.service';
 
 const router = Router();
 
@@ -21,6 +22,33 @@ const upload = multer({
             cb(new Error('Only PDF, DOCX, and TXT files are accepted'));
         }
     },
+});
+
+/**
+ * GET /api/resume
+ * Retrieve the user's latest uploaded resume data from MongoDB.
+ * Requires: Clerk authentication
+ */
+router.get('/', requireAuth, async (req: Request, res: Response) => {
+    try {
+        const userId = req.auth?.userId;
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const resume = await mongoDBService.getLatestResume(userId);
+        if (!resume) {
+            return res.status(404).json({ error: 'No resume found' });
+        }
+
+        return res.json({ resume });
+    } catch (error: unknown) {
+        console.error('[Resume GET Error]', error);
+        return res.status(500).json({
+            error: 'Failed to retrieve resume',
+            message: error instanceof Error ? error.message : String(error),
+        });
+    }
 });
 
 /**
@@ -68,5 +96,32 @@ router.post(
         }
     }
 );
+
+/**
+ * DELETE /api/resume
+ * Remove all resume data for the current user from MongoDB.
+ * Requires: Clerk authentication
+ */
+router.delete('/', requireAuth, async (req: Request, res: Response) => {
+    try {
+        const userId = req.auth?.userId;
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const deleted = await mongoDBService.deleteResume(userId);
+        if (!deleted) {
+            return res.status(404).json({ error: 'No resume found to delete' });
+        }
+
+        return res.json({ success: true, message: 'Resume deleted successfully' });
+    } catch (error: unknown) {
+        console.error('[Resume DELETE Error]', error);
+        return res.status(500).json({
+            error: 'Failed to delete resume',
+            message: error instanceof Error ? error.message : String(error),
+        });
+    }
+});
 
 export default router;
