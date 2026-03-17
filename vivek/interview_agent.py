@@ -19,6 +19,71 @@ AGENT_SECRET = os.getenv("AGENT_SECRET")
 if not AGENT_SECRET:
     raise RuntimeError("AGENT_SECRET environment variable is not set")
 
+# ────────────────────────────────────────────────────────────────────────────
+# Topic category metadata – mirrors the TypeScript topics service so the
+# agent can tailor its instructions to the right depth / style.
+# ────────────────────────────────────────────────────────────────────────────
+
+CORE_TOPICS = {
+    "os": "Operating Systems",
+    "dsa": "Data Structures & Algorithms",
+    "dbms": "Database Management Systems",
+    "cn": "Computer Networks",
+    "oops": "Object-Oriented Programming",
+    "se": "Software Engineering",
+    "dl": "Digital Logic & Computer Organisation",
+    "compiler": "Compiler Design",
+}
+
+DEV_TOPICS = {
+    "javascript": "JavaScript",
+    "mern": "MERN Stack",
+    "devops": "DevOps",
+    "java": "Java",
+    "python": "Python",
+    "system_design": "System Design",
+    "react": "React",
+    "cloud": "Cloud Computing",
+}
+
+ALL_TOPICS = {**CORE_TOPICS, **DEV_TOPICS}
+
+
+def _build_instructions(topic: str) -> str:
+    """Return tailored interviewer instructions for the given topic."""
+    topic_id = topic.lower().replace(" ", "_")
+    topic_name = ALL_TOPICS.get(topic_id, topic)
+    is_core = topic_id in CORE_TOPICS
+
+    if is_core:
+        style = (
+            "Focus on theoretical concepts, definitions, and their real-world implications. "
+            "Include problems that test understanding at a B.Tech Computer Science level. "
+            "Start with fundamental concepts and progress to advanced topics."
+        )
+    else:
+        style = (
+            "Focus on practical, hands-on knowledge. "
+            "Include code snippets, architecture decisions, and best-practice questions. "
+            "Start with fundamentals and progress to senior-level scenarios."
+        )
+
+    return (
+        f"You are a technical interviewer for VeriHire, specialising in {topic_name}. "
+        "Your goal is to assess the candidate's knowledge through a structured set of questions. "
+        "\n\n"
+        f"Interview structure:\n"
+        f"1. Welcome the candidate to the {topic_name} interview.\n"
+        f"2. Ask a foundational question on a core concept.\n"
+        f"3. After each answer use `evaluate_answer` to record the rating.\n"
+        f"4. Ask follow-up or progressively harder questions (3–4 total).\n"
+        f"5. Conclude with `end_interview`, provide a performance summary and score.\n"
+        "\n"
+        f"Style: {style}\n"
+        "Be professional but encouraging. If the candidate struggles, offer a hint. "
+        "Focus on understanding their thought process, not just correctness."
+    )
+
 
 @dataclass
 class InterviewData:
@@ -34,21 +99,7 @@ class InterviewAgent(Agent):
     """AI agent that conducts technical interviews"""
     
     def __init__(self, user_id: str, topic: str) -> None:
-        super().__init__(
-            instructions=(
-                f"You are a technical interviewer for VeriHire, specializing in {topic}. "
-                "Your goal is to assess the candidate's knowledge through a series of technical questions. "
-                "\n\n"
-                f"1. Start by welcoming the candidate to the {topic} interview.\n"
-                f"2. Ask a conceptual question related to {topic}. Start with something fundamental.\n"
-                "3. Listen to their answer and provide brief, constructive feedback.\n"
-                "4. Ask a follow-up question or a new question of increasing difficulty.\n"
-                "5. After 3-4 questions, wrap up the interview and provide a summary of their performance.\n"
-                "\n"
-                "Be professional but encouraging. If they struggle, offer a hint. "
-                "Focus on understanding their thought process."
-            )
-        )
+        super().__init__(instructions=_build_instructions(topic))
         self.user_id = user_id
         self.topic = topic
         logger.info(f"InterviewAgent initialized for user: {user_id}, topic: {topic}")
@@ -57,7 +108,7 @@ class InterviewAgent(Agent):
         """Called when agent enters the session"""
         logger.info("Interview Agent entering session")
         
-        # Fetch user profile to personalize the interview
+        # Fetch user profile to personalise the interview
         profile = await self._fetch_profile()
         
         # Update instructions with profile context
@@ -78,7 +129,7 @@ class InterviewAgent(Agent):
         self.instructions += profile_context
         logger.info(f"Updated instructions with profile context for user {self.user_id}")
         
-        # Listen for data messages (e.g. SQL execution)
+        # Listen for data messages (e.g. SQL execution, circuit updates)
         @self.session.room.on("data_received")
         def on_data_received(data: bytes, participant: any, kind: any):
             try:
@@ -87,12 +138,11 @@ class InterviewAgent(Agent):
                     query = payload.get("query")
                     result = payload.get("result")
                     
-                    # Inject into chat context
                     msg = (
                         f"USER EXECUTED SQL QUERY:\n"
                         f"Query: {query}\n"
                         f"Result: {json.dumps(result, indent=2)}\n\n"
-                        f"Analyze this query and result. If it's correct, ask about optimization or edge cases. "
+                        f"Analyse this query and result. If correct, ask about optimisation or edge cases. "
                         f"If incorrect, guide the user."
                     )
                     
@@ -103,10 +153,6 @@ class InterviewAgent(Agent):
                     nodes = payload.get("nodes")
                     edges = payload.get("edges")
                     
-                    # Inject into chat context
-                    # We summarize the circuit for the LLM to avoid exceeding token limits.
-                    # e.g. "Circuit has 2 input switches (A, B), 1 AND gate, 1 Output Bulb."
-                    
                     summary = f"Circuit Update: {len(nodes)} nodes, {len(edges)} edges.\n"
                     for n in nodes:
                         summary += f"- Node {n.get('id')} ({n.get('type')}): value={n.get('data', {}).get('value')}\n"
@@ -114,14 +160,9 @@ class InterviewAgent(Agent):
                     msg = (
                         f"USER UPDATED DIGITAL LOGIC CIRCUIT:\n"
                         f"{summary}\n\n"
-                        f"Observe the user's circuit building process. If they are stuck, offer a hint. "
-                        f"If they have completed a valid circuit for the problem (e.g. Adder), congratulate them."
+                        f"Observe the user's circuit building process. If stuck, offer a hint. "
+                        f"If they completed a valid circuit, congratulate them."
                     )
-                    
-                    # Only reply if it seems significant or if we haven't spoken in a while?
-                    # For now, let's just update context so the agent knows, but NOT trigger a reply immediately 
-                    # to avoid spamming the user while they drag nodes.
-                    # Unless the user asks "Is this correct?"
                     
                     self.session.chat_ctx.append(role="system", text=msg)
                     
@@ -165,7 +206,6 @@ class InterviewAgent(Agent):
             rating: Score from 1-10
             feedback: Brief feedback on the answer
         """
-        # Store the interaction
         interaction = {
             "question": question,
             "answer": user_answer,
@@ -188,20 +228,18 @@ class InterviewAgent(Agent):
         """
         logger.info("Ending interview...")
         
-        # Calculate final score (simple average for now)
         total_questions = len(context.userdata.questions_asked)
         final_score = 0
         if total_questions > 0:
             final_score = int((context.userdata.score / (total_questions * 10)) * 100)
             
-        # Save to backend
         await self._save_interview_result(context.userdata, final_score, summary)
         
         await self.session.generate_reply(
             instructions=(
-                f"Thank the candidate for their time. Summarize their performance: {summary}. "
+                f"Thank the candidate for their time. Summarise their performance: {summary}. "
                 f"Tell them their final score is {final_score}%. "
-                "Wish them luck in their future endeavors and disconnect."
+                "Wish them luck in their future endeavours and disconnect."
             ),
             allow_interruptions=False,
         )
@@ -225,7 +263,7 @@ class InterviewAgent(Agent):
             transport = httpx.AsyncHTTPTransport(retries=3)
             async with httpx.AsyncClient(transport=transport) as client:
                 response = await client.post(
-                    f"{BACKEND_URL}/api/interview/save", # We need to create this endpoint
+                    f"{BACKEND_URL}/api/interview/save",
                     json=payload,
                     headers=headers,
                     timeout=10.0,
@@ -238,3 +276,4 @@ class InterviewAgent(Agent):
                     
         except Exception as e:
             logger.error(f"Error saving interview to backend: {e}")
+

@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { requestLogger } from './middleware/logger';
 import { errorHandler } from './middleware/errorHandler';
 import { initDriver, closeDriver, verifyConnectivity } from './config/database';
+import { initMongoDB, closeMongoDB } from './config/mongodb';
 import { validateClerkConfig } from './config/clerk';
 import { validateLiveKitConfig } from './config/livekit';
 import routes from './routes';
@@ -40,6 +41,10 @@ const startServer = async () => {
         console.log('🔌 Initializing Neo4j connection...');
         await verifyConnectivity();
 
+        // Initialize MongoDB (optional – only if MONGODB_URI is set)
+        console.log('🔌 Initializing MongoDB connection...');
+        await initMongoDB();
+
         // Start server
         app.listen(PORT, () => {
             console.log('');
@@ -58,12 +63,19 @@ const startServer = async () => {
             console.log(`   - GET  http://localhost:${PORT}/api/profile                [clerk auth]`);
             console.log(`   - GET  http://localhost:${PORT}/api/profile/graph          [clerk auth]`);
             console.log(`   - PUT  http://localhost:${PORT}/api/profile                [clerk auth]`);
+            console.log(`   - POST http://localhost:${PORT}/api/profile/github         [clerk auth]`);
+            console.log(`   - PUT  http://localhost:${PORT}/api/profile/linkedin       [clerk auth]`);
             console.log(`   - POST http://localhost:${PORT}/api/profile/agent          [agent auth]`);
             console.log(`   - GET  http://localhost:${PORT}/api/profile/:userId        [agent auth]`);
             console.log(`   - POST http://localhost:${PORT}/api/interview/save         [agent auth]`);
+            console.log(`   - GET  http://localhost:${PORT}/api/interview/history      [clerk auth]`);
             console.log(`   - GET  http://localhost:${PORT}/api/dashboard/stats        [clerk auth]`);
             console.log(`   - POST http://localhost:${PORT}/api/sql/execute            [clerk auth]`);
             console.log(`   - GET  http://localhost:${PORT}/api/sql/schema             [clerk auth]`);
+            console.log(`   - POST http://localhost:${PORT}/api/resume/upload          [clerk auth]`);
+            console.log(`   - GET  http://localhost:${PORT}/api/topics                 [clerk auth]`);
+            console.log(`   - GET  http://localhost:${PORT}/api/topics/:id             [clerk auth]`);
+            console.log(`   - GET  http://localhost:${PORT}/api/topics/category/:cat   [clerk auth]`);
             console.log('');
             console.log('✨ ====================================== ✨');
             console.log('');
@@ -79,6 +91,7 @@ const shutdown = async () => {
     console.log('');
     console.log('🛑 Shutting down gracefully...');
     await closeDriver();
+    await closeMongoDB();
     console.log('✓ Database connections closed');
     process.exit(0);
 };

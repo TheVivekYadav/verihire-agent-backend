@@ -1,4 +1,6 @@
 import { getSession } from '../config/database';
+import { gitHubService } from './github.service';
+import { vectorService } from './vector.service';
 
 export interface ProfileNode {
     id: string;
@@ -284,4 +286,90 @@ export class ProfileService {
 }
 
 export const profileService = new ProfileService();
+
+// ────────────────────────────────────────────────────────────────────────────
+// GitHub integration
+// ────────────────────────────────────────────────────────────────────────────
+
+export class GitHubProfileService {
+    async linkGitHub(userId: string, githubUsername: string): Promise<Record<string, unknown>> {
+        const result = await gitHubService.scrapeProfile(githubUsername);
+
+        // Persist GitHub-derived skills to Neo4j
+        const session = getSession();
+        try {
+            await session.run(
+                `
+                MERGE (u:User {userId: $userId})
+                SET u.githubUrl   = $githubUrl
+                SET u.githubLogin = $login
+                SET u.updatedAt   = datetime()
+                RETURN u
+                `,
+                {
+                    userId,
+                    githubUrl: result.profile.html_url,
+                    login: result.profile.login,
+                }
+            );
+
+            for (const lang of result.languages) {
+                await session.run(
+                    `
+                    MATCH (u:User {userId: $userId})
+                    MERGE (s:Skill {name: $skill})
+                    MERGE (u)-[:HAS_SKILL]->(s)
+                    `,
+                    { userId, skill: lang }
+                );
+            }
+        } finally {
+            await session.close();
+        }
+
+        // Index in vector store so the interview agent can retrieve relevant context
+        const indexText = [
+            result.profile.bio,
+            result.languages.join(' '),
+            result.topics.join(' '),
+        ].filter(Boolean).join(' ');
+        if (indexText.trim()) {
+            vectorService.upsert(`github:${userId}`, indexText, { userId, type: 'github' });
+        }
+
+        return {
+            githubUrl: result.profile.html_url,
+            languages: result.languages,
+            topics: result.topics,
+            topRepos: result.topRepos,
+        };
+    }
+}
+
+export const gitHubProfileService = new GitHubProfileService();
+
+// ────────────────────────────────────────────────────────────────────────────
+// LinkedIn URL storage (scraping LinkedIn is against their ToS;
+// we store the URL so the AI agent can reference it during the interview)
+// ────────────────────────────────────────────────────────────────────────────
+
+export class LinkedInProfileService {
+    async saveLinkedInUrl(userId: string, linkedinUrl: string): Promise<void> {
+        const session = getSession();
+        try {
+            await session.run(
+                `
+                MERGE (u:User {userId: $userId})
+                SET u.linkedinUrl = $linkedinUrl
+                SET u.updatedAt   = datetime()
+                `,
+                { userId, linkedinUrl }
+            );
+        } finally {
+            await session.close();
+        }
+    }
+}
+
+export const linkedInProfileService = new LinkedInProfileService();
 
