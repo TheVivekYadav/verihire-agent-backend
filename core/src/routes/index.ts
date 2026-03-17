@@ -4,6 +4,8 @@ import profileRoutes from './profile.routes';
 import interviewRoutes from './interview.routes';
 import dashboardRoutes from './dashboard.routes';
 import sqlRoutes from './sql.routes';
+import resumeRoutes from './resume.routes';
+import topicsRoutes from './topics.routes';
 
 const router = Router();
 
@@ -13,6 +15,8 @@ router.use('/profile', profileRoutes);
 router.use('/interview', interviewRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/sql', sqlRoutes);
+router.use('/resume', resumeRoutes);
+router.use('/topics', topicsRoutes);
 
 // Health check endpoint
 router.get('/health', (req, res) => {
@@ -35,6 +39,8 @@ router.get('/', (req, res) => {
             interview: '/api/interview',
             dashboard: '/api/dashboard',
             sql: '/api/sql',
+            resume: '/api/resume',
+            topics: '/api/topics',
         }
     });
 });

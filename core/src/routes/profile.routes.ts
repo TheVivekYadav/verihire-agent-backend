@@ -41,6 +41,29 @@ router.put(
 );
 
 /**
+ * POST /api/profile/github
+ * Link a GitHub account – scrapes public profile data to enrich the user
+ * profile with languages, repositories and topics.
+ * Requires: Authentication
+ */
+router.post(
+    '/github',
+    requireAuth,
+    profileController.linkGitHub.bind(profileController)
+);
+
+/**
+ * PUT /api/profile/linkedin
+ * Save / update the user's LinkedIn profile URL.
+ * Requires: Authentication
+ */
+router.put(
+    '/linkedin',
+    requireAuth,
+    profileController.saveLinkedIn.bind(profileController)
+);
+
+/**
  * POST /api/profile/agent
  * Save profile data from voice agent
  * Requires: Agent authentication via X-Agent-Secret header

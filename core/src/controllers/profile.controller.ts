@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { profileService } from '../services/profile.service';
+import { profileService, gitHubProfileService, linkedInProfileService } from '../services/profile.service';
 
 export class ProfileController {
     async getProfile(req: Request, res: Response) {
@@ -114,6 +114,56 @@ export class ProfileController {
             res.status(500).json({
                 error: 'Failed to save profile',
                 message: error.message
+            });
+        }
+    }
+
+    async linkGitHub(req: Request, res: Response) {
+        try {
+            const userId = req.auth?.userId;
+            if (!userId) {
+                return res.status(401).json({ error: 'Unauthorized' });
+            }
+
+            const { githubUsername } = req.body;
+            if (!githubUsername || typeof githubUsername !== 'string') {
+                return res.status(400).json({ error: 'githubUsername is required' });
+            }
+
+            const result = await gitHubProfileService.linkGitHub(userId, githubUsername.trim());
+            res.json({ success: true, ...result });
+        } catch (error: any) {
+            console.error('[Link GitHub Error]', error);
+            res.status(500).json({
+                error: 'Failed to link GitHub profile',
+                message: error.message,
+            });
+        }
+    }
+
+    async saveLinkedIn(req: Request, res: Response) {
+        try {
+            const userId = req.auth?.userId;
+            if (!userId) {
+                return res.status(401).json({ error: 'Unauthorized' });
+            }
+
+            const { linkedinUrl } = req.body;
+            if (!linkedinUrl || typeof linkedinUrl !== 'string') {
+                return res.status(400).json({ error: 'linkedinUrl is required' });
+            }
+
+            if (!linkedinUrl.includes('linkedin.com')) {
+                return res.status(400).json({ error: 'Please provide a valid LinkedIn URL' });
+            }
+
+            await linkedInProfileService.saveLinkedInUrl(userId, linkedinUrl.trim());
+            res.json({ success: true, message: 'LinkedIn URL saved successfully' });
+        } catch (error: any) {
+            console.error('[Save LinkedIn Error]', error);
+            res.status(500).json({
+                error: 'Failed to save LinkedIn URL',
+                message: error.message,
             });
         }
     }
