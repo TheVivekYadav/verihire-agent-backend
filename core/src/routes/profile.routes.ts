@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requirePaidUser, requireAgentAuth } from '../middleware/auth';
 import { profileController } from '../controllers/profile.controller';
-import { profileCompletenessService, skillService } from '../services/profile.service';
+import { profileCompletenessService, skillService, userSubscriptionService } from '../services/profile.service';
 
 const router = Router();
 
@@ -120,6 +120,37 @@ router.delete('/skill/:skillName', requireAuth, async (req, res) => {
         res.status(500).json({ error: 'Internal server error' });
     }
 });
+
+/**
+ * POST /api/profile/subscription
+ * Update a user's subscription status in Neo4j and Clerk.
+ * Called by the frontend Stripe webhook after the Stripe signature has been
+ * verified.  Using agent auth keeps Neo4j credentials out of the frontend.
+ * Requires: Agent authentication via X-Agent-Secret header
+ */
+router.post(
+    '/subscription',
+    requireAgentAuth,
+    async (req, res) => {
+        try {
+            const agentUserId = req.agentUserId!;
+            const { email, isPaid } = req.body;
+
+            if (!email || typeof email !== 'string') {
+                return res.status(400).json({ error: 'email is required' });
+            }
+            if (typeof isPaid !== 'boolean') {
+                return res.status(400).json({ error: 'isPaid must be a boolean' });
+            }
+
+            await userSubscriptionService.mergeAndUpdateSubscription(agentUserId, email, isPaid);
+            res.json({ success: true });
+        } catch (error) {
+            console.error('[Subscription Route Error]', error);
+            res.status(500).json({ error: 'Failed to update subscription' });
+        }
+    }
+);
 
 /**
  * GET /api/profile/:userId
