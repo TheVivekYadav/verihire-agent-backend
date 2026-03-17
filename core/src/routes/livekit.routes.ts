@@ -16,4 +16,26 @@ router.post(
     livekitController.generateToken.bind(livekitController)
 );
 
+/**
+ * POST /api/livekit/room/dispatch-agent
+ * Dispatch an additional agent into an existing LiveKit room.
+ * Requires: Authentication
+ */
+router.post(
+    '/room/dispatch-agent',
+    requireAuth,
+    livekitController.dispatchAgent.bind(livekitController)
+);
+
+/**
+ * POST /api/livekit/room/invite
+ * Generate a LiveKit access token for a real person (non-agent) to join an existing room.
+ * Requires: Authentication
+ */
+router.post(
+    '/room/invite',
+    requireAuth,
+    livekitController.inviteParticipant.bind(livekitController)
+);
+
 export default router;

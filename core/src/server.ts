@@ -70,7 +70,11 @@ const startServer = async () => {
             console.log('📍 Available endpoints:');
             console.log(`   - GET  http://localhost:${PORT}/api`);
             console.log(`   - GET  http://localhost:${PORT}/api/health`);
+            console.log(`   - GET  http://localhost:${PORT}/api/auth/me                [clerk auth]`);
+            console.log(`   - POST http://localhost:${PORT}/api/auth/logout             [clerk auth]`);
             console.log(`   - POST http://localhost:${PORT}/api/livekit/token          [clerk auth]`);
+            console.log(`   - POST http://localhost:${PORT}/api/livekit/room/dispatch-agent [clerk auth]`);
+            console.log(`   - POST http://localhost:${PORT}/api/livekit/room/invite    [clerk auth]`);
             console.log(`   - GET  http://localhost:${PORT}/api/profile                [clerk auth]`);
             console.log(`   - GET  http://localhost:${PORT}/api/profile/graph          [clerk auth]`);
             console.log(`   - PUT  http://localhost:${PORT}/api/profile                [clerk auth]`);

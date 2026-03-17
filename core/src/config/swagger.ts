@@ -8,7 +8,13 @@ const options: swaggerJsdoc.Options = {
             version: '1.0.0',
             description:
                 'REST API for the VeriHire backend. Endpoints are protected by either ' +
-                'Clerk JWT authentication (frontend users) or an Agent Secret header (voice agent).',
+                'Clerk JWT authentication (frontend users) or an Agent Secret header (voice agent).\n\n' +
+                '**Authentication flow:**\n' +
+                '1. Sign in with Clerk on the frontend (`clerk.signIn()` or the hosted sign-in page).\n' +
+                '2. Retrieve the session token: `await clerk.session.getToken()`.\n' +
+                '3. Pass the token as `Authorization: Bearer <token>` on every request.\n' +
+                '4. To check who is signed in call `GET /api/auth/me`.\n' +
+                '5. To sign out call `POST /api/auth/logout` then `clerk.signOut()` in the browser.',
             contact: {
                 name: 'VeriHire',
             },
@@ -162,9 +168,75 @@ const options: swaggerJsdoc.Options = {
             },
         },
         paths: {
-            // ── Health ──────────────────────────────────────────────────────────
-            '/health': {
+            // ── Auth ─────────────────────────────────────────────────────────────
+            // Authentication is handled by Clerk (https://clerk.com).
+            // 1. On the frontend call `clerk.signIn()` or use Clerk's hosted
+            //    sign-in page.  Clerk returns a short-lived JWT session token.
+            // 2. Pass that token in every API request:
+            //      Authorization: Bearer <clerk-session-token>
+            // 3. To sign out, call POST /api/auth/logout (revokes the server
+            //    session) **and** call `clerk.signOut()` in the browser.
+            '/auth/me': {
                 get: {
+                    tags: ['Auth'],
+                    summary: 'Get current user info',
+                    description:
+                        'Returns the authenticated user\'s ID, name, email and paid status. ' +
+                        'Call this immediately after sign-in to retrieve the userId needed for other requests.',
+                    security: [{ ClerkAuth: [] }],
+                    responses: {
+                        200: {
+                            description: 'User info',
+                            content: {
+                                'application/json': {
+                                    schema: {
+                                        type: 'object',
+                                        properties: {
+                                            userId: { type: 'string', example: 'user_2abc123' },
+                                            name: { type: 'string', example: 'Jane Doe' },
+                                            email: { type: 'string', format: 'email', example: 'jane@example.com' },
+                                            isPaid: { type: 'boolean', example: true },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                        401: { description: 'Missing or invalid Clerk token', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+                        500: { description: 'Server error', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+                    },
+                },
+            },
+            '/auth/logout': {
+                post: {
+                    tags: ['Auth'],
+                    summary: 'Log out (revoke session)',
+                    description:
+                        'Revokes the current Clerk session on the server so the JWT is rejected ' +
+                        'on future requests. After calling this endpoint you should also call ' +
+                        '`clerk.signOut()` in the browser to clear the local session.',
+                    security: [{ ClerkAuth: [] }],
+                    responses: {
+                        200: {
+                            description: 'Logged out successfully',
+                            content: {
+                                'application/json': {
+                                    schema: {
+                                        type: 'object',
+                                        properties: {
+                                            message: { type: 'string', example: 'Logged out successfully' },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                        401: { description: 'Missing or invalid Clerk token', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+                        500: { description: 'Server error', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+                    },
+                },
+            },
+
+            // ── Health ──────────────────────────────────────────────────────────
+            '/health': {                get: {
                     tags: ['Health'],
                     summary: 'Health check',
                     description: 'Returns the current server status and timestamp.',
@@ -192,10 +264,20 @@ const options: swaggerJsdoc.Options = {
             '/livekit/token': {
                 post: {
                     tags: ['LiveKit'],
-                    summary: 'Generate LiveKit access token',
+                    summary: 'Generate LiveKit access token (connect to agent)',
                     description:
                         'Creates a short-lived LiveKit JWT that the frontend uses to join ' +
-                        'a voice-agent room. Requires a paid Clerk subscription.',
+                        'a voice-agent room. Requires a paid Clerk subscription.\n\n' +
+                        '**How to connect to an agent:**\n' +
+                        '1. Call this endpoint (optionally with `agentName` to auto-dispatch a specific agent).\n' +
+                        '2. Use the returned `token` and `serverUrl` with the LiveKit client SDK:\n' +
+                        '   ```js\n' +
+                        '   const room = new Room();\n' +
+                        '   await room.connect(serverUrl, token);\n' +
+                        '   ```\n' +
+                        '3. The agent will join the room automatically once a participant connects.\n\n' +
+                        'To add **more agents** after the room is created use `POST /livekit/room/dispatch-agent`.\n' +
+                        'To invite a **real person** use `POST /livekit/room/invite`.',
                     security: [{ ClerkAuth: [] }],
                     requestBody: {
                         required: false,
@@ -230,6 +312,119 @@ const options: swaggerJsdoc.Options = {
                         },
                         401: { description: 'Missing or invalid Clerk token', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
                         403: { description: 'Paid subscription required', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+                        500: { description: 'Token generation failed', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+                    },
+                },
+            },
+            '/livekit/room/dispatch-agent': {
+                post: {
+                    tags: ['LiveKit'],
+                    summary: 'Dispatch an additional agent into an existing room',
+                    description:
+                        'Sends a server-to-server dispatch request to LiveKit so that a named ' +
+                        'agent worker joins a room that is already running. Use this when you ' +
+                        'want to add a **second agent** (e.g. an interviewer AND a note-taker) ' +
+                        'after the room has been created.',
+                    security: [{ ClerkAuth: [] }],
+                    requestBody: {
+                        required: true,
+                        content: {
+                            'application/json': {
+                                schema: {
+                                    type: 'object',
+                                    required: ['roomName', 'agentName'],
+                                    properties: {
+                                        roomName: {
+                                            type: 'string',
+                                            description: 'Name of the existing LiveKit room.',
+                                            example: 'interview-room-user_2abc123',
+                                        },
+                                        agentName: {
+                                            type: 'string',
+                                            description: 'Name of the agent worker to dispatch.',
+                                            example: 'VeriHire-Interviewer',
+                                        },
+                                        metadata: {
+                                            type: 'string',
+                                            description: 'Optional JSON string passed to the agent on startup.',
+                                            example: '{"topic":"React Hooks"}',
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                    responses: {
+                        200: {
+                            description: 'Agent dispatched successfully',
+                            content: {
+                                'application/json': {
+                                    schema: {
+                                        type: 'object',
+                                        properties: {
+                                            dispatchId: { type: 'string', example: 'dp_abc123' },
+                                            roomName: { type: 'string', example: 'interview-room-user_2abc123' },
+                                            agentName: { type: 'string', example: 'VeriHire-Interviewer' },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                        400: { description: 'roomName or agentName missing', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+                        401: { description: 'Missing or invalid Clerk token', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+                        500: { description: 'Dispatch failed', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+                    },
+                },
+            },
+            '/livekit/room/invite': {
+                post: {
+                    tags: ['LiveKit'],
+                    summary: 'Generate a token for a real person to join an existing room',
+                    description:
+                        'Creates a short-lived LiveKit JWT for any human participant ' +
+                        '(e.g. a recruiter, mentor, or additional candidate) to join a room ' +
+                        'that already exists. The returned token should be used with the ' +
+                        'LiveKit client SDK exactly like the token from `POST /livekit/token`.',
+                    security: [{ ClerkAuth: [] }],
+                    requestBody: {
+                        required: true,
+                        content: {
+                            'application/json': {
+                                schema: {
+                                    type: 'object',
+                                    required: ['roomName', 'participantIdentity', 'participantName'],
+                                    properties: {
+                                        roomName: {
+                                            type: 'string',
+                                            description: 'Name of the existing LiveKit room to join.',
+                                            example: 'interview-room-user_2abc123',
+                                        },
+                                        participantIdentity: {
+                                            type: 'string',
+                                            description: 'Unique identifier for the new participant (e.g. their Clerk userId or email).',
+                                            example: 'recruiter_user_9xyz',
+                                        },
+                                        participantName: {
+                                            type: 'string',
+                                            description: 'Display name shown to other participants.',
+                                            example: 'Alice (Recruiter)',
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                    responses: {
+                        200: {
+                            description: 'Invite token generated',
+                            content: {
+                                'application/json': {
+                                    schema: { $ref: '#/components/schemas/LiveKitToken' },
+                                },
+                            },
+                        },
+                        400: { description: 'Required fields missing', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+                        401: { description: 'Missing or invalid Clerk token', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
                         500: { description: 'Token generation failed', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
                     },
                 },
