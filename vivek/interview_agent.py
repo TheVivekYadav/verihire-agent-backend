@@ -17,6 +17,7 @@ logger = logging.getLogger("interview-agent")
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
 AGENT_SECRET = os.getenv("AGENT_SECRET", "dev-agent-secret-change-in-production")
 
+
 @dataclass
 class InterviewData:
     """Data structure for the interview session"""
@@ -25,6 +26,7 @@ class InterviewData:
     questions_asked: List[dict] = field(default_factory=list)
     score: int = 0
     feedback: List[str] = field(default_factory=list)
+
 
 class InterviewAgent(Agent):
     """AI agent that conducts technical interviews"""
@@ -100,9 +102,8 @@ class InterviewAgent(Agent):
                     edges = payload.get("edges")
                     
                     # Inject into chat context
-                    # We summarize the circuit for the LLM
-                    # e.g. "Circuit has 2 input switches (A, B), 1 AND gate, 1 Output Bulb. A is connected to AND input a..."
-                    # For now, just dumping the JSON might be too much tokens, so let's summarize.
+                    # We summarize the circuit for the LLM to avoid exceeding token limits.
+                    # e.g. "Circuit has 2 input switches (A, B), 1 AND gate, 1 Output Bulb."
                     
                     summary = f"Circuit Update: {len(nodes)} nodes, {len(edges)} edges.\n"
                     for n in nodes:
@@ -130,7 +131,8 @@ class InterviewAgent(Agent):
     async def _fetch_profile(self) -> Optional[dict]:
         """Fetch user profile from backend"""
         try:
-            async with httpx.AsyncClient() as client:
+            transport = httpx.AsyncHTTPTransport(retries=3)
+            async with httpx.AsyncClient(transport=transport) as client:
                 response = await client.get(
                     f"{BACKEND_URL}/api/profile/{self.user_id}",
                     headers={"X-Agent-Secret": AGENT_SECRET},
@@ -218,7 +220,8 @@ class InterviewAgent(Agent):
                 "X-Agent-Secret": AGENT_SECRET,
             }
             
-            async with httpx.AsyncClient() as client:
+            transport = httpx.AsyncHTTPTransport(retries=3)
+            async with httpx.AsyncClient(transport=transport) as client:
                 response = await client.post(
                     f"{BACKEND_URL}/api/interview/save", # We need to create this endpoint
                     json=payload,

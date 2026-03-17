@@ -38,6 +38,32 @@ jobs:
         run: npm run build
 
   # ── Python / Voice Agent (vivek) ────────────────────────────────────────────
+  agent-lint:
+    name: Voice Agent – Lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        working-directory: vivek
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: vivek/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lint with flake8
+        run: flake8 pipeline.py main.py profile_agent.py interview_agent.py
+
   agent-tests:
     name: Voice Agent – Tests
     runs-on: ubuntu-latest
@@ -61,5 +87,5 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run tests
-        run: pytest tests/ -v
+      - name: Run tests with coverage
+        run: pytest tests/ -v --cov=. --cov-report=term-missing
