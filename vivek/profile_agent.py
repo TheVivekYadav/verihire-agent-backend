@@ -6,13 +6,10 @@ import httpx
 
 from livekit.agents import (
     Agent,
-    AgentSession,
-    ChatContext,
     RunContext,
     function_tool,
 )
 from livekit.agents.job import get_job_context
-from livekit.agents.voice import MetricsCollectedEvent
 
 
 logger = logging.getLogger("profile-agent")
@@ -62,7 +59,7 @@ class ProfileBuilderAgent(Agent):
     async def on_enter(self):
         """Called when agent enters the session - start the conversation"""
         logger.info("Agent entering session, generating greeting")
-        self.session.generate_reply()
+        await self.session.generate_reply()
 
     @function_tool
     async def save_basic_info(
