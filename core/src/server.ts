@@ -1,12 +1,14 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import swaggerUi from 'swagger-ui-express';
 import { requestLogger } from './middleware/logger';
 import { errorHandler } from './middleware/errorHandler';
 import { initDriver, closeDriver, verifyConnectivity } from './config/database';
 import { initMongoDB, closeMongoDB } from './config/mongodb';
 import { validateClerkConfig } from './config/clerk';
 import { validateLiveKitConfig } from './config/livekit';
+import { swaggerSpec } from './config/swagger';
 import routes from './routes';
 
 // Load environment variables
@@ -25,6 +27,14 @@ app.use(requestLogger);
 
 // Routes
 app.use('/api', routes);
+
+// API Documentation
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+// Expose raw OpenAPI spec as JSON
+app.get('/api-docs.json', (_req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    res.send(swaggerSpec);
+});
 
 // Error handling (must be last)
 app.use(errorHandler);
@@ -55,6 +65,7 @@ const startServer = async () => {
             console.log(`✓ Server running on port ${PORT}`);
             console.log(`✓ Environment: ${process.env.NODE_ENV || 'development'}`);
             console.log(`✓ API Base URL: http://localhost:${PORT}/api`);
+            console.log(`✓ API Docs:     http://localhost:${PORT}/api-docs`);
             console.log('');
             console.log('📍 Available endpoints:');
             console.log(`   - GET  http://localhost:${PORT}/api`);
