@@ -281,12 +281,55 @@ Status codes:
 | `NEO4J_URI` | Neo4j connection URI | No (default: bolt://localhost:7687) |
 | `NEO4J_USERNAME` | Neo4j username | No (default: neo4j) |
 | `NEO4J_PASSWORD` | Neo4j password | Yes |
+| `SENTRY_DSN` | Sentry Data Source Name | No (Sentry disabled when blank) |
+| `SENTRY_TRACES_SAMPLE_RATE` | Performance trace sampling (0–1) | No (default: 0.1 prod / 1.0 dev) |
+
+## Sentry Monitoring
+
+Sentry is integrated for real-time error and performance monitoring.
+
+### Local Setup
+
+1. Create a free account at <https://sentry.io> and create a new **Node.js** project.
+2. Copy the DSN from **Settings → Projects → \<project\> → Client Keys (DSN)**.
+3. Add it to your `core/.env.local`:
+
+```env
+SENTRY_DSN=https://<key>@<org>.ingest.sentry.io/<project-id>
+NODE_ENV=development
+SENTRY_TRACES_SAMPLE_RATE=1.0   # capture all transactions locally
+```
+
+4. Start the server (`npm run dev`) — you should see:
+   ```
+   ✓ Sentry initialised (env: development, tracesSampleRate: 1)
+   ```
+5. Any unhandled server error (5xx) will now be forwarded to your Sentry dashboard automatically.
+
+> **Tip**: Leave `SENTRY_DSN` blank (or unset) to disable Sentry entirely — useful when you don't have an account yet.
+
+## Testing
+
+Unit tests are powered by [Jest](https://jestjs.io/) with [ts-jest](https://kulshekhar.github.io/ts-jest/).
+
+```bash
+# Run all tests once
+npm test
+
+# Re-run on file change
+npm run test:watch
+
+# Run with coverage report
+npm run test:coverage
+```
+
+Test files live alongside the source they test (`*.test.ts`).
 
 ## Next Steps
 
 - [ ] Add request validation with Zod
-- [ ] Add unit tests with Jest
-- [ ] Add API documentation with Swagger
+- [x] Add unit tests with Jest
+- [x] Add API documentation with Swagger
 - [ ] Add rate limiting
 - [ ] Add caching with Redis
-- [ ] Add monitoring with Sentry
+- [x] Add monitoring with Sentry

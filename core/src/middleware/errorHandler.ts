@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { Sentry } from '../config/sentry';
 
 export const errorHandler = (
     err: any,
@@ -12,6 +13,12 @@ export const errorHandler = (
         path: req.path,
         method: req.method,
     });
+
+    // Forward unhandled errors to Sentry (skip expected HTTP errors < 500)
+    const statusCode: number = err.status || err.statusCode || 500;
+    if (statusCode >= 500) {
+        Sentry.captureException(err);
+    }
 
     // Clerk auth errors
     if (err.name === 'UnauthorizedError' || err.status === 401) {
@@ -30,7 +37,7 @@ export const errorHandler = (
     }
 
     // Default error
-    res.status(err.status || 500).json({
+    res.status(statusCode).json({
         error: err.message || 'Internal server error',
         ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
     });

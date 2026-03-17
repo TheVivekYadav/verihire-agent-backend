@@ -9,10 +9,14 @@ import { initMongoDB, closeMongoDB } from './config/mongodb';
 import { validateClerkConfig } from './config/clerk';
 import { validateLiveKitConfig } from './config/livekit';
 import { swaggerSpec } from './config/swagger';
+import { initSentry, Sentry } from './config/sentry';
 import routes from './routes';
 
 // Load environment variables
 dotenv.config({ path: '.env.local' });
+
+// Initialise Sentry as early as possible (before routes / middleware)
+initSentry();
 
 const app = express();
 const PORT = process.env.PORT || 8000;
@@ -35,6 +39,10 @@ app.get('/api-docs.json', (_req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.send(swaggerSpec);
 });
+
+// Sentry error handler – must come after all controllers/routes and before
+// any other error-handling middleware so that Sentry captures all exceptions.
+Sentry.setupExpressErrorHandler(app);
 
 // Error handling (must be last)
 app.use(errorHandler);
