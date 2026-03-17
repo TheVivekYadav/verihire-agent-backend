@@ -23,8 +23,7 @@ CMD ["pnpm", "dev"]
 # Builds the Next.js app and serves it with `next start`.
 # Used by docker-compose.prod.yml for testing a production-like build locally.
 FROM base AS production
-ENV NODE_ENV=production \
-    NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_TELEMETRY_DISABLED=1
 # Install all dependencies (devDependencies are required for `next build`)
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
@@ -32,5 +31,6 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 # Build the Next.js application
 RUN pnpm build
+ENV NODE_ENV=production
 EXPOSE 3000
 CMD ["pnpm", "start"]
