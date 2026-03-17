@@ -44,10 +44,12 @@ export class LiveKitService {
             canSubscribe: true,
         });
 
-        // Request agent dispatch
-        token.roomConfig = new RoomConfiguration({
-            agents: agentName ? [{ agentName }] : [{}],
-        });
+        // Request agent dispatch only when an agentName is provided
+        if (agentName) {
+            token.roomConfig = new RoomConfiguration({
+                agents: [{ agentName }],
+            });
+        }
 
         const jwt = await token.toJwt();
 

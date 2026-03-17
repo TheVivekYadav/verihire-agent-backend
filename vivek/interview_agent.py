@@ -10,14 +10,7 @@ from livekit.agents import (
     Agent,
     RunContext,
     function_tool,
-    AutoSubscribe,
-    JobContext,
-    JobProcess,
-    WorkerOptions,
-    cli,
-    llm,
 )
-from livekit.agents.job import get_job_context
 
 logger = logging.getLogger("interview-agent")
 
@@ -42,8 +35,8 @@ class InterviewAgent(Agent):
                 f"You are a technical interviewer for VeriHire, specializing in {topic}. "
                 "Your goal is to assess the candidate's knowledge through a series of technical questions. "
                 "\n\n"
-                "1. Start by welcoming the candidate to the {topic} interview.\n"
-                "2. Ask a conceptual question related to {topic}. Start with something fundamental.\n"
+                f"1. Start by welcoming the candidate to the {topic} interview.\n"
+                f"2. Ask a conceptual question related to {topic}. Start with something fundamental.\n"
                 "3. Listen to their answer and provide brief, constructive feedback.\n"
                 "4. Ask a follow-up question or a new question of increasing difficulty.\n"
                 "5. After 3-4 questions, wrap up the interview and provide a summary of their performance.\n"
@@ -132,7 +125,7 @@ class InterviewAgent(Agent):
             except Exception as e:
                 logger.error(f"Error handling data message: {e}")
 
-        self.session.generate_reply()
+        await self.session.generate_reply()
 
     async def _fetch_profile(self) -> Optional[dict]:
         """Fetch user profile from backend"""

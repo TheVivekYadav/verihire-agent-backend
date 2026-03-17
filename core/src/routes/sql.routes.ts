@@ -1,9 +1,10 @@
 import { Router } from 'express';
+import { requireAuth } from '../middleware/auth';
 import { sqlService } from '../services/sql.service';
 
 const router = Router();
 
-router.post('/execute', (req, res) => {
+router.post('/execute', requireAuth, (req, res) => {
     const { query } = req.body;
 
     if (!query) {
@@ -14,7 +15,7 @@ router.post('/execute', (req, res) => {
     res.json(result);
 });
 
-router.get('/schema', (req, res) => {
+router.get('/schema', requireAuth, (req, res) => {
     const schema = sqlService.getSchema();
     res.json(schema);
 });

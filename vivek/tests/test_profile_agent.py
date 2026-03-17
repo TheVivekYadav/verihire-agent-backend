@@ -31,7 +31,7 @@ async def test_save_basic_info(agent, mock_user_context):
     )
     
     assert mock_user_context.userdata.name == "Abhyuday Rai"
-    assert mock_user_context.userdata.email == "Abhuday@verihire.live"
+    assert mock_user_context.userdata.email == "Abhyuday@verihire.live"
     agent._save_to_backend.assert_called_once_with(mock_user_context.userdata)
     assert "Abhyuday Rai" in result
 
