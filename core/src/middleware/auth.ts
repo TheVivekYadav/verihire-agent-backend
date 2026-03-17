@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Request, Response, NextFunction } from 'express';
 import { ClerkExpressRequireAuth } from '@clerk/clerk-sdk-node';
 import { getClerkClient } from '../config/clerk';
@@ -62,7 +63,14 @@ export const requireAgentAuth = async (
             return res.status(500).json({ error: 'Server configuration error' });
         }
 
-        if (!agentSecret || agentSecret !== expectedSecret) {
+        if (
+            !agentSecret ||
+            (agentSecret as string).length !== expectedSecret.length ||
+            !crypto.timingSafeEqual(
+                Buffer.from(agentSecret as string),
+                Buffer.from(expectedSecret)
+            )
+        ) {
             return res.status(401).json({
                 error: 'Unauthorized',
                 message: 'Invalid agent authentication'

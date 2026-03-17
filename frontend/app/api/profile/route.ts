@@ -1,47 +1,32 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
-import { getSession } from '@/lib/neo4j';
+
+const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 
 export async function GET() {
-    const { userId } = await auth();
+    const { getToken } = await auth();
 
-    if (!userId) {
+    const token = await getToken();
+    if (!token) {
         return new NextResponse('Unauthorized', { status: 401 });
     }
 
-    const session = getSession();
-
     try {
-        const result = await session.run(
-            `
-      MATCH (u:User {id: $userId})
-      RETURN u {
-        .*,
-        skills: [(u)-[:HAS_SKILL]->(s:Skill) | s.name],
-        experience: [(u)-[:HAS_EXPERIENCE]->(e:Experience)-[:AT_COMPANY]->(c:Company) | {
-          title: e.title,
-          duration: e.duration,
-          company: c.name
-        }],
-        education: [(u)-[:HAS_EDUCATION]->(ed:Education)-[:AT_SCHOOL]->(sch:School) | {
-          degree: ed.degree,
-          school: sch.name
-        }]
-      } as profile
-      `,
-            { userId }
-        );
+        const response = await fetch(`${BACKEND_URL}/api/profile`, {
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+        });
 
-        if (result.records.length === 0) {
-            return NextResponse.json({ error: 'Profile not found' }, { status: 404 });
+        if (!response.ok) {
+            const body = await response.json().catch(() => ({ error: 'Failed to parse response from backend' }));
+            return NextResponse.json(body, { status: response.status });
         }
 
-        const profile = result.records[0].get('profile');
+        const profile = await response.json();
         return NextResponse.json(profile);
     } catch (error) {
-        console.error('Error fetching profile:', error);
+        console.error('Error fetching profile from backend:', error);
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
-    } finally {
-        await session.close();
     }
 }
