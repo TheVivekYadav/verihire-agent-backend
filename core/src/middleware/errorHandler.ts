@@ -37,8 +37,9 @@ export const errorHandler = (
     }
 
     // Default error
+    const isProduction = process.env.NODE_ENV === 'production';
     res.status(statusCode).json({
-        error: err.message || 'Internal server error',
+        error: isProduction && statusCode >= 500 ? 'Internal server error' : (err.message || 'Internal server error'),
         ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
     });
 };

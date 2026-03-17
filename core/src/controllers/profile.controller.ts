@@ -153,7 +153,13 @@ export class ProfileController {
                 return res.status(400).json({ error: 'linkedinUrl is required' });
             }
 
-            if (!linkedinUrl.includes('linkedin.com')) {
+            try {
+                const parsedUrl = new URL(linkedinUrl.trim());
+                const { hostname } = parsedUrl;
+                if (hostname !== 'linkedin.com' && !hostname.endsWith('.linkedin.com')) {
+                    return res.status(400).json({ error: 'Please provide a valid LinkedIn URL' });
+                }
+            } catch {
                 return res.status(400).json({ error: 'Please provide a valid LinkedIn URL' });
             }
 
