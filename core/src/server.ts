@@ -13,9 +13,11 @@ import { validateLiveKitConfig } from './config/livekit';
 import { swaggerSpec } from './config/swagger';
 import { initSentry, Sentry } from './config/sentry';
 import routes from './routes';
+import { Server } from 'http';
+import { resolve } from 'path';
 
 // Load environment variables
-dotenv.config({ path: '.env.local' });
+dotenv.config();
 
 // Initialise Sentry as early as possible (before routes / middleware)
 initSentry();
@@ -25,7 +27,7 @@ const PORT = process.env.PORT || 8000;
 
 // Middleware
 app.use(cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    origin: process.env.FRONTEND_URL?.split(',') || ['http://localhost:3000'],
     credentials: true,
 }));
 
@@ -34,6 +36,7 @@ app.use(helmet());
 
 // HTTPS redirect in production (when behind a proxy/load-balancer)
 if (process.env.NODE_ENV === 'production') {
+    app.set('trust proxy', 1);
     app.use((req, res, next) => {
         if (req.header('x-forwarded-proto') !== 'https') {
             return res.redirect(301, `https://${req.header('host')}${req.url}`);
@@ -72,6 +75,22 @@ Sentry.setupExpressErrorHandler(app);
 // Error handling (must be last)
 app.use(errorHandler);
 
+const connectWithRetry = async (retries = 5) => {
+    while (retries) {
+        try {
+            await verifyConnectivity();
+            console.log('✓ Neo4j connectivity verified');
+            return;
+        } catch (err) {
+            console.log('⏳ Waiting for Neo4j...');
+            retries--;
+            await new Promise(res => setTimeout(res, 5000));
+        }
+    }
+    throw new Error('Neo4j connection failed');
+};
+let server: Server | null = null;
+
 // Initialize connections and start server
 const startServer = async () => {
     try {
@@ -82,14 +101,14 @@ const startServer = async () => {
 
         // Initialize database
         console.log('🔌 Initializing Neo4j connection...');
-        await verifyConnectivity();
+        await connectWithRetry();
 
         // Initialize MongoDB (optional – only if MONGODB_URI is set)
         console.log('🔌 Initializing MongoDB connection...');
         await initMongoDB();
 
         // Start server
-        app.listen(PORT, () => {
+        server = app.listen(PORT, () => {
             console.log('');
             console.log('✨ ====================================== ✨');
             console.log('🚀 VeriHire Core Backend');
@@ -144,6 +163,9 @@ const startServer = async () => {
 const shutdown = async () => {
     console.log('');
     console.log('🛑 Shutting down gracefully...');
+    if (server) {
+        await new Promise((resolve) => server!.close(resolve))
+    }
     await closeDriver();
     await closeMongoDB();
     console.log('✓ Database connections closed');
