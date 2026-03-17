@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import authRoutes from './auth.routes';
 import livekitRoutes from './livekit.routes';
 import profileRoutes from './profile.routes';
 import interviewRoutes from './interview.routes';
@@ -10,6 +11,7 @@ import topicsRoutes from './topics.routes';
 const router = Router();
 
 // Mount route modules
+router.use('/auth', authRoutes);
 router.use('/livekit', livekitRoutes);
 router.use('/profile', profileRoutes);
 router.use('/interview', interviewRoutes);
@@ -34,6 +36,7 @@ router.get('/', (req, res) => {
         version: '1.0.0',
         endpoints: {
             health: '/api/health',
+            auth: '/api/auth',
             livekit: '/api/livekit',
             profile: '/api/profile',
             interview: '/api/interview',
