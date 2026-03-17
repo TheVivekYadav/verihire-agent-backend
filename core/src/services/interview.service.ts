@@ -1,7 +1,14 @@
 import { getSession } from '../config/database';
 
+export interface InterviewResultData {
+    topic: string;
+    score?: number;
+    summary?: string;
+    details?: Record<string, unknown>;
+}
+
 export class InterviewService {
-    async saveInterviewResult(userId: string, data: any) {
+    async saveInterviewResult(userId: string, data: InterviewResultData) {
         const session = getSession();
         try {
             console.log(`[Interview] Saving result for user: ${userId}, topic: ${data.topic}`);

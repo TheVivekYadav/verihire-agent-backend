@@ -36,7 +36,7 @@ export class DashboardService {
                 { userId }
             );
 
-            const proficiency = proficiencyResult.records.map(r => ({
+            const proficiency = proficiencyResult.records.map((r: import('neo4j-driver').Record) => ({
                 domain: r.get('topic'),
                 score: Math.round(r.get('score'))
             }));

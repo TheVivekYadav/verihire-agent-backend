@@ -31,7 +31,7 @@ export class AuthService {
         }
     }
 
-    async updateUserMetadata(userId: string, metadata: any) {
+    async updateUserMetadata(userId: string, metadata: Record<string, unknown>) {
         const clerk = getClerkClient();
         return await clerk.users.updateUserMetadata(userId, {
             publicMetadata: metadata,

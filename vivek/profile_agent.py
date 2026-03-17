@@ -16,7 +16,9 @@ logger = logging.getLogger("profile-agent")
 
 # Backend URL from environment
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
-AGENT_SECRET = os.getenv("AGENT_SECRET", "dev-agent-secret-change-in-production")
+AGENT_SECRET = os.getenv("AGENT_SECRET")
+if not AGENT_SECRET:
+    raise RuntimeError("AGENT_SECRET environment variable is not set")
 
 
 @dataclass

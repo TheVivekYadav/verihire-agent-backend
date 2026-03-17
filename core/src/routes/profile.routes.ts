@@ -51,5 +51,17 @@ router.post(
     profileController.saveAgentProfile.bind(profileController)
 );
 
+/**
+ * GET /api/profile/:userId
+ * Get a user's profile by userId
+ * Requires: Agent authentication via X-Agent-Secret header
+ * Used by interview agent to fetch candidate profile for personalization
+ */
+router.get(
+    '/:userId',
+    requireAgentAuth,
+    profileController.getProfileForAgent.bind(profileController)
+);
+
 export default router;
 

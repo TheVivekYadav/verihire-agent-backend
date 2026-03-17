@@ -3,7 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { requestLogger } from './middleware/logger';
 import { errorHandler } from './middleware/errorHandler';
-import { initDriver, closeDriver } from './config/database';
+import { initDriver, closeDriver, verifyConnectivity } from './config/database';
 import { validateClerkConfig } from './config/clerk';
 import { validateLiveKitConfig } from './config/livekit';
 import routes from './routes';
@@ -38,7 +38,7 @@ const startServer = async () => {
 
         // Initialize database
         console.log('🔌 Initializing Neo4j connection...');
-        initDriver();
+        await verifyConnectivity();
 
         // Start server
         app.listen(PORT, () => {
@@ -54,10 +54,16 @@ const startServer = async () => {
             console.log('📍 Available endpoints:');
             console.log(`   - GET  http://localhost:${PORT}/api`);
             console.log(`   - GET  http://localhost:${PORT}/api/health`);
-            console.log(`   - POST http://localhost:${PORT}/api/livekit/token`);
-            console.log(`   - GET  http://localhost:${PORT}/api/profile`);
-            console.log(`   - GET  http://localhost:${PORT}/api/profile/graph`);
-            console.log(`   - PUT  http://localhost:${PORT}/api/profile`);
+            console.log(`   - POST http://localhost:${PORT}/api/livekit/token          [clerk auth]`);
+            console.log(`   - GET  http://localhost:${PORT}/api/profile                [clerk auth]`);
+            console.log(`   - GET  http://localhost:${PORT}/api/profile/graph          [clerk auth]`);
+            console.log(`   - PUT  http://localhost:${PORT}/api/profile                [clerk auth]`);
+            console.log(`   - POST http://localhost:${PORT}/api/profile/agent          [agent auth]`);
+            console.log(`   - GET  http://localhost:${PORT}/api/profile/:userId        [agent auth]`);
+            console.log(`   - POST http://localhost:${PORT}/api/interview/save         [agent auth]`);
+            console.log(`   - GET  http://localhost:${PORT}/api/dashboard/stats        [clerk auth]`);
+            console.log(`   - POST http://localhost:${PORT}/api/sql/execute            [clerk auth]`);
+            console.log(`   - GET  http://localhost:${PORT}/api/sql/schema             [clerk auth]`);
             console.log('');
             console.log('✨ ====================================== ✨');
             console.log('');
