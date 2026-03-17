@@ -14,6 +14,8 @@ export interface AppConfig {
   logoDark?: string;
   accentDark?: string;
 
+  interviewMode?: 'general' | 'dsa' | 'dbms' | 'os' | 'cn' | 'system-design';
+
   // for LiveKit Cloud Sandbox
   sandboxId?: string;
   agentName?: string;
