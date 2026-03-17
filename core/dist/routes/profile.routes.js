@@ -22,4 +22,10 @@ router.get('/graph', auth_1.requireAuth, auth_1.requirePaidUser, profile_control
  * Requires: Authentication + Paid subscription
  */
 router.put('/', auth_1.requireAuth, auth_1.requirePaidUser, profile_controller_1.profileController.updateProfile.bind(profile_controller_1.profileController));
+/**
+ * POST /api/profile/agent
+ * Save profile data from voice agent
+ * Requires: Agent authentication via X-Agent-Secret header
+ */
+router.post('/agent', auth_1.requireAgentAuth, profile_controller_1.profileController.saveAgentProfile.bind(profile_controller_1.profileController));
 exports.default = router;

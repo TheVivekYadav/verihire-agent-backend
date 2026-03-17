@@ -112,6 +112,95 @@ class ProfileService {
             await session.close();
         }
     }
+    async saveAgentProfile(userId, profileData) {
+        const session = (0, database_1.getSession)();
+        try {
+            console.log(`[Agent] Saving profile for user: ${userId}`, profileData);
+            // Create or update User node
+            if (profileData.name || profileData.email) {
+                await session.run(`
+                    MERGE (u:User {userId: $userId})
+                    SET u.name = COALESCE($name, u.name)
+                    SET u.email = COALESCE($email, u.email)
+                    SET u.updatedAt = datetime()
+                    RETURN u
+                    `, {
+                    userId,
+                    name: profileData.name,
+                    email: profileData.email,
+                });
+                console.log(`[Agent] User node created/updated`);
+            }
+            // Add Skills
+            if (profileData.skills && Array.isArray(profileData.skills)) {
+                for (const skill of profileData.skills) {
+                    await session.run(`
+                        MATCH (u:User {userId: $userId})
+                        MERGE (s:Skill {name: $skillName})
+                        MERGE (u)-[:HAS_SKILL]->(s)
+                        `, { userId, skillName: skill });
+                }
+                console.log(`[Agent] Added ${profileData.skills.length} skills`);
+            }
+            // Add Experience
+            if (profileData.experience && Array.isArray(profileData.experience)) {
+                for (const exp of profileData.experience) {
+                    await session.run(`
+                        MATCH (u:User {userId: $userId})
+                        MERGE (e:Experience {
+                            company: $company,
+                            role: $role,
+                            duration: $duration
+                        })
+                        ON CREATE SET e.id = randomUUID(), e.description = $description
+                        ON MATCH SET e.description = $description
+                        MERGE (u)-[:HAS_EXPERIENCE]->(e)
+                        `, {
+                        userId,
+                        company: exp.company,
+                        role: exp.role,
+                        duration: exp.duration,
+                        description: exp.description,
+                    });
+                }
+                console.log(`[Agent] Added/Updated ${profileData.experience.length} experiences`);
+            }
+            // Add Education
+            if (profileData.education && Array.isArray(profileData.education)) {
+                for (const edu of profileData.education) {
+                    await session.run(`
+                        MATCH (u:User {userId: $userId})
+                        MERGE (e:Education {
+                            institution: $institution,
+                            degree: $degree,
+                            field: $field
+                        })
+                        ON CREATE SET e.id = randomUUID(), e.year = $year
+                        ON MATCH SET e.year = $year
+                        MERGE (u)-[:HAS_EDUCATION]->(e)
+                        `, {
+                        userId,
+                        institution: edu.institution,
+                        degree: edu.degree,
+                        field: edu.field,
+                        year: edu.year,
+                    });
+                }
+                console.log(`[Agent] Added/Updated ${profileData.education.length} education entries`);
+            }
+            // Return the updated graph
+            const graph = await this.getProfileGraph(userId);
+            console.log(`[Agent] Profile saved successfully. Graph has ${graph.nodes.length} nodes`);
+            return graph;
+        }
+        catch (error) {
+            console.error(`[Agent] Error saving profile:`, error);
+            throw error;
+        }
+        finally {
+            await session.close();
+        }
+    }
 }
 exports.ProfileService = ProfileService;
 exports.profileService = new ProfileService();

@@ -64,6 +64,29 @@ class ProfileController {
             });
         }
     }
+    async saveAgentProfile(req, res) {
+        try {
+            const userId = req.agentUserId;
+            if (!userId) {
+                return res.status(401).json({ error: 'Unauthorized' });
+            }
+            const profileData = req.body.data || req.body;
+            console.log(`[Controller] Agent saving profile for user: ${userId}`);
+            const graph = await profile_service_1.profileService.saveAgentProfile(userId, profileData);
+            res.json({
+                success: true,
+                message: 'Profile saved successfully',
+                graph
+            });
+        }
+        catch (error) {
+            console.error('[Agent Save Profile Error]', error);
+            res.status(500).json({
+                error: 'Failed to save profile',
+                message: error.message
+            });
+        }
+    }
 }
 exports.ProfileController = ProfileController;
 exports.profileController = new ProfileController();

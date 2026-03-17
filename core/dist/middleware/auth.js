@@ -1,12 +1,10 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.requirePaidUser = exports.requireAuth = void 0;
+exports.requireAgentAuth = exports.requirePaidUser = exports.requireAuth = void 0;
 const clerk_sdk_node_1 = require("@clerk/clerk-sdk-node");
 const clerk_1 = require("../config/clerk");
 // Clerk authentication middleware
-exports.requireAuth = (0, clerk_sdk_node_1.ClerkExpressRequireAuth)({
-    secretKey: process.env.CLERK_SECRET_KEY,
-});
+exports.requireAuth = (0, clerk_sdk_node_1.ClerkExpressRequireAuth)();
 // Check if user has paid access
 const requirePaidUser = async (req, res, next) => {
     try {
@@ -39,3 +37,32 @@ const requirePaidUser = async (req, res, next) => {
     }
 };
 exports.requirePaidUser = requirePaidUser;
+// Agent authentication middleware
+// Validates requests from the voice agent using a shared secret
+const requireAgentAuth = async (req, res, next) => {
+    try {
+        const agentSecret = req.headers['x-agent-secret'];
+        const expectedSecret = process.env.AGENT_SECRET || 'dev-agent-secret-change-in-production';
+        if (!agentSecret || agentSecret !== expectedSecret) {
+            return res.status(401).json({
+                error: 'Unauthorized',
+                message: 'Invalid agent authentication'
+            });
+        }
+        // Extract userId from request body (sent by agent)
+        const userId = req.body?.userId;
+        if (!userId) {
+            return res.status(400).json({
+                error: 'Bad Request',
+                message: 'userId is required in request body'
+            });
+        }
+        req.agentUserId = userId;
+        next();
+    }
+    catch (error) {
+        console.error('[Agent Auth Error]', error);
+        return res.status(500).json({ error: 'Authentication failed' });
+    }
+};
+exports.requireAgentAuth = requireAgentAuth;

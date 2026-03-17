@@ -6,12 +6,16 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
 const dotenv_1 = __importDefault(require("dotenv"));
-const routes_1 = __importDefault(require("./routes"));
 const logger_1 = require("./middleware/logger");
 const errorHandler_1 = require("./middleware/errorHandler");
 const database_1 = require("./config/database");
 const clerk_1 = require("./config/clerk");
 const livekit_1 = require("./config/livekit");
+const profile_routes_1 = __importDefault(require("./routes/profile.routes"));
+const livekit_routes_1 = __importDefault(require("./routes/livekit.routes"));
+const interview_routes_1 = __importDefault(require("./routes/interview.routes"));
+const dashboard_routes_1 = __importDefault(require("./routes/dashboard.routes"));
+const sql_routes_1 = __importDefault(require("./routes/sql.routes"));
 // Load environment variables
 dotenv_1.default.config({ path: '.env.local' });
 const app = (0, express_1.default)();
@@ -24,7 +28,11 @@ app.use((0, cors_1.default)({
 app.use(express_1.default.json());
 app.use(logger_1.requestLogger);
 // Routes
-app.use('/api', routes_1.default);
+app.use('/api/profile', profile_routes_1.default);
+app.use('/api/livekit', livekit_routes_1.default);
+app.use('/api/interview', interview_routes_1.default);
+app.use('/api/dashboard', dashboard_routes_1.default);
+app.use('/api/sql', sql_routes_1.default);
 // Error handling (must be last)
 app.use(errorHandler_1.errorHandler);
 // Initialize connections and start server
