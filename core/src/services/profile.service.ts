@@ -1,0 +1,259 @@
+import { getSession } from '../config/database';
+
+export interface ProfileNode {
+    id: string;
+    label: string;
+    [key: string]: any;
+}
+
+export interface ProfileLink {
+    source: string;
+    target: string;
+    label: string;
+}
+
+export interface ProfileGraph {
+    nodes: ProfileNode[];
+    links: ProfileLink[];
+}
+
+export class ProfileService {
+    async getProfile(userId: string) {
+        const session = getSession();
+        try {
+            console.log(`[Profile] Fetching profile for user: ${userId}`);
+
+            const result = await session.run(
+                `
+        MATCH (u:User {userId: $userId})
+        RETURN u
+        `,
+                { userId }
+            );
+
+            if (result.records.length === 0) {
+                console.log(`[Profile] No profile found for user: ${userId}`);
+                return null;
+            }
+
+            const userNode = result.records[0].get('u');
+            const profile = userNode.properties;
+
+            console.log(`[Profile] Profile found for user: ${userId}`);
+            return profile;
+        } catch (error) {
+            console.error(`[Profile] Error fetching profile:`, error);
+            throw error;
+        } finally {
+            await session.close();
+        }
+    }
+
+    async updateProfile(userId: string, data: any) {
+        const session = getSession();
+        try {
+            console.log(`[Profile] Updating profile for user: ${userId}`);
+
+            await session.run(
+                `
+        MERGE (u:User {userId: $userId})
+        SET u += $data
+        SET u.updatedAt = datetime()
+        RETURN u
+        `,
+                { userId, data }
+            );
+
+            console.log(`[Profile] Profile updated successfully for user: ${userId}`);
+            return { success: true };
+        } catch (error) {
+            console.error(`[Profile] Error updating profile:`, error);
+            throw error;
+        } finally {
+            await session.close();
+        }
+    }
+
+    async getProfileGraph(userId: string): Promise<ProfileGraph> {
+        const session = getSession();
+        try {
+            console.log(`[API:Graph] Fetching graph for user ${userId}`);
+
+            const result = await session.run(
+                `
+        MATCH (u:User {userId: $userId})
+        OPTIONAL MATCH (u)-[r]->(connected)
+        RETURN u, r, connected
+        `,
+                { userId }
+            );
+
+            console.log(`[API:Graph] Query returned ${result.records.length} records`);
+
+            const nodes: ProfileNode[] = [];
+            const links: ProfileLink[] = [];
+            const nodeMap = new Map<string, ProfileNode>();
+
+            result.records.forEach((record, index) => {
+                // Add user node
+                const userNode = record.get('u');
+                if (userNode && !nodeMap.has(userNode.properties.userId)) {
+                    const node: ProfileNode = {
+                        id: userNode.properties.userId,
+                        label: userNode.labels[0] || 'User',
+                        ...userNode.properties,
+                    };
+                    nodeMap.set(node.id, node);
+                    nodes.push(node);
+                    console.log(`[API:Graph] User node added:`, userNode.properties);
+                }
+
+                // Add connected nodes and relationships
+                const rel = record.get('r');
+                const connectedNode = record.get('connected');
+
+                if (connectedNode && rel) {
+                    const nodeId = connectedNode.properties.id ||
+                        connectedNode.properties.name ||
+                        connectedNode.properties.title ||
+                        connectedNode.identity.toString();
+
+                    console.log(`[API:Graph] Record ${index}: Relationship ${rel.type} -> ${connectedNode.labels[0]} (id: ${nodeId})`);
+
+                    if (!nodeMap.has(nodeId)) {
+                        const node: ProfileNode = {
+                            id: nodeId,
+                            label: connectedNode.labels[0] || 'Node',
+                            ...connectedNode.properties,
+                        };
+                        nodeMap.set(nodeId, node);
+                        nodes.push(node);
+                    }
+
+                    // Add relationship
+                    links.push({
+                        source: userNode.properties.userId,
+                        target: nodeId,
+                        label: rel.type,
+                    });
+                }
+            });
+
+            console.log(`[API:Graph] Returning ${nodes.length} nodes and ${links.length} links`);
+            return { nodes, links };
+        } catch (error) {
+            console.error(`[Profile] Error fetching graph:`, error);
+            throw error;
+        } finally {
+            await session.close();
+        }
+    }
+
+    async saveAgentProfile(userId: string, profileData: any): Promise<ProfileGraph> {
+        const session = getSession();
+        try {
+            console.log(`[Agent] Saving profile for user: ${userId}`, profileData);
+
+            // Create or update User node
+            if (profileData.name || profileData.email) {
+                await session.run(
+                    `
+                    MERGE (u:User {userId: $userId})
+                    SET u.name = COALESCE($name, u.name)
+                    SET u.email = COALESCE($email, u.email)
+                    SET u.updatedAt = datetime()
+                    RETURN u
+                    `,
+                    {
+                        userId,
+                        name: profileData.name,
+                        email: profileData.email,
+                    }
+                );
+                console.log(`[Agent] User node created/updated`);
+            }
+
+            // Add Skills
+            if (profileData.skills && Array.isArray(profileData.skills)) {
+                for (const skill of profileData.skills) {
+                    await session.run(
+                        `
+                        MATCH (u:User {userId: $userId})
+                        MERGE (s:Skill {name: $skillName})
+                        MERGE (u)-[:HAS_SKILL]->(s)
+                        `,
+                        { userId, skillName: skill }
+                    );
+                }
+                console.log(`[Agent] Added ${profileData.skills.length} skills`);
+            }
+
+            // Add Experience
+            if (profileData.experience && Array.isArray(profileData.experience)) {
+                for (const exp of profileData.experience) {
+                    await session.run(
+                        `
+                        MATCH (u:User {userId: $userId})
+                        MERGE (e:Experience {
+                            company: $company,
+                            role: $role,
+                            duration: $duration
+                        })
+                        ON CREATE SET e.id = randomUUID(), e.description = $description
+                        ON MATCH SET e.description = $description
+                        MERGE (u)-[:HAS_EXPERIENCE]->(e)
+                        `,
+                        {
+                            userId,
+                            company: exp.company,
+                            role: exp.role,
+                            duration: exp.duration,
+                            description: exp.description,
+                        }
+                    );
+                }
+                console.log(`[Agent] Added/Updated ${profileData.experience.length} experiences`);
+            }
+
+            // Add Education
+            if (profileData.education && Array.isArray(profileData.education)) {
+                for (const edu of profileData.education) {
+                    await session.run(
+                        `
+                        MATCH (u:User {userId: $userId})
+                        MERGE (e:Education {
+                            institution: $institution,
+                            degree: $degree,
+                            field: $field
+                        })
+                        ON CREATE SET e.id = randomUUID(), e.year = $year
+                        ON MATCH SET e.year = $year
+                        MERGE (u)-[:HAS_EDUCATION]->(e)
+                        `,
+                        {
+                            userId,
+                            institution: edu.institution,
+                            degree: edu.degree,
+                            field: edu.field,
+                            year: edu.year,
+                        }
+                    );
+                }
+                console.log(`[Agent] Added/Updated ${profileData.education.length} education entries`);
+            }
+
+            // Return the updated graph
+            const graph = await this.getProfileGraph(userId);
+            console.log(`[Agent] Profile saved successfully. Graph has ${graph.nodes.length} nodes`);
+            return graph;
+        } catch (error) {
+            console.error(`[Agent] Error saving profile:`, error);
+            throw error;
+        } finally {
+            await session.close();
+        }
+    }
+}
+
+export const profileService = new ProfileService();
+

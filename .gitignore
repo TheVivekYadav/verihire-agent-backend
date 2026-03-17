@@ -1,0 +1,7 @@
+**./**/.env*
+neo4j
+.env copy.local
+.env.example
+.env.local
+**./**/node_modules
+logs
