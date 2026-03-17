@@ -1,20 +1,15 @@
 import { Router } from 'express';
+import { requireAuth } from '../middleware/auth';
 import { dashboardService } from '../services/dashboard.service';
 
 const router = Router();
 
-router.get('/stats', async (req, res) => {
+router.get('/stats', requireAuth, async (req, res) => {
     try {
-        // In a real app, we'd get userId from the auth token middleware
-        // For now, we'll accept it as a query param or header for testing
-        // Or assume the auth middleware attaches it to req.user
-
-        // Assuming auth middleware is used and attaches user to req (not implemented here fully yet)
-        // Let's check headers or query for now to be flexible
-        const userId = req.headers['x-user-id'] as string || req.query.userId as string;
+        const userId = req.auth?.userId;
 
         if (!userId) {
-            return res.status(400).json({ error: 'User ID is required' });
+            return res.status(401).json({ error: 'Unauthorized' });
         }
 
         const stats = await dashboardService.getDashboardStats(userId);

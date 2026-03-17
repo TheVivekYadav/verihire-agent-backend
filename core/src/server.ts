@@ -6,11 +6,7 @@ import { errorHandler } from './middleware/errorHandler';
 import { initDriver, closeDriver } from './config/database';
 import { validateClerkConfig } from './config/clerk';
 import { validateLiveKitConfig } from './config/livekit';
-import profileRoutes from './routes/profile.routes';
-import livekitRoutes from './routes/livekit.routes';
-import interviewRoutes from './routes/interview.routes';
-import dashboardRoutes from './routes/dashboard.routes';
-import sqlRoutes from './routes/sql.routes';
+import routes from './routes';
 
 // Load environment variables
 dotenv.config({ path: '.env.local' });
@@ -27,11 +23,7 @@ app.use(express.json());
 app.use(requestLogger);
 
 // Routes
-app.use('/api/profile', profileRoutes);
-app.use('/api/livekit', livekitRoutes);
-app.use('/api/interview', interviewRoutes);
-app.use('/api/dashboard', dashboardRoutes);
-app.use('/api/sql', sqlRoutes);
+app.use('/api', routes);
 
 // Error handling (must be last)
 app.use(errorHandler);

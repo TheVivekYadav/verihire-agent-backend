@@ -2,7 +2,6 @@ import logging
 import os
 from dotenv import load_dotenv
 
-from livekit import api
 from livekit.agents import (
     AgentSession,
     JobContext,

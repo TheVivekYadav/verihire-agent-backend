@@ -1,14 +1,16 @@
 import { Router } from 'express';
+import { requireAgentAuth } from '../middleware/auth';
 import { interviewService } from '../services/interview.service';
 
 const router = Router();
 
-router.post('/save', async (req, res) => {
+router.post('/save', requireAgentAuth, async (req, res) => {
     try {
-        const { userId, topic, score, summary, details } = req.body;
+        const userId = req.agentUserId!;
+        const { topic, score, summary, details } = req.body;
 
         // Basic validation
-        if (!userId || !topic) {
+        if (!topic) {
             return res.status(400).json({ error: 'Missing required fields' });
         }
 

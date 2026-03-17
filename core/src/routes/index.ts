@@ -1,12 +1,18 @@
 import { Router } from 'express';
 import livekitRoutes from './livekit.routes';
 import profileRoutes from './profile.routes';
+import interviewRoutes from './interview.routes';
+import dashboardRoutes from './dashboard.routes';
+import sqlRoutes from './sql.routes';
 
 const router = Router();
 
 // Mount route modules
 router.use('/livekit', livekitRoutes);
 router.use('/profile', profileRoutes);
+router.use('/interview', interviewRoutes);
+router.use('/dashboard', dashboardRoutes);
+router.use('/sql', sqlRoutes);
 
 // Health check endpoint
 router.get('/health', (req, res) => {
@@ -26,6 +32,9 @@ router.get('/', (req, res) => {
             health: '/api/health',
             livekit: '/api/livekit',
             profile: '/api/profile',
+            interview: '/api/interview',
+            dashboard: '/api/dashboard',
+            sql: '/api/sql',
         }
     });
 });

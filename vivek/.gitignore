@@ -5,3 +5,4 @@ del
 __pycache__/
 *.pyc
 tests/__pycache__/
+*.log
