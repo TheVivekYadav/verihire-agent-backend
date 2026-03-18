@@ -1,14 +1,17 @@
 'use client';
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useRoomContext } from '@livekit/components-react';
+import type { AppConfig } from '@/app-config';
 import { useSession } from '@/components/app/session-provider';
+import { DSASessionView } from '@/components/app/dsa-session-view';
 import { SessionView } from '@/components/app/session-view';
 import { WelcomeView } from '@/components/app/welcome-view';
 
 const MotionWelcomeView = motion.create(WelcomeView);
 const MotionSessionView = motion.create(SessionView);
+const MotionDSASessionView = motion.create(DSASessionView);
 
 const VIEW_MOTION_PROPS = {
   variants: {
@@ -24,7 +27,7 @@ const VIEW_MOTION_PROPS = {
   exit: 'hidden',
   transition: {
     duration: 0.5,
-    ease: 'linear',
+    ease: 'linear' as const,
   },
 };
 
@@ -32,6 +35,9 @@ export function ViewController() {
   const room = useRoomContext();
   const isSessionActiveRef = useRef(false);
   const { appConfig, isSessionActive, startSession } = useSession();
+  const [selectedMode, setSelectedMode] = useState<AppConfig['interviewMode']>(
+    appConfig.interviewMode ?? 'general'
+  );
 
   // animation handler holds a reference to stale isSessionActive value
   isSessionActiveRef.current = isSessionActive;
@@ -43,6 +49,14 @@ export function ViewController() {
     }
   };
 
+  const handleStartCall = (mode: AppConfig['interviewMode']) => {
+    setSelectedMode(mode);
+    startSession();
+  };
+
+  const activeConfig: AppConfig = { ...appConfig, interviewMode: selectedMode };
+  const isDSAMode = selectedMode === 'dsa';
+
   return (
     <AnimatePresence mode="wait">
       {/* Welcome screen */}
@@ -51,15 +65,25 @@ export function ViewController() {
           key="welcome"
           {...VIEW_MOTION_PROPS}
           startButtonText={appConfig.startButtonText}
-          onStartCall={startSession}
+          initialMode={selectedMode}
+          onStartCall={handleStartCall}
         />
       )}
-      {/* Session view */}
-      {isSessionActive && (
+      {/* DSA Session view */}
+      {isSessionActive && isDSAMode && (
+        <MotionDSASessionView
+          key="dsa-session-view"
+          {...VIEW_MOTION_PROPS}
+          appConfig={activeConfig}
+          onAnimationComplete={handleAnimationComplete}
+        />
+      )}
+      {/* General Session view */}
+      {isSessionActive && !isDSAMode && (
         <MotionSessionView
           key="session-view"
           {...VIEW_MOTION_PROPS}
-          appConfig={appConfig}
+          appConfig={activeConfig}
           onAnimationComplete={handleAnimationComplete}
         />
       )}
