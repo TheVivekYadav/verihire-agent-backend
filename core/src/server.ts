@@ -1,3 +1,6 @@
+// Initialise Sentry as early as possible (before routes / middleware)
+initSentry();
+
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -20,8 +23,7 @@ import { resolve } from 'path';
 // Load environment variables
 dotenv.config();
 
-// Initialise Sentry as early as possible (before routes / middleware)
-initSentry();
+
 
 const app = express();
 const PORT = process.env.PORT || 8000;

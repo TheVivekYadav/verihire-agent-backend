@@ -270,15 +270,16 @@ router.delete('/knowledge-base/:id', async (req, res) => {
  * Search knowledge base entries for a given interview type and query.
  * Query params: interviewTypeId (required), q (required), topK (optional)
  */
-router.get('/knowledge-base/search', async (req, res) => {
-    try {
-        const interviewTypeId = (req.query.interviewTypeId as string | undefined)?.trim();
-        const query = (req.query.q as string | undefined)?.trim();
+// TODO: 
+// router.get('/knowledge-base/search', async (req, res) => {
+//     try {
+//         const interviewTypeId = (req.query.interviewTypeId as string | undefined)?.trim();
+//         const query = (req.query.q as string | undefined)?.trim();
 
-        if (!interviewTypeId || !query) {
-            return res.status(400).json({ error: 'interviewTypeId and q are required' });
-        }
+//         if (!interviewTypeId || !query) {
+//             return res.status(400).json({ error: 'interviewTypeId and q are required' });
+//         }
 
-        const topK = Math.min(Math.max(Number(req.query.topK) || 5, 1), 20);
+//         const topK = Math.min(Math.max(Number(req.query.topK) || 5, 1), 20);
 
 export default router;
