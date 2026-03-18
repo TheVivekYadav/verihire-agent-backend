@@ -1,11 +1,15 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  BarVisualizer,
+  useLocalParticipant,
+  useRemoteParticipants,
+  useVoiceAssistant,
+} from '@livekit/components-react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { AppConfig } from '@/app-config';
 import { PreConnectMessage } from '@/components/app/preconnect-message';
-import { AIPanel } from '@/components/interview/ai-panel';
-import { CodeEditor } from '@/components/interview/code-editor';
-import { Whiteboard } from '@/components/interview/whiteboard';
 import {
   AgentControlBar,
   type ControlBarControls,
@@ -17,24 +21,26 @@ import { cn } from '@/lib/utils';
 
 const IN_DEVELOPMENT = process.env.NODE_ENV !== 'production';
 
-interface FadeProps {
-  top?: boolean;
-  bottom?: boolean;
-  className?: string;
+/** How long the "Agent has joined" toast is shown (ms). */
+const JOINED_NOTICE_DURATION_MS = 4_000;
+
+function agentStateLabel(state: string): string {
+  switch (state) {
+    case 'speaking':
+      return 'Speaking…';
+    case 'listening':
+      return 'Listening…';
+    case 'thinking':
+      return 'Thinking…';
+    case 'connecting':
+      return 'Connecting…';
+    case 'initializing':
+      return 'Initializing…';
+    default:
+      return 'Ready';
+  }
 }
 
-export function Fade({ top = false, bottom = false, className }: FadeProps) {
-  return (
-    <div
-      className={cn(
-        'from-background pointer-events-none h-4 bg-linear-to-b to-transparent',
-        top && 'bg-linear-to-b',
-        bottom && 'bg-linear-to-t',
-        className
-      )}
-    />
-  );
-}
 interface SessionViewProps {
   appConfig: AppConfig;
 }
@@ -47,67 +53,161 @@ export const SessionView = ({
   useDebugMode({ enabled: IN_DEVELOPMENT });
 
   const messages = useChatMessages();
-  const [activeTab, setActiveTab] = useState<'code' | 'whiteboard'>('code');
+  const { state: agentState, audioTrack: agentAudioTrack } = useVoiceAssistant();
+  const remoteParticipants = useRemoteParticipants();
+  const { isMicrophoneEnabled } = useLocalParticipant();
+
+  const agentJoined = remoteParticipants.some((p) => p.isAgent);
+  const [showJoinedNotice, setShowJoinedNotice] = useState(false);
+  const prevAgentJoined = useRef(false);
+
+  useEffect(() => {
+    if (agentJoined && !prevAgentJoined.current) {
+      setShowJoinedNotice(true);
+      prevAgentJoined.current = true;
+      const timer = setTimeout(() => setShowJoinedNotice(false), JOINED_NOTICE_DURATION_MS);
+      return () => clearTimeout(timer);
+    }
+    if (!agentJoined) {
+      prevAgentJoined.current = false;
+    }
+  }, [agentJoined]);
 
   const controls: ControlBarControls = {
     leave: true,
     microphone: true,
     chat: appConfig.supportsChatInput,
-    camera: appConfig.supportsVideoInput,
-    screenShare: appConfig.supportsScreenShare,
+    camera: false,
+    screenShare: false,
   };
 
   return (
-    <section className="bg-muted/20 relative z-10 h-full w-full overflow-hidden" {...props}>
-      {/* Main Dashboard Grid */}
-      <div className="grid h-full grid-cols-1 gap-4 p-4 md:grid-cols-3">
-        {/* Left Column - Code/Whiteboard */}
-        <div className="flex flex-col gap-2 md:col-span-2">
-          {/* Tab Selector */}
-          <div role="tablist" className="flex gap-2">
-            <button
-              role="tab"
-              aria-selected={activeTab === 'code'}
-              onClick={() => setActiveTab('code')}
-              className={cn(
-                'flex-1 rounded-lg border px-4 py-2 font-mono text-sm font-semibold transition-all',
-                activeTab === 'code'
-                  ? 'border-primary bg-primary text-primary-foreground shadow-lg'
-                  : 'border-input bg-background text-muted-foreground hover:bg-muted'
-              )}
-            >
-              💻 Code Editor
-            </button>
-            <button
-              role="tab"
-              aria-selected={activeTab === 'whiteboard'}
-              onClick={() => setActiveTab('whiteboard')}
-              className={cn(
-                'flex-1 rounded-lg border px-4 py-2 font-mono text-sm font-semibold transition-all',
-                activeTab === 'whiteboard'
-                  ? 'border-primary bg-primary text-primary-foreground shadow-lg'
-                  : 'border-input bg-background text-muted-foreground hover:bg-muted'
-              )}
-            >
-              ✏️ Whiteboard
-            </button>
+    <section className="bg-background relative z-10 flex h-full w-full flex-col overflow-hidden" {...props}>
+      {/* Agent-joined toast */}
+      <AnimatePresence>
+        {showJoinedNotice && (
+          <motion.div
+            key="joined-notice"
+            initial={{ opacity: 0, y: -48 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -48 }}
+            transition={{ duration: 0.35 }}
+            className="absolute top-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-green-500 px-6 py-2 text-sm font-semibold text-white shadow-xl"
+          >
+            🎙️ AI Interviewer has joined
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Header */}
+      <div className="border-border bg-card flex h-12 shrink-0 items-center justify-between border-b px-6">
+        <div className="flex items-center gap-2">
+          <div className="from-primary to-primary/60 flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br">
+            <span className="text-xs font-bold text-white">V</span>
           </div>
-
-          {/* Content Area */}
-          <div className="flex-1">{activeTab === 'code' ? <CodeEditor /> : <Whiteboard />}</div>
+          <span className="text-foreground text-sm font-semibold">VeriHire Interview</span>
         </div>
-
-        {/* Right Column - AI Panel */}
-        <div className="flex flex-col gap-4">
-          <AIPanel />
+        <div className="flex items-center gap-2">
+          <div
+            className={cn(
+              'h-2.5 w-2.5 rounded-full transition-colors',
+              agentJoined ? 'bg-green-500' : 'animate-pulse bg-yellow-400'
+            )}
+          />
+          <span className="text-muted-foreground text-xs">
+            {agentJoined ? 'Agent connected' : 'Waiting for agent…'}
+          </span>
         </div>
       </div>
 
-      {/* Control Bar - Fixed Bottom */}
-      <div className="from-background via-background fixed inset-x-0 bottom-0 z-50 bg-gradient-to-t to-transparent p-4">
-        <div className="mx-auto max-w-7xl">
+      {/* Two-panel interview layout */}
+      <div className="grid flex-1 grid-cols-1 gap-6 p-6 md:grid-cols-2">
+        {/* User panel */}
+        <div className="border-border bg-card flex flex-col items-center justify-center gap-5 rounded-2xl border p-8">
+          <div className="relative">
+            <div className="bg-muted flex h-28 w-28 items-center justify-center rounded-full text-5xl shadow-inner">
+              👤
+            </div>
+            {/* Mic status badge */}
+            <div
+              className={cn(
+                'absolute -right-1 -bottom-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-background text-base shadow',
+                isMicrophoneEnabled ? 'bg-green-500' : 'bg-red-500'
+              )}
+            >
+              {isMicrophoneEnabled ? '🎙️' : '🔇'}
+            </div>
+          </div>
+          <div className="text-center">
+            <p className="text-foreground font-semibold">You</p>
+            <p className="text-muted-foreground text-xs">
+              {isMicrophoneEnabled ? 'Microphone on' : 'Microphone off'}
+            </p>
+          </div>
+        </div>
+
+        {/* Agent panel */}
+        <div
+          className={cn(
+            'border-border bg-card flex flex-col items-center justify-center gap-5 rounded-2xl border p-8 transition-all duration-500',
+            agentState === 'speaking' && 'border-primary/40 shadow-primary/10 shadow-lg'
+          )}
+        >
+          {agentJoined ? (
+            <>
+              <div className="relative flex items-center justify-center">
+                {/* Animated ring — intentionally larger than the h-28 w-28 avatar below */}
+                {agentState === 'speaking' && (
+                  <span className="bg-primary/20 absolute h-36 w-36 animate-ping rounded-full" />
+                )}
+                <div
+                  className={cn(
+                    'from-primary to-primary/60 relative flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-br shadow-lg transition-transform duration-300',
+                    agentState === 'speaking' && 'scale-105'
+                  )}
+                >
+                  <BarVisualizer
+                    barCount={5}
+                    state={agentState}
+                    options={{ minHeight: 6 }}
+                    trackRef={agentAudioTrack}
+                    className="flex h-14 items-center justify-center gap-1"
+                  >
+                    <span className="h-2 w-2 rounded-full bg-white/90 transition-all duration-200 data-[lk-highlighted=true]:h-7" />
+                  </BarVisualizer>
+                </div>
+              </div>
+              <div className="text-center">
+                <p className="text-foreground font-semibold">AI Interviewer</p>
+                <p
+                  className={cn(
+                    'text-xs font-medium transition-colors',
+                    agentState === 'speaking' ? 'text-primary' : 'text-muted-foreground'
+                  )}
+                >
+                  {agentStateLabel(agentState)}
+                </p>
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-col items-center gap-5 opacity-40">
+              <div className="border-border flex h-28 w-28 items-center justify-center rounded-full border-2 border-dashed text-5xl">
+                🤖
+              </div>
+              <div className="text-center">
+                <p className="text-foreground font-semibold">AI Interviewer</p>
+                <p className="text-muted-foreground text-xs">Joining session…</p>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Control bar */}
+      <div className="from-background via-background shrink-0 bg-gradient-to-t to-transparent p-4">
+        <div className="mx-auto max-w-xl">
           {appConfig.isPreConnectBufferEnabled && (
-            <PreConnectMessage messages={messages} className="pb-4" />
+            <PreConnectMessage messages={messages} className="pb-3" />
           )}
           <AgentControlBar controls={controls} />
         </div>
