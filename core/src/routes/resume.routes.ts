@@ -3,6 +3,7 @@ import multer from 'multer';
 import { requireAuth } from '../middleware/auth';
 import { resumeService } from '../services/resume.service';
 import { mongoDBService } from '../services/mongodb.service';
+import { vectorService } from '../services/vector.service';
 
 const router = Router();
 
@@ -119,6 +120,43 @@ router.delete('/', requireAuth, async (req: Request, res: Response) => {
         console.error('[Resume DELETE Error]', error);
         return res.status(500).json({
             error: 'Failed to delete resume',
+            message: error instanceof Error ? error.message : String(error),
+        });
+    }
+});
+
+/**
+ * POST /api/resume/ask
+ * Ask a question about the user's uploaded resume using vector search.
+ * Body: { question: string }
+ * Requires: Clerk authentication
+ */
+router.post('/ask', requireAuth, async (req: Request, res: Response) => {
+    try {
+        const userId = req.auth?.userId;
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const { question } = req.body as { question?: string };
+
+        if (!question || question.trim().length === 0) {
+            return res.status(400).json({ error: 'question is required in request body' });
+        }
+
+        const results = vectorService.search(question.trim(), 5);
+        const resumeResults = results.filter(
+            (r) => r.metadata?.userId === userId && r.metadata?.type === 'resume'
+        );
+
+        return res.json({
+            question,
+            results: resumeResults,
+        });
+    } catch (error: unknown) {
+        console.error('[Resume Ask Error]', error);
+        return res.status(500).json({
+            error: 'Failed to search resume',
             message: error instanceof Error ? error.message : String(error),
         });
     }

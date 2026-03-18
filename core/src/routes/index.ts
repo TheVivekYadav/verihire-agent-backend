@@ -7,6 +7,7 @@ import dashboardRoutes from './dashboard.routes';
 import sqlRoutes from './sql.routes';
 import resumeRoutes from './resume.routes';
 import topicsRoutes from './topics.routes';
+import githubRoutes from './github.routes';
 
 const router = Router();
 
@@ -19,6 +20,7 @@ router.use('/dashboard', dashboardRoutes);
 router.use('/sql', sqlRoutes);
 router.use('/resume', resumeRoutes);
 router.use('/topics', topicsRoutes);
+router.use('/github', githubRoutes);
 
 // Health check endpoint
 router.get('/health', (req, res) => {
@@ -44,6 +46,7 @@ router.get('/', (req, res) => {
             sql: '/api/sql',
             resume: '/api/resume',
             topics: '/api/topics',
+            github: '/api/github',
         }
     });
 });
