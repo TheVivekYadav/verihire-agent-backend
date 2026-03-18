@@ -22,7 +22,7 @@ FROM node:20-slim AS production
 
 WORKDIR /app
 
-ENV NODE_ENV=production
+ENV NODE_ENV=development
 
 # Install build tools required by native modules (e.g. better-sqlite3)
 RUN apt-get update && apt-get install -y --no-install-recommends \

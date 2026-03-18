@@ -1,8 +1,13 @@
 # syntax=docker/dockerfile:1
 
 # ── Base: Node 20 + pnpm ─────────────────────────────────────────────────────
-FROM node:20-alpine AS base
-RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
+FROM node:20-slim AS base
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install -g pnpm@9.15.9
+
 WORKDIR /app
 
 # ── Development ───────────────────────────────────────────────────────────────
@@ -30,7 +35,7 @@ RUN pnpm install --frozen-lockfile
 # Copy application source
 COPY . .
 # Build the Next.js application
-RUN pnpm build
+RUN pnpm build && pnpm prune --prod
 ENV NODE_ENV=production
 EXPOSE 3000
-CMD ["pnpm", "start"]
+CMD ["pnpm", "dev"]
