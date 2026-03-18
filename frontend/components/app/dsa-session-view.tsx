@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Activity, BookOpen, Clock, Play, Terminal as TerminalIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { AppConfig } from '@/app-config';
-import { ChatTranscript } from '@/components/app/chat-transcript';
 import { PreConnectMessage } from '@/components/app/preconnect-message';
 import { useSession } from '@/components/app/session-provider';
 import { CodeEditor } from '@/components/interview/code-editor';
@@ -311,7 +310,6 @@ export const DSASessionView = ({
               </div>
 
               <ScrollArea ref={scrollAreaRef} className="flex-1 p-6 font-mono text-sm">
-                <ChatTranscript messages={messages} className="space-y-3" />
               </ScrollArea>
             </motion.div>
           )}

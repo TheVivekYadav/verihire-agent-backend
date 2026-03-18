@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import type { AppConfig } from '@/app-config';
-import { ChatTranscript } from '@/components/app/chat-transcript';
 import { PreConnectMessage } from '@/components/app/preconnect-message';
 import { AIPanel } from '@/components/interview/ai-panel';
 import { CodeEditor } from '@/components/interview/code-editor';
@@ -15,7 +14,6 @@ import { useChatMessages } from '@/hooks/useChatMessages';
 import { useConnectionTimeout } from '@/hooks/useConnectionTimout';
 import { useDebugMode } from '@/hooks/useDebug';
 import { cn } from '@/lib/utils';
-import { ScrollArea } from '../livekit/scroll-area/scroll-area';
 
 const IN_DEVELOPMENT = process.env.NODE_ENV !== 'production';
 
@@ -49,9 +47,7 @@ export const SessionView = ({
   useDebugMode({ enabled: IN_DEVELOPMENT });
 
   const messages = useChatMessages();
-  const [chatOpen, setChatOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'code' | 'whiteboard'>('code');
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   const controls: ControlBarControls = {
     leave: true,
@@ -60,15 +56,6 @@ export const SessionView = ({
     camera: appConfig.supportsVideoInput,
     screenShare: appConfig.supportsScreenShare,
   };
-
-  useEffect(() => {
-    const lastMessage = messages.at(-1);
-    const lastMessageIsLocal = lastMessage?.from?.isLocal === true;
-
-    if (scrollAreaRef.current && lastMessageIsLocal) {
-      scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
-    }
-  }, [messages]);
 
   return (
     <section className="bg-muted/20 relative z-10 h-full w-full overflow-hidden" {...props}>
@@ -113,18 +100,6 @@ export const SessionView = ({
         {/* Right Column - AI Panel */}
         <div className="flex flex-col gap-4">
           <AIPanel />
-
-          {/* Chat Transcript */}
-          {chatOpen && (
-            <div className="border-input bg-background flex-1 overflow-hidden rounded-lg border">
-              <div className="border-input border-b px-4 py-2">
-                <h3 className="font-mono text-sm font-semibold">Transcript</h3>
-              </div>
-              <ScrollArea ref={scrollAreaRef} className="h-[calc(100%-3rem)] p-4">
-                <ChatTranscript messages={messages} className="space-y-3" />
-              </ScrollArea>
-            </div>
-          )}
         </div>
       </div>
 
@@ -134,7 +109,7 @@ export const SessionView = ({
           {appConfig.isPreConnectBufferEnabled && (
             <PreConnectMessage messages={messages} className="pb-4" />
           )}
-          <AgentControlBar controls={controls} onChatOpenChange={setChatOpen} />
+          <AgentControlBar controls={controls} />
         </div>
       </div>
     </section>
