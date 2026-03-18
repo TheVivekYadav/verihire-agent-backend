@@ -279,13 +279,6 @@ router.get('/knowledge-base/search', async (req, res) => {
             return res.status(400).json({ error: 'interviewTypeId and q are required' });
         }
 
-        const topK = Math.min(Math.max(parseInt(req.query.topK as string) || 5, 1), 20);
-        const results = await adminService.searchKnowledgeBase(interviewTypeId, query, topK);
-        res.json({ results });
-    } catch (error) {
-        console.error('[Admin] Error searching knowledge base:', error);
-        res.status(500).json({ error: 'Internal server error' });
-    }
-});
+        const topK = Math.min(Math.max(Number(req.query.topK) || 5, 1), 20);
 
 export default router;

@@ -316,7 +316,7 @@ export default function KnowledgeBasePage() {
                   {e.content.length > 200 ? '…' : ''}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Type ID: {e.interviewTypeId} · Added{' '}
+                  {types.find((t) => t.id === e.interviewTypeId)?.name ?? e.interviewTypeId} · Added{' '}
                   {new Date(e.createdAt).toLocaleDateString()}
                 </p>
               </div>

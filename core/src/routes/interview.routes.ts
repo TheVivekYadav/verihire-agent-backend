@@ -190,7 +190,7 @@ router.get('/knowledge-context', requireAgentAuth, async (req, res) => {
             return res.status(400).json({ error: 'interviewTypeId and q are required' });
         }
 
-        const topK = Math.min(Math.max(parseInt(req.query.topK as string) || 5, 1), 10);
+        const topK = Math.min(Math.max(Number(req.query.topK) || 5, 1), 10);
         const results = await adminService.searchKnowledgeBase(interviewTypeId, query, topK);
         res.json({ interviewTypeId, query, results });
     } catch (error) {
@@ -218,7 +218,7 @@ router.post('/attach-project', requireAuth, async (req, res) => {
         }
 
         // Parse owner/repo from URL like https://github.com/owner/repo
-        const match = githubUrl.match(/github\.com\/([^/]+)\/([^/?\s#]+)/);
+        const match = githubUrl.match(/github\.com\/([^/]+)\/([^/?#\s]+?)\/?(?:[?#]|$)/);
         if (!match) {
             return res.status(400).json({ error: 'Invalid GitHub URL format' });
         }
