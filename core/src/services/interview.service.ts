@@ -66,10 +66,10 @@ export class InterviewService {
 
             // 3. Index summary in vector store for semantic retrieval
             if (data.summary) {
-                vectorService.upsert(
+                await vectorService.upsert(
                     `interview:${interviewProps.id}`,
                     data.summary,
-                    { userId, topic: data.topic, score: data.score }
+                    { userId, topic: data.topic, score: data.score, type: 'interview' }
                 );
             }
 
@@ -85,6 +85,17 @@ export class InterviewService {
 
     async getInterviewHistory(userId: string, page = 1, limit = 20) {
         return mongoDBService.getInterviewSessionsPaginated(userId, page, limit);
+    }
+
+    async searchSimilarInterviews(userId: string, query: string, topK = 5): Promise<{ id: string; score: number; text: string; metadata: Record<string, unknown> }[]> {
+        // Fetch a larger candidate set before filtering by owner and type so
+        // that we still return topK results even when the store contains many
+        // entries belonging to other users or different types.
+        const candidateK = Math.max(topK * 5, 20);
+        const results = await vectorService.search(query, candidateK);
+        return results
+            .filter((r) => r.metadata?.userId === userId && r.metadata?.type === 'interview')
+            .slice(0, topK);
     }
 
     async getInterviewById(userId: string, interviewId: string) {
@@ -121,6 +132,9 @@ export class InterviewService {
             } catch (mongoErr) {
                 console.warn(`[Interview] MongoDB deletion failed for ${interviewId}:`, mongoErr);
             }
+
+            // Remove from vector store
+            await vectorService.delete(`interview:${interviewId}`);
 
             // Delete from Neo4j
             const result = await session.run(

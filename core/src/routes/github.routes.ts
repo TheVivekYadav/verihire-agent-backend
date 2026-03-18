@@ -95,7 +95,7 @@ router.get('/analyze/:username/:repo', requireAuth, async (req: Request, res: Re
             .filter(Boolean)
             .join('. ');
 
-        vectorService.upsert(`github:${userId}:${repo}`, indexText, {
+        await vectorService.upsert(`github:${userId}:${repo}`, indexText, {
             userId,
             type: 'github_repo',
             repo: targetRepo.name,
@@ -137,7 +137,7 @@ router.post('/ask', requireAuth, async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'question is required in request body' });
         }
 
-        const results = vectorService.search(question.trim(), 3);
+        const results = await vectorService.search(question.trim(), 3);
         const githubResults = results.filter((r) => r.metadata?.userId === userId && r.metadata?.type === 'github_repo');
 
         return res.json({

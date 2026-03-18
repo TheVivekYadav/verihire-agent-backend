@@ -8,6 +8,7 @@ import { requestLogger } from './middleware/logger';
 import { errorHandler } from './middleware/errorHandler';
 import { initDriver, closeDriver, verifyConnectivity } from './config/database';
 import { initMongoDB, closeMongoDB } from './config/mongodb';
+import { initQdrant, closeQdrant } from './config/qdrant';
 import { validateClerkConfig } from './config/clerk';
 import { validateLiveKitConfig } from './config/livekit';
 import { swaggerSpec } from './config/swagger';
@@ -109,6 +110,10 @@ const startServer = async () => {
 		console.log('🔌 Initializing MongoDB connection...');
 		await initMongoDB();
 
+		// Initialize Qdrant vector DB (optional – only if QDRANT_URL is set)
+		console.log('🔌 Initializing Qdrant connection...');
+		await initQdrant();
+
 		// Start server
 		server = app.listen(PORT, () => {
 			console.log('');
@@ -137,6 +142,8 @@ const startServer = async () => {
 			console.log(`   - POST http://localhost:${PORT}/api/profile/agent          [agent auth]`);
 			console.log(`   - GET  http://localhost:${PORT}/api/profile/:userId        [agent auth]`);
 			console.log(`   - POST http://localhost:${PORT}/api/interview/save         [agent auth]`);
+			console.log(`   - GET  http://localhost:${PORT}/api/interview/search        [clerk auth]`);
+			console.log(`   - GET  http://localhost:${PORT}/api/interview/context/:uid  [agent auth]`);
 			console.log(`   - GET  http://localhost:${PORT}/api/interview/history      [clerk auth]`);
 			console.log(`   - GET  http://localhost:${PORT}/api/interview/:id          [clerk auth]`);
 			console.log(`   - DELETE http://localhost:${PORT}/api/interview/:id        [clerk auth]`);
@@ -170,6 +177,7 @@ const shutdown = async () => {
 	}
 	await closeDriver();
 	await closeMongoDB();
+	await closeQdrant();
 	console.log('✓ Database connections closed');
 	process.exit(0);
 };

@@ -286,3 +286,76 @@ class TestSaveInterviewResult:
 
             # Should not raise
             await agent._save_interview_result(InterviewData(), 50, "Summary")
+
+
+# ---------------------------------------------------------------------------
+# _fetch_relevant_context
+# ---------------------------------------------------------------------------
+
+class TestFetchRelevantContext:
+    @pytest.mark.asyncio
+    async def test_returns_results_on_200(self, agent):
+        past = [{"id": "interview:abc", "score": 0.9, "text": "Solid Python knowledge", "metadata": {"score": 85}}]
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"topic": "python", "results": past}
+
+        mock_client = AsyncMock()
+        mock_client.get = AsyncMock(return_value=mock_response)
+
+        with patch("interview_agent.httpx.AsyncClient") as MockClient:
+            MockClient.return_value.__aenter__ = AsyncMock(return_value=mock_client)
+            MockClient.return_value.__aexit__ = AsyncMock(return_value=False)
+
+            results = await agent._fetch_relevant_context("python")
+
+        assert results == past
+
+    @pytest.mark.asyncio
+    async def test_returns_empty_list_on_non_200(self, agent):
+        mock_response = MagicMock()
+        mock_response.status_code = 404
+
+        mock_client = AsyncMock()
+        mock_client.get = AsyncMock(return_value=mock_response)
+
+        with patch("interview_agent.httpx.AsyncClient") as MockClient:
+            MockClient.return_value.__aenter__ = AsyncMock(return_value=mock_client)
+            MockClient.return_value.__aexit__ = AsyncMock(return_value=False)
+
+            results = await agent._fetch_relevant_context("python")
+
+        assert results == []
+
+    @pytest.mark.asyncio
+    async def test_returns_empty_list_on_network_error(self, agent):
+        with patch("interview_agent.httpx.AsyncClient") as MockClient:
+            MockClient.return_value.__aenter__ = AsyncMock(
+                side_effect=Exception("connection refused")
+            )
+            MockClient.return_value.__aexit__ = AsyncMock(return_value=False)
+
+            results = await agent._fetch_relevant_context("python")
+
+        assert results == []
+
+    @pytest.mark.asyncio
+    async def test_calls_correct_endpoint_with_topic_param(self, agent):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"topic": "dsa", "results": []}
+
+        mock_client = AsyncMock()
+        mock_client.get = AsyncMock(return_value=mock_response)
+
+        with patch("interview_agent.httpx.AsyncClient") as MockClient:
+            MockClient.return_value.__aenter__ = AsyncMock(return_value=mock_client)
+            MockClient.return_value.__aexit__ = AsyncMock(return_value=False)
+
+            await agent._fetch_relevant_context("dsa")
+
+        call_kwargs = mock_client.get.call_args
+        url = call_kwargs.args[0] if call_kwargs.args else call_kwargs.kwargs.get("url", "")
+        params = call_kwargs.kwargs.get("params", {})
+        assert f"/api/interview/context/{agent.user_id}" in url
+        assert params.get("topic") == "dsa"

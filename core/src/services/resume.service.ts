@@ -150,7 +150,7 @@ export class ResumeService {
             parsed.skills.join(' '),
         ].filter(Boolean).join(' ');
         if (indexText.trim()) {
-            vectorService.upsert(`resume:${userId}`, indexText, { userId, type: 'resume' });
+            await vectorService.upsert(`resume:${userId}`, indexText, { userId, type: 'resume' });
         }
 
         // 3. Write structured data to Neo4j (graph DB)
