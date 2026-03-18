@@ -23,6 +23,7 @@
   "license": "ISC",
   "dependencies": {
     "@clerk/clerk-sdk-node": "^5.0.0",
+    "@qdrant/js-client-rest": "^1.17.0",
     "@sentry/node": "^10.43.0",
     "better-sqlite3": "^12.5.0",
     "cors": "^2.8.5",

@@ -8,6 +8,7 @@ import { requestLogger } from './middleware/logger';
 import { errorHandler } from './middleware/errorHandler';
 import { initDriver, closeDriver, verifyConnectivity } from './config/database';
 import { initMongoDB, closeMongoDB } from './config/mongodb';
+import { initQdrant, closeQdrant } from './config/qdrant';
 import { validateClerkConfig } from './config/clerk';
 import { validateLiveKitConfig } from './config/livekit';
 import { swaggerSpec } from './config/swagger';
@@ -109,6 +110,10 @@ const startServer = async () => {
 		console.log('🔌 Initializing MongoDB connection...');
 		await initMongoDB();
 
+		// Initialize Qdrant vector DB (optional – only if QDRANT_URL is set)
+		console.log('🔌 Initializing Qdrant connection...');
+		await initQdrant();
+
 		// Start server
 		server = app.listen(PORT, () => {
 			console.log('');
@@ -172,6 +177,7 @@ const shutdown = async () => {
 	}
 	await closeDriver();
 	await closeMongoDB();
+	await closeQdrant();
 	console.log('✓ Database connections closed');
 	process.exit(0);
 };

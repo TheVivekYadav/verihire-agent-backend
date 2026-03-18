@@ -52,7 +52,7 @@ router.get('/search', requireAuth, async (req, res) => {
         }
 
         const topK = Math.min(Math.max(parseInt(req.query.topK as string) || 5, 1), 20);
-        const results = interviewService.searchSimilarInterviews(userId, query, topK);
+        const results = await interviewService.searchSimilarInterviews(userId, query, topK);
 
         res.json({ query, results });
     } catch (error) {
@@ -79,7 +79,7 @@ router.get('/context/:userId', requireAgentAuth, async (req, res) => {
         }
 
         const topK = Math.min(Math.max(parseInt(req.query.topK as string) || 3, 1), 10);
-        const results = interviewService.searchSimilarInterviews(userId, topic, topK);
+        const results = await interviewService.searchSimilarInterviews(userId, topic, topK);
 
         res.json({ topic, results });
     } catch (error) {

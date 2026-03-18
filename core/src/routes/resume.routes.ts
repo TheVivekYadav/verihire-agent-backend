@@ -144,7 +144,7 @@ router.post('/ask', requireAuth, async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'question is required in request body' });
         }
 
-        const results = vectorService.search(question.trim(), 5);
+        const results = await vectorService.search(question.trim(), 5);
         const resumeResults = results.filter(
             (r) => r.metadata?.userId === userId && r.metadata?.type === 'resume'
         );

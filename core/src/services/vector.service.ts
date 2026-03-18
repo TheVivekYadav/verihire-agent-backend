@@ -1,14 +1,16 @@
 /**
- * In-process vector store for semantic similarity search.
+ * Vector store for semantic similarity search.
  *
- * Stores text + a simple TF-IDF-style embedding vector so that the system can
- * find the most relevant interview questions or profile skills for a given query
- * without requiring an external vector-database service.
+ * When `QDRANT_URL` is set (via `initQdrant()` at startup) the service stores
+ * and queries vectors in the Qdrant vector database, providing durability and
+ * scalability.  Without `QDRANT_URL` it falls back to an in-process Map so
+ * that the application works out-of-the-box without any external services.
  *
- * When VECTOR_DB_URI is configured in the environment (e.g. pointing to a
- * Pinecone/Weaviate/Qdrant instance), swap this module out for the appropriate
- * client SDK – the interface remains the same.
+ * All public methods are async; callers should `await` them.
  */
+
+import crypto from 'crypto';
+import { getQdrantClient, QDRANT_COLLECTION } from '../config/qdrant';
 
 export interface VectorDocument {
     id: string;
@@ -17,11 +19,13 @@ export interface VectorDocument {
     vector: number[];
 }
 
+// ── Embedding helpers ─────────────────────────────────────────────────────────
+
 /**
- * Very lightweight text → numeric vector using character-level n-gram hashing.
- * Dimension is kept small (128) so in-memory storage stays cheap.
- * Replace with a real embedding model call (e.g. OpenAI embeddings) for
- * production use.
+ * Lightweight text → numeric vector using character-level bi-gram hashing.
+ * Dimension is kept at 128 to minimise memory and Qdrant storage.
+ * Swap for a real embedding call (e.g. OpenAI text-embedding-3-small) for
+ * higher-quality semantic similarity.
  */
 function embed(text: string, dim = 128): number[] {
     const v = new Array<number>(dim).fill(0);
@@ -30,7 +34,7 @@ function embed(text: string, dim = 128): number[] {
         const hash = (lower.charCodeAt(i) * 31 + lower.charCodeAt(i + 1)) % dim;
         v[Math.abs(hash)] += 1;
     }
-    // L2-normalise
+    // L2-normalise so cosine similarity == dot product
     const norm = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1;
     return v.map((x) => x / norm);
 }
@@ -38,19 +42,81 @@ function embed(text: string, dim = 128): number[] {
 function cosineSimilarity(a: number[], b: number[]): number {
     let dot = 0;
     for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
-    return dot; // vectors are already L2-normalised
+    return dot; // both vectors are L2-normalised
 }
 
+/**
+ * Derive a deterministic UUID from an arbitrary string ID so Qdrant gets a
+ * valid UUID point identifier.  Uses MD5 (128 bits) formatted as UUID v4.
+ */
+function toQdrantId(id: string): string {
+    const h = crypto.createHash('md5').update(id).digest('hex');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+// ── VectorService ─────────────────────────────────────────────────────────────
+
 export class VectorService {
+    /** In-memory fallback store — used when Qdrant is not configured. */
     private store: Map<string, VectorDocument> = new Map();
 
-    upsert(id: string, text: string, metadata: Record<string, unknown> = {}): void {
-        this.store.set(id, { id, text, metadata, vector: embed(text) });
+    /**
+     * Insert or replace a document in the vector store.
+     * The `id` string can be any unique key (e.g. `"interview:abc-123"`).
+     */
+    async upsert(id: string, text: string, metadata: Record<string, unknown> = {}): Promise<void> {
+        const vector = embed(text);
+        const qdrant = getQdrantClient();
+
+        if (qdrant) {
+            await qdrant.upsert(QDRANT_COLLECTION, {
+                wait: true,
+                points: [
+                    {
+                        id: toQdrantId(id),
+                        vector,
+                        // Store the original string id + text in the payload so
+                        // search results can reconstruct the full document.
+                        payload: { id, text, ...metadata },
+                    },
+                ],
+            });
+        } else {
+            this.store.set(id, { id, text, metadata, vector });
+        }
     }
 
-    search(query: string, topK = 5): { id: string; score: number; metadata: Record<string, unknown>; text: string }[] {
+    /**
+     * Return the `topK` most similar documents to `query`.
+     */
+    async search(
+        query: string,
+        topK = 5,
+    ): Promise<{ id: string; score: number; metadata: Record<string, unknown>; text: string }[]> {
         const qv = embed(query);
-        const results = Array.from(this.store.values())
+        const qdrant = getQdrantClient();
+
+        if (qdrant) {
+            const hits = await qdrant.search(QDRANT_COLLECTION, {
+                vector: qv,
+                limit: topK,
+                with_payload: true,
+            });
+
+            return hits.map((hit) => {
+                const payload = (hit.payload ?? {}) as Record<string, unknown>;
+                const { id, text, ...rest } = payload;
+                return {
+                    id: id as string,
+                    score: hit.score,
+                    text: text as string,
+                    metadata: rest,
+                };
+            });
+        }
+
+        // In-memory fallback
+        return Array.from(this.store.values())
             .map((doc) => ({
                 id: doc.id,
                 score: cosineSimilarity(qv, doc.vector),
@@ -59,14 +125,35 @@ export class VectorService {
             }))
             .sort((a, b) => b.score - a.score)
             .slice(0, topK);
-        return results;
     }
 
-    delete(id: string): void {
-        this.store.delete(id);
+    /**
+     * Remove a document by its string `id`.
+     */
+    async delete(id: string): Promise<void> {
+        const qdrant = getQdrantClient();
+
+        if (qdrant) {
+            await qdrant.delete(QDRANT_COLLECTION, {
+                wait: true,
+                points: [toQdrantId(id)],
+            });
+        } else {
+            this.store.delete(id);
+        }
     }
 
-    count(): number {
+    /**
+     * Return the total number of indexed documents.
+     */
+    async count(): Promise<number> {
+        const qdrant = getQdrantClient();
+
+        if (qdrant) {
+            const info = await qdrant.getCollection(QDRANT_COLLECTION);
+            return (info.points_count as number | undefined) ?? 0;
+        }
+
         return this.store.size;
     }
 }

@@ -11,6 +11,7 @@ from livekit.agents import (
     RunContext,
     function_tool,
 )
+from memory_service import memory_service
 
 logger = logging.getLogger("interview-agent")
 
@@ -108,10 +109,11 @@ class InterviewAgent(Agent):
         """Called when agent enters the session"""
         logger.info("Interview Agent entering session")
         
-        # Fetch user profile and relevant past interview context in parallel
-        profile, past_context = await asyncio.gather(
+        # Fetch user profile, past vector context, and mem0 memories in parallel
+        profile, past_context, memories = await asyncio.gather(
             self._fetch_profile(),
             self._fetch_relevant_context(self.topic),
+            memory_service.search(self.user_id, self.topic, limit=5),
         )
         
         # Update instructions with profile context
@@ -147,7 +149,20 @@ class InterviewAgent(Agent):
                 "questions the candidate has already addressed."
             )
 
-        logger.info(f"Updated instructions with profile and vector context for user {self.user_id}")
+        # Inject long-term memories retrieved from mem0 so the agent benefits
+        # from richer behavioural context accumulated across many sessions.
+        if memories:
+            memory_lines = "\n".join(
+                f"- {m.get('memory', str(m))}" for m in memories[:5]
+            )
+            self.instructions += (
+                f"\n\nLong-term Memory (from previous sessions):\n"
+                f"{memory_lines}\n"
+                "Use these memories to personalise your interaction and avoid "
+                "repeating topics the candidate has already mastered."
+            )
+
+        logger.info(f"Updated instructions with profile, vector context, and memories for user {self.user_id}")
         
         # Listen for data messages (e.g. SQL execution, circuit updates)
         @self.session.room.on("data_received")
