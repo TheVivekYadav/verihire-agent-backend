@@ -6,6 +6,45 @@ import { getClerkClient } from '../config/clerk';
 // Clerk authentication middleware
 export const requireAuth = ClerkExpressRequireAuth();
 
+// Admin authentication middleware
+// Validates that the authenticated user has admin role in Clerk publicMetadata
+export const requireAdminAuth = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        const userId = req.auth?.userId;
+
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const clerk = getClerkClient();
+        const user = await clerk.users.getUser(userId);
+        const role = user.publicMetadata?.role;
+
+        if (role !== 'admin') {
+            return res.status(403).json({
+                error: 'Forbidden',
+                message: 'Admin access required'
+            });
+        }
+
+        req.user = {
+            id: user.id,
+            email: user.emailAddresses[0]?.emailAddress || '',
+            name: user.firstName || user.username || 'Admin',
+            isPaid: user.publicMetadata?.isPaid === true,
+        };
+
+        next();
+    } catch (error) {
+        console.error('[Admin Auth Middleware Error]', error);
+        return res.status(500).json({ error: 'Authentication failed' });
+    }
+};
+
 
 // Check if user has paid access
 export const requirePaidUser = async (
