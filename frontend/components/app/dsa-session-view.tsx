@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Activity, BookOpen, Clock, Play, Terminal as TerminalIcon, X } from 'lucide-react';
+import { Activity, BookOpen, Clock, Play, Terminal as TerminalIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { AppConfig } from '@/app-config';
 import { ChatTranscript } from '@/components/app/chat-transcript';
 import { PreConnectMessage } from '@/components/app/preconnect-message';
-import { AIPanel } from '@/components/interview/ai-panel';
+import { useSession } from '@/components/app/session-provider';
 import { CodeEditor } from '@/components/interview/code-editor';
 import {
   AgentControlBar,
@@ -47,6 +47,20 @@ function VoiceWaveform() {
   );
 }
 
+function useElapsedTime() {
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const hh = String(Math.floor(elapsed / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0');
+  const ss = String(elapsed % 60).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
 export const DSASessionView = ({
   appConfig,
   ...props
@@ -54,10 +68,12 @@ export const DSASessionView = ({
   useConnectionTimeout(200_000);
   useDebugMode({ enabled: process.env.NODE_ENV !== 'production' });
 
+  const { endSession } = useSession();
   const messages = useChatMessages();
   const [activeTab, setActiveTab] = useState<TabType>('briefing');
   const [chatOpen, setChatOpen] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const elapsedTime = useElapsedTime();
 
   const controls: ControlBarControls = {
     leave: true,
@@ -102,14 +118,17 @@ export const DSASessionView = ({
           </div>
         </div>
 
-        {/* Timer */}
+        {/* Timer + End Session */}
         <div className="flex items-center gap-4">
           <div className="bg-muted/50 flex items-center gap-2 rounded-lg px-3 py-1.5">
             <Clock className="text-muted-foreground h-4 w-4" />
-            <span className="font-mono text-sm">00:00:00</span>
+            <span className="font-mono text-sm">{elapsedTime}</span>
           </div>
 
-          <button className="hover:bg-destructive/10 text-destructive hover:text-destructive rounded-lg px-4 py-1.5 text-sm font-medium transition-colors">
+          <button
+            onClick={endSession}
+            className="hover:bg-destructive/10 text-destructive hover:text-destructive rounded-lg px-4 py-1.5 text-sm font-medium transition-colors"
+          >
             End Session
           </button>
         </div>
@@ -310,6 +329,9 @@ export const DSASessionView = ({
           </div>
 
           <div className="flex justify-center">
+            {appConfig.isPreConnectBufferEnabled && (
+              <PreConnectMessage messages={messages} className="pb-2" />
+            )}
             <AgentControlBar
               controls={controls}
               onChatOpenChange={(open) => {
@@ -328,3 +350,4 @@ export const DSASessionView = ({
     </section>
   );
 };
+

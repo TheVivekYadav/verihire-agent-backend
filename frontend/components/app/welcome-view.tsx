@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import { Loader2 } from 'lucide-react';
+import type { AppConfig } from '@/app-config';
+import { InterviewModeSelector } from '@/components/app/interview-mode-selector';
 import { Button } from '@/components/livekit/button';
 
 function VeriHireLogo() {
@@ -18,14 +22,24 @@ function VeriHireLogo() {
 
 interface WelcomeViewProps {
   startButtonText: string;
-  onStartCall: () => void;
+  initialMode?: AppConfig['interviewMode'];
+  onStartCall: (mode: AppConfig['interviewMode']) => void;
 }
 
 export const WelcomeView = ({
   startButtonText,
+  initialMode = 'general',
   onStartCall,
   ref,
 }: React.ComponentProps<'div'> & WelcomeViewProps) => {
+  const [selectedMode, setSelectedMode] = useState<AppConfig['interviewMode']>(initialMode);
+  const [connecting, setConnecting] = useState(false);
+
+  const handleStart = () => {
+    setConnecting(true);
+    onStartCall(selectedMode);
+  };
+
   return (
     <div ref={ref} className="flex min-h-screen items-center justify-center">
       <section className="mx-auto flex max-w-2xl flex-col items-center text-center">
@@ -58,13 +72,25 @@ export const WelcomeView = ({
           </div>
         </div>
 
+        <div className="mb-6 flex w-full justify-center">
+          <InterviewModeSelector mode={selectedMode} onModeChange={setSelectedMode} />
+        </div>
+
         <Button
           variant="primary"
           size="lg"
-          onClick={onStartCall}
-          className="h-14 min-w-[280px] text-base font-bold shadow-xl hover:shadow-2xl"
+          onClick={handleStart}
+          disabled={connecting}
+          className="h-14 min-w-[280px] text-base font-bold shadow-xl hover:shadow-2xl disabled:opacity-70"
         >
-          {startButtonText}
+          {connecting ? (
+            <span className="flex items-center gap-2">
+              <Loader2 className="h-5 w-5 animate-spin" />
+              Connecting…
+            </span>
+          ) : (
+            startButtonText
+          )}
         </Button>
 
         <p className="text-muted-foreground mt-6 text-xs">
