@@ -33,6 +33,62 @@ router.post('/save', requireAgentAuth, async (req, res) => {
 });
 
 /**
+ * GET /api/interview/search
+ * Semantic search over the authenticated user's past interview summaries.
+ * Uses the in-process vector store for similarity ranking.
+ * Query params: q (required), topK (optional, default 5)
+ * Requires: Clerk authentication
+ */
+router.get('/search', requireAuth, async (req, res) => {
+    try {
+        const userId = req.auth?.userId;
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const query = (req.query.q as string | undefined)?.trim();
+        if (!query) {
+            return res.status(400).json({ error: 'q (query) parameter is required' });
+        }
+
+        const topK = Math.min(Math.max(parseInt(req.query.topK as string) || 5, 1), 20);
+        const results = interviewService.searchSimilarInterviews(userId, query, topK);
+
+        res.json({ query, results });
+    } catch (error) {
+        console.error('Error searching interviews:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/interview/context/:userId
+ * Retrieve semantically relevant past interview summaries for a given topic.
+ * Called by the voice agent before starting an interview session to personalise
+ * questions based on the candidate's past performance.
+ * Query params: topic (required), topK (optional, default 3)
+ * Requires: Agent authentication via X-Agent-Secret header
+ */
+router.get('/context/:userId', requireAgentAuth, async (req, res) => {
+    try {
+        const userId = req.agentUserId!;
+
+        const topic = (req.query.topic as string | undefined)?.trim();
+        if (!topic) {
+            return res.status(400).json({ error: 'topic query parameter is required' });
+        }
+
+        const topK = Math.min(Math.max(parseInt(req.query.topK as string) || 3, 1), 10);
+        const results = interviewService.searchSimilarInterviews(userId, topic, topK);
+
+        res.json({ topic, results });
+    } catch (error) {
+        console.error('Error fetching interview context:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
  * GET /api/interview/history
  * Retrieve a user's interview history from MongoDB.
  * Supports optional pagination via ?page= and ?limit= query params.

@@ -137,6 +137,8 @@ const startServer = async () => {
 			console.log(`   - POST http://localhost:${PORT}/api/profile/agent          [agent auth]`);
 			console.log(`   - GET  http://localhost:${PORT}/api/profile/:userId        [agent auth]`);
 			console.log(`   - POST http://localhost:${PORT}/api/interview/save         [agent auth]`);
+			console.log(`   - GET  http://localhost:${PORT}/api/interview/search        [clerk auth]`);
+			console.log(`   - GET  http://localhost:${PORT}/api/interview/context/:uid  [agent auth]`);
 			console.log(`   - GET  http://localhost:${PORT}/api/interview/history      [clerk auth]`);
 			console.log(`   - GET  http://localhost:${PORT}/api/interview/:id          [clerk auth]`);
 			console.log(`   - DELETE http://localhost:${PORT}/api/interview/:id        [clerk auth]`);

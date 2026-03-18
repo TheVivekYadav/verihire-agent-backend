@@ -108,8 +108,11 @@ class InterviewAgent(Agent):
         """Called when agent enters the session"""
         logger.info("Interview Agent entering session")
         
-        # Fetch user profile to personalise the interview
-        profile = await self._fetch_profile()
+        # Fetch user profile and relevant past interview context in parallel
+        profile, past_context = await asyncio.gather(
+            self._fetch_profile(),
+            self._fetch_relevant_context(self.topic),
+        )
         
         # Update instructions with profile context
         profile_context = ""
@@ -127,7 +130,24 @@ class InterviewAgent(Agent):
             )
             
         self.instructions += profile_context
-        logger.info(f"Updated instructions with profile context for user {self.user_id}")
+
+        # Enrich instructions with past interview context so the agent can
+        # calibrate difficulty and avoid repeating questions the candidate has
+        # already answered well or poorly.
+        if past_context:
+            context_lines = "\n".join(
+                f"- Score {r['metadata'].get('score', '?')}/100: {r['text']}"
+                for r in past_context[:3]
+            )
+            self.instructions += (
+                f"\n\nPast Interview Context:\n"
+                f"The candidate has previously completed interviews on this topic:\n"
+                f"{context_lines}\n"
+                "Use this context to calibrate question difficulty and avoid repeating "
+                "questions the candidate has already addressed."
+            )
+
+        logger.info(f"Updated instructions with profile and vector context for user {self.user_id}")
         
         # Listen for data messages (e.g. SQL execution, circuit updates)
         @self.session.room.on("data_received")
@@ -188,6 +208,31 @@ class InterviewAgent(Agent):
         except Exception as e:
             logger.error(f"Error fetching profile: {e}")
             return None
+
+    async def _fetch_relevant_context(self, topic: str) -> List[dict]:
+        """Fetch semantically similar past interview summaries from the vector store.
+
+        Calls ``GET /api/interview/context/:userId?topic=<topic>`` on the core
+        backend, which performs a vector-similarity search over the candidate's
+        indexed interview summaries and returns the top matches.  The results are
+        used in :meth:`on_enter` to personalise the interview instructions.
+        """
+        try:
+            transport = httpx.AsyncHTTPTransport(retries=3)
+            async with httpx.AsyncClient(transport=transport) as client:
+                response = await client.get(
+                    f"{BACKEND_URL}/api/interview/context/{self.user_id}",
+                    params={"topic": topic, "topK": 3},
+                    headers={"X-Agent-Secret": AGENT_SECRET},
+                    timeout=5.0,
+                )
+
+                if response.status_code == 200:
+                    return response.json().get("results", [])
+                return []
+        except Exception as e:
+            logger.error(f"Error fetching interview context: {e}")
+            return []
 
     @function_tool
     async def evaluate_answer(
