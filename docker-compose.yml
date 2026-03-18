@@ -49,8 +49,6 @@ services:
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?LIVEKIT_API_KEY is required}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET is required}
       AGENT_SECRET: ${AGENT_SECRET:?AGENT_SECRET is required}
-    ports:
-      - "${PORT:-8000}:${PORT:-8000}"
     healthcheck:
       test:
         [
@@ -122,8 +120,6 @@ services:
       SENTRY_DSN: ${SENTRY_DSN:-}
       NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-${SENTRY_DSN:-}}
       SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-1.0}
-    ports:
-      - "3000:3000"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3000/"]
       interval: 15s
@@ -131,5 +127,30 @@ services:
       retries: 5
       start_period: 60s
 
+  # ─── Caddy (Reverse Proxy + Automatic HTTPS) ──────────────────────────────
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      # Both variables must be set to real domain names so Caddy can obtain
+      # TLS certificates from Let's Encrypt. There is no meaningful default
+      # for a domain name, so both are required when this service runs.
+      DOMAIN: ${DOMAIN:?DOMAIN is required (e.g. yourdomain.com)}
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required (e.g. api.yourdomain.com)}
+    depends_on:
+      frontend:
+        condition: service_healthy
+      core:
+        condition: service_healthy
+
 volumes:
   neo4j_data:
+  caddy_data:
+  caddy_config:
