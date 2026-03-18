@@ -73,6 +73,15 @@ export function useRoom(appConfig: AppConfig) {
   );
 
   const startSession = useCallback(() => {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      toastAlert({
+        title: 'Microphone access is not available',
+        description:
+          'Your browser requires a secure connection (HTTPS) to access the microphone. Please reload the page over HTTPS and try again.',
+      });
+      return;
+    }
+
     setIsSessionActive(true);
 
     if (room.state === 'disconnected') {
