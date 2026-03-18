@@ -38,7 +38,7 @@ function VoiceWaveform() {
             duration: 1,
             repeat: Infinity,
             delay: i * 0.1,
-            ease: 'easeInOut',
+            ease: 'easeInOut' as const,
           }}
         />
       ))}
