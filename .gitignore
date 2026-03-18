@@ -9,3 +9,4 @@ logs
 *.pid
 .verihire.pid
 .envfrontend/package-lock.json
+.env.development
