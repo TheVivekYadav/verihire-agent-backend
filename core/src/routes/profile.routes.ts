@@ -2,8 +2,12 @@ import { Router } from 'express';
 import { requireAuth, requirePaidUser, requireAgentAuth } from '../middleware/auth';
 import { profileController } from '../controllers/profile.controller';
 import { profileCompletenessService, skillService, userSubscriptionService } from '../services/profile.service';
+import { activityLogger } from '../middleware/activityLogger';
 
 const router = Router();
+
+// Log authenticated profile mutations
+router.use(activityLogger);
 
 /**
  * GET /api/profile/completeness

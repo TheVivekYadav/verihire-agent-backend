@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { requireAuth, requireAdminAuth } from '../middleware/auth';
 import { adminService } from '../services/admin.service';
+import { mongoDBService } from '../services/mongodb.service';
+import { activityLogger } from '../middleware/activityLogger';
 
 const router = Router();
 
 // All admin routes require Clerk authentication first, then admin role check
-router.use(requireAuth, requireAdminAuth);
+router.use(requireAuth, requireAdminAuth, activityLogger);
 
 // ── Global Stats ─────────────────────────────────────────────────────────────
 
@@ -281,5 +283,90 @@ router.delete('/knowledge-base/:id', async (req, res) => {
 //         }
 
 //         const topK = Math.min(Math.max(Number(req.query.topK) || 5, 1), 20);
+
+// ── Interview Visibility ──────────────────────────────────────────────────────
+
+/**
+ * GET /api/admin/interviews
+ * List all interview sessions (across all users) with visibility status.
+ * Query params: page, limit
+ */
+router.get('/interviews', async (req, res) => {
+    try {
+        const page = Math.max(parseInt(req.query.page as string) || 1, 1);
+        const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 20, 1), 100);
+        const result = await mongoDBService.getAllInterviewSessionsPaginated(page, limit);
+        res.json({
+            sessions: result.sessions,
+            pagination: {
+                page,
+                limit,
+                total: result.total,
+                totalPages: Math.ceil(result.total / limit),
+            },
+        });
+    } catch (error) {
+        console.error('[Admin] Error listing interviews:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * PUT /api/admin/interviews/:sessionId/visibility
+ * Toggle whether an interview session is publicly visible.
+ * Body: { isPublic: boolean }
+ */
+router.put('/interviews/:sessionId/visibility', async (req, res) => {
+    try {
+        const { sessionId } = req.params;
+        const { isPublic } = req.body as { isPublic?: boolean };
+
+        if (typeof isPublic !== 'boolean') {
+            return res.status(400).json({ error: 'isPublic (boolean) is required' });
+        }
+
+        const updated = await mongoDBService.setInterviewSessionVisibility(sessionId, isPublic);
+        if (!updated) {
+            return res.status(404).json({ error: 'Interview session not found' });
+        }
+
+        res.json({ success: true, sessionId, isPublic });
+    } catch (error) {
+        console.error('[Admin] Error updating interview visibility:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// ── Activity Logs ─────────────────────────────────────────────────────────────
+
+/**
+ * GET /api/admin/activity-logs
+ * Query the activity log for user behaviour and errors on the platform.
+ * Query params: userId?, event?, page?, limit?, from?, to?
+ */
+router.get('/activity-logs', async (req, res) => {
+    try {
+        const page = Math.max(parseInt(req.query.page as string) || 1, 1);
+        const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 50, 1), 200);
+        const userId = (req.query.userId as string | undefined)?.trim() || undefined;
+        const event = (req.query.event as string | undefined)?.trim() || undefined;
+        const from = req.query.from ? new Date(req.query.from as string) : undefined;
+        const to = req.query.to ? new Date(req.query.to as string) : undefined;
+
+        const result = await mongoDBService.getActivityLogs({ userId, event, page, limit, from, to });
+        res.json({
+            logs: result.logs,
+            pagination: {
+                page,
+                limit,
+                total: result.total,
+                totalPages: Math.ceil(result.total / limit),
+            },
+        });
+    } catch (error) {
+        console.error('[Admin] Error fetching activity logs:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
 
 export default router;

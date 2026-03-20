@@ -102,6 +102,18 @@ export default function AdminPage() {
           title="Users"
           description="View all users and manage their roles and subscription status."
         />
+        <QuickLink
+          href="/admin/interviews"
+          icon={<Mic className="h-6 w-6 text-emerald-500" />}
+          title="Interview Visibility"
+          description="Choose which interview sessions are publicly visible on the platform."
+        />
+        <QuickLink
+          href="/admin/activity"
+          icon={<BarChart3 className="h-6 w-6 text-rose-500" />}
+          title="Activity Logs"
+          description="Track every user action on the platform, including errors and failures."
+        />
       </div>
 
       {/* Recent activity */}

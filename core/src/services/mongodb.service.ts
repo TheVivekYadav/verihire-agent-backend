@@ -25,6 +25,41 @@ export interface InterviewSession {
     }[];
     startedAt: Date;
     endedAt: Date;
+    /** Whether this session is publicly visible on the platform */
+    isPublic?: boolean;
+}
+
+export type ActivityEventType =
+    | 'profile_view'
+    | 'profile_update'
+    | 'resume_upload'
+    | 'resume_delete'
+    | 'interview_start'
+    | 'interview_save'
+    | 'interview_delete'
+    | 'github_link'
+    | 'linkedin_update'
+    | 'admin_role_change'
+    | 'admin_interview_visibility'
+    | 'admin_kb_add'
+    | 'admin_kb_delete'
+    | 'admin_type_create'
+    | 'admin_type_update'
+    | 'admin_type_delete'
+    | 'error'
+    | string;
+
+export interface ActivityLog {
+    userId: string;
+    event: ActivityEventType;
+    path: string;
+    method: string;
+    statusCode?: number;
+    details?: Record<string, unknown>;
+    error?: string;
+    timestamp: Date;
+    ip?: string;
+    userAgent?: string;
 }
 
 export class MongoDBService {
@@ -153,6 +188,104 @@ export class MongoDBService {
             this.db.collection('interview_sessions').countDocuments({ userId }),
         ]);
         return { sessions, total };
+    }
+
+    // ────────────────────────────────────────────
+    // Public Interviews
+    // ────────────────────────────────────────────
+
+    async getPublicInterviewSessions(
+        page: number,
+        limit: number
+    ): Promise<{ sessions: InterviewSession[]; total: number }> {
+        if (!this.db) return { sessions: [], total: 0 };
+        const skip = (page - 1) * limit;
+        const [sessions, total] = await Promise.all([
+            this.db
+                .collection<InterviewSession>('interview_sessions')
+                .find({ isPublic: true })
+                .sort({ endedAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .toArray(),
+            this.db.collection('interview_sessions').countDocuments({ isPublic: true }),
+        ]);
+        return { sessions, total };
+    }
+
+    async setInterviewSessionVisibility(
+        sessionId: string,
+        isPublic: boolean
+    ): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db
+            .collection('interview_sessions')
+            .updateOne({ sessionId }, { $set: { isPublic } });
+        return result.modifiedCount > 0;
+    }
+
+    async getAllInterviewSessionsPaginated(
+        page: number,
+        limit: number
+    ): Promise<{ sessions: InterviewSession[]; total: number }> {
+        if (!this.db) return { sessions: [], total: 0 };
+        const skip = (page - 1) * limit;
+        const [sessions, total] = await Promise.all([
+            this.db
+                .collection<InterviewSession>('interview_sessions')
+                .find({})
+                .sort({ endedAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .toArray(),
+            this.db.collection('interview_sessions').countDocuments({}),
+        ]);
+        return { sessions, total };
+    }
+
+    // ────────────────────────────────────────────
+    // Activity Logs
+    // ────────────────────────────────────────────
+
+    async logActivity(log: ActivityLog): Promise<void> {
+        if (!this.db) return;
+        try {
+            await this.db.collection<ActivityLog>('activity_logs').insertOne(log);
+        } catch (err) {
+            console.error('[MongoDBService] Failed to insert activity log:', err);
+        }
+    }
+
+    async getActivityLogs(options: {
+        userId?: string;
+        event?: string;
+        page: number;
+        limit: number;
+        from?: Date;
+        to?: Date;
+    }): Promise<{ logs: ActivityLog[]; total: number }> {
+        if (!this.db) return { logs: [], total: 0 };
+        const filter: Record<string, unknown> = {};
+        if (options.userId) filter.userId = options.userId;
+        if (options.event) filter.event = options.event;
+        if (options.from || options.to) {
+            const rangeFilter: Record<string, Date> = {};
+            if (options.from) rangeFilter.$gte = options.from;
+            if (options.to) rangeFilter.$lte = options.to;
+            filter.timestamp = rangeFilter;
+        }
+        const skip = (options.page - 1) * options.limit;
+        const [logs, total] = await Promise.all([
+            this.db
+                .collection<ActivityLog>('activity_logs')
+                .find(filter)
+                .sort({ timestamp: -1 })
+                .skip(skip)
+                .limit(options.limit)
+                .toArray(),
+            this.db.collection('activity_logs').countDocuments(filter),
+        ]);
+        return { logs, total };
     }
 }
 
