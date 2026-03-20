@@ -37,6 +37,8 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
             <AdminNavLink href="/admin/interviews">Interviews</AdminNavLink>
             <AdminNavLink href="/admin/users">Users</AdminNavLink>
             <AdminNavLink href="/admin/activity">Activity</AdminNavLink>
+            <AdminNavLink href="/admin/database">Database</AdminNavLink>
+            <AdminNavLink href="/admin/rooms">Rooms</AdminNavLink>
             <AdminNavLink href="/">← App</AdminNavLink>
           </nav>
 

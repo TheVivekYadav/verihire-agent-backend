@@ -4,6 +4,9 @@ import { interviewService } from '../services/interview.service';
 import { adminService } from '../services/admin.service';
 import { mongoDBService } from '../services/mongodb.service';
 import { activityLogger } from '../middleware/activityLogger';
+import crypto from 'crypto';
+
+const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
 
 const router = Router();
 
@@ -263,6 +266,319 @@ router.post('/attach-project', requireAuth, async (req, res) => {
         });
     } catch (error) {
         console.error('Error attaching project:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/interview/analyze-project
+ * Analyze a GitHub project using OpenAI and save insights for use during interviews.
+ * Returns a structured analysis with tech stack, key concepts, and suggested questions.
+ * Body: { githubUrl: string }
+ * Requires: Clerk authentication
+ */
+router.post('/analyze-project', requireAuth, async (req, res) => {
+    try {
+        const userId = req.auth?.userId;
+        if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const { githubUrl } = req.body as { githubUrl?: string };
+        if (!githubUrl) {
+            return res.status(400).json({ error: 'githubUrl is required' });
+        }
+
+        const match = githubUrl.match(/github\.com\/([^/]+)\/([^/?#\s]+?)\/?(?:[?#]|$)/);
+        if (!match) {
+            return res.status(400).json({ error: 'Invalid GitHub URL format' });
+        }
+
+        const [, owner, repo] = match;
+
+        // Fetch README and repo metadata from GitHub
+        let readmeContent = '';
+        let repoDescription = '';
+        let languages: Record<string, number> = {};
+
+        const headers: Record<string, string> = {
+            'User-Agent': 'VeriHire-Backend/1.0',
+            'Accept': 'application/vnd.github.v3+json',
+        };
+        if (process.env.GITHUB_TOKEN) {
+            headers['Authorization'] = `token ${process.env.GITHUB_TOKEN}`;
+        }
+
+        try {
+            // Fetch repo metadata
+            const repoResp = await fetch(
+                `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+                { headers }
+            );
+            if (repoResp.ok) {
+                const repoData = (await repoResp.json()) as {
+                    description?: string;
+                    language?: string;
+                    topics?: string[];
+                    stargazers_count?: number;
+                };
+                repoDescription = repoData.description ?? '';
+            }
+
+            // Fetch README
+            const readmeResp = await fetch(
+                `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/readme`,
+                { headers: { ...headers, 'Accept': 'application/vnd.github.v3.raw' } }
+            );
+            if (readmeResp.ok) {
+                readmeContent = await readmeResp.text();
+                // Trim to avoid token limits
+                if (readmeContent.length > 8000) {
+                    readmeContent = readmeContent.slice(0, 8000) + '\n...[truncated]';
+                }
+            }
+
+            // Fetch language breakdown
+            const langsResp = await fetch(
+                `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/languages`,
+                { headers }
+            );
+            if (langsResp.ok) {
+                languages = (await langsResp.json()) as Record<string, number>;
+            }
+        } catch (fetchErr) {
+            console.warn('[analyze-project] GitHub fetch error:', fetchErr);
+        }
+
+        // Build prompt for OpenAI
+        const openaiApiKey = process.env.OPENAI_API_KEY;
+        if (!openaiApiKey) {
+            return res.status(503).json({ error: 'AI analysis not available – OPENAI_API_KEY not set' });
+        }
+
+        const langList = Object.keys(languages).join(', ') || 'Unknown';
+        const prompt = `Analyze this GitHub project and provide a structured technical analysis for conducting a job interview.
+
+Project: ${owner}/${repo}
+Description: ${repoDescription || 'No description provided'}
+Languages: ${langList}
+README:
+${readmeContent || 'No README available'}
+
+Respond with a JSON object (no markdown) with these fields:
+{
+  "techStack": ["list", "of", "technologies"],
+  "projectSummary": "2-3 sentence summary of what the project does",
+  "keyFeatures": ["key feature 1", "key feature 2"],
+  "architectureNotes": "brief description of architecture patterns used",
+  "suggestedInterviewTopics": ["topic 1", "topic 2", "topic 3"],
+  "sampleQuestions": [
+    {"question": "...", "expectedAnswer": "..."},
+    {"question": "...", "expectedAnswer": "..."},
+    {"question": "...", "expectedAnswer": "..."}
+  ],
+  "difficultyLevel": "junior|mid|senior",
+  "estimatedInterviewDuration": "30 mins|45 mins|60 mins"
+}`;
+
+        const openaiResp = await fetch(OPENAI_API_URL, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${openaiApiKey}`,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                model: 'gpt-4o-mini',
+                messages: [
+                    {
+                        role: 'system',
+                        content: 'You are an expert technical interviewer. Return only valid JSON, no markdown.',
+                    },
+                    { role: 'user', content: prompt },
+                ],
+                temperature: 0.3,
+                max_tokens: 1500,
+            }),
+        });
+
+        if (!openaiResp.ok) {
+            const errText = await openaiResp.text();
+            console.error('[analyze-project] OpenAI error:', errText);
+            return res.status(502).json({ error: 'AI analysis failed' });
+        }
+
+        const openaiData = (await openaiResp.json()) as {
+            choices: { message: { content: string } }[];
+        };
+        const rawContent = openaiData.choices?.[0]?.message?.content ?? '{}';
+
+        let analysis: Record<string, unknown>;
+        try {
+            analysis = JSON.parse(rawContent) as Record<string, unknown>;
+        } catch {
+            // Try to extract JSON from markdown fences
+            const jsonMatch = rawContent.match(/```(?:json)?\s*([\s\S]*?)```/);
+            analysis = jsonMatch ? (JSON.parse(jsonMatch[1]) as Record<string, unknown>) : {};
+        }
+
+        // Save analysis to MongoDB for agent retrieval
+        const { getMongoDB } = await import('../config/mongodb');
+        const db = getMongoDB();
+        const analysisDoc = {
+            id: `proj_${crypto.randomUUID()}`,
+            userId,
+            owner,
+            repo,
+            githubUrl,
+            languages: Object.keys(languages),
+            description: repoDescription,
+            analysis,
+            createdAt: new Date(),
+        };
+        if (db) {
+            await db.collection('project_analyses').replaceOne(
+                { userId, owner, repo },
+                analysisDoc,
+                { upsert: true }
+            );
+        }
+
+        // Also index in vector store so agent can retrieve it (non-fatal if it fails)
+        try {
+            const { vectorService: vs } = await import('../services/vector.service');
+            const vectorText = `Project ${owner}/${repo}: ${repoDescription}\nStack: ${langList}\nSummary: ${(analysis.projectSummary as string) ?? ''}\nTopics: ${((analysis.suggestedInterviewTopics as string[]) ?? []).join(', ')}`;
+            await vs.upsert(`project:${userId}:${owner}:${repo}`, vectorText, {
+                type: 'project_analysis',
+                userId,
+                owner,
+                repo,
+            });
+        } catch (vectorErr) {
+            console.warn('[analyze-project] Vector upsert failed (non-fatal):', vectorErr);
+        }
+
+        res.json({
+            success: true,
+            owner,
+            repo,
+            languages: Object.keys(languages),
+            description: repoDescription,
+            analysis,
+        });
+    } catch (error) {
+        console.error('Error analyzing project:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/interview/resume-questions
+ * Generate tailored interview questions from the user's uploaded resume.
+ * Returns a set of questions grouped by experience area.
+ * Body: { jobRole?: string, difficulty?: "junior"|"mid"|"senior" }
+ * Requires: Clerk authentication
+ */
+router.post('/resume-questions', requireAuth, async (req, res) => {
+    try {
+        const userId = req.auth?.userId;
+        if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const { jobRole, difficulty = 'mid' } = req.body as {
+            jobRole?: string;
+            difficulty?: string;
+        };
+
+        // Fetch user's latest resume from MongoDB
+        const { getMongoDB } = await import('../config/mongodb');
+        const db = getMongoDB();
+        if (!db) {
+            return res.status(503).json({ error: 'Database not available' });
+        }
+
+        const resumeDoc = await db
+            .collection<{ userId: string; rawText: string }>('resumes')
+            .findOne({ userId }, { sort: { uploadedAt: -1 } });
+
+        if (!resumeDoc?.rawText) {
+            return res.status(404).json({ error: 'No resume found. Please upload your resume first.' });
+        }
+
+        const openaiApiKey = process.env.OPENAI_API_KEY;
+        if (!openaiApiKey) {
+            return res.status(503).json({ error: 'AI analysis not available – OPENAI_API_KEY not set' });
+        }
+
+        const resumeText = resumeDoc.rawText.length > 6000
+            ? resumeDoc.rawText.slice(0, 6000) + '\n...[truncated]'
+            : resumeDoc.rawText;
+
+        const prompt = `Based on the following resume, generate a comprehensive set of interview questions for a ${jobRole ?? 'software engineer'} role at ${difficulty} level.
+
+Resume:
+${resumeText}
+
+Respond with a JSON object (no markdown):
+{
+  "candidateSummary": "brief summary of the candidate's background",
+  "questionsByArea": [
+    {
+      "area": "Technical Skills",
+      "questions": [
+        {"question": "...", "rationale": "why this question", "difficulty": "easy|medium|hard"},
+        ...
+      ]
+    },
+    {
+      "area": "Projects & Experience",
+      "questions": [...]
+    },
+    {
+      "area": "Behavioral",
+      "questions": [...]
+    }
+  ],
+  "redFlags": ["potential concern 1 if any"],
+  "strengths": ["identified strength 1"]
+}`;
+
+        const openaiResp = await fetch(OPENAI_API_URL, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${openaiApiKey}`,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                model: 'gpt-4o-mini',
+                messages: [
+                    {
+                        role: 'system',
+                        content: 'You are an expert technical interviewer. Return only valid JSON, no markdown.',
+                    },
+                    { role: 'user', content: prompt },
+                ],
+                temperature: 0.4,
+                max_tokens: 2000,
+            }),
+        });
+
+        if (!openaiResp.ok) {
+            return res.status(502).json({ error: 'AI analysis failed' });
+        }
+
+        const openaiData = (await openaiResp.json()) as {
+            choices: { message: { content: string } }[];
+        };
+        const rawContent = openaiData.choices?.[0]?.message?.content ?? '{}';
+
+        let questions: Record<string, unknown>;
+        try {
+            questions = JSON.parse(rawContent) as Record<string, unknown>;
+        } catch {
+            const jsonMatch = rawContent.match(/```(?:json)?\s*([\s\S]*?)```/);
+            questions = jsonMatch ? (JSON.parse(jsonMatch[1]) as Record<string, unknown>) : {};
+        }
+
+        res.json({ success: true, jobRole, difficulty, ...questions });
+    } catch (error) {
+        console.error('Error generating resume questions:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });

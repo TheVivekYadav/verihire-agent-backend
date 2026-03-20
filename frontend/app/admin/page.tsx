@@ -5,9 +5,11 @@ import Link from 'next/link';
 import {
   BarChart3,
   BookOpen,
+  Database,
   FolderOpen,
   Mic,
   Users,
+  Video,
 } from 'lucide-react';
 
 interface AdminStats {
@@ -113,6 +115,18 @@ export default function AdminPage() {
           icon={<BarChart3 className="h-6 w-6 text-rose-500" />}
           title="Activity Logs"
           description="Track every user action on the platform, including errors and failures."
+        />
+        <QuickLink
+          href="/admin/database"
+          icon={<Database className="h-6 w-6 text-sky-500" />}
+          title="Database Overview"
+          description="Inspect MongoDB collections, Neo4j nodes, and vector DB status in real time."
+        />
+        <QuickLink
+          href="/admin/rooms"
+          icon={<Video className="h-6 w-6 text-indigo-500" />}
+          title="Active Rooms"
+          description="View live interview rooms and generate invite tokens for observers or agents."
         />
       </div>
 

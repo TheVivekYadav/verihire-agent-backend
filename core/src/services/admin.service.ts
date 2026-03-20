@@ -13,8 +13,12 @@
  */
 
 import { getMongoDB } from '../config/mongodb';
+import { getSession } from '../config/database';
 import { vectorService } from './vector.service';
 import { getClerkClient } from '../config/clerk';
+import { livekitConfig } from '../config/livekit';
+import { RoomServiceClient, AccessToken } from 'livekit-server-sdk';
+import type { Integer } from 'neo4j-driver';
 
 // ── Interfaces ─────────────────────────────────────────────────────────────────
 
@@ -51,6 +55,38 @@ export interface AdminStats {
         score: number;
         endedAt: Date;
     }[];
+}
+
+export interface DbOverview {
+    mongodb: {
+        available: boolean;
+        collections: { name: string; count: number }[];
+    };
+    neo4j: {
+        available: boolean;
+        nodeCounts: { label: string; count: number }[];
+    };
+    qdrant: {
+        available: boolean;
+        info: string;
+    };
+    livekit: {
+        url: string;
+    };
+}
+
+export interface RoomInfo {
+    name: string;
+    numParticipants: number;
+    creationTime: string;
+    metadata?: string;
+}
+
+export interface RoomInviteLink {
+    token: string;
+    serverUrl: string;
+    roomName: string;
+    expiresIn: string;
 }
 
 // ── AdminService ───────────────────────────────────────────────────────────────
@@ -266,8 +302,11 @@ export class AdminService {
     async updateUserRole(userId: string, role: 'user' | 'admin'): Promise<boolean> {
         try {
             const clerk = getClerkClient();
+            // Read existing metadata first so we don't overwrite other fields (e.g. isPaid)
+            const user = await clerk.users.getUser(userId);
+            const existing = (user.publicMetadata as Record<string, unknown>) || {};
             await clerk.users.updateUserMetadata(userId, {
-                publicMetadata: { role },
+                publicMetadata: { ...existing, role },
             });
             return true;
         } catch {
@@ -278,13 +317,143 @@ export class AdminService {
     async updateUserSubscription(userId: string, isPaid: boolean): Promise<boolean> {
         try {
             const clerk = getClerkClient();
+            // Read existing metadata first so we don't overwrite other fields (e.g. role)
+            const user = await clerk.users.getUser(userId);
+            const existing = (user.publicMetadata as Record<string, unknown>) || {};
             await clerk.users.updateUserMetadata(userId, {
-                publicMetadata: { isPaid },
+                publicMetadata: { ...existing, isPaid },
             });
             return true;
         } catch {
             return false;
         }
+    }
+    // ── DB Overview ──────────────────────────────────────────────────────────
+
+    async getDbOverview(): Promise<DbOverview> {
+        const overview: DbOverview = {
+            mongodb: { available: false, collections: [] },
+            neo4j: { available: false, nodeCounts: [] },
+            qdrant: { available: false, info: 'Not configured' },
+            livekit: { url: livekitConfig.url },
+        };
+
+        // MongoDB stats
+        if (this.db) {
+            try {
+                const collectionNames = [
+                    'interview_sessions',
+                    'interview_types',
+                    'knowledge_base',
+                    'resumes',
+                    'interview_questions',
+                    'activity_logs',
+                ];
+                const counts = await Promise.all(
+                    collectionNames.map(async (name) => ({
+                        name,
+                        count: await this.db!.collection(name).countDocuments({}),
+                    }))
+                );
+                overview.mongodb = { available: true, collections: counts };
+            } catch {
+                overview.mongodb = { available: false, collections: [] };
+            }
+        }
+
+        // Neo4j stats
+        const neo4jSession = getSession();
+        try {
+            const result = await neo4jSession.run(
+                `CALL apoc.meta.stats() YIELD labels RETURN labels`
+            );
+            if (result.records.length > 0) {
+                const labels = result.records[0].get('labels') as Record<string, number>;
+                overview.neo4j = {
+                    available: true,
+                    nodeCounts: Object.entries(labels).map(([label, count]) => ({ label, count })),
+                };
+            }
+        } catch {
+            // apoc not available – fall back to basic count
+            try {
+                const result = await neo4jSession.run(
+                    `MATCH (n) RETURN labels(n)[0] AS label, count(n) AS count ORDER BY count DESC`
+                );
+                overview.neo4j = {
+                    available: true,
+                    nodeCounts: result.records.map((r) => ({
+                        label: (r.get('label') as string) ?? 'Unknown',
+                        count: (r.get('count') as Integer).toNumber?.() ?? Number(r.get('count')),
+                    })),
+                };
+            } catch {
+                overview.neo4j = { available: false, nodeCounts: [] };
+            }
+        } finally {
+            await neo4jSession.close();
+        }
+
+        // Qdrant stats
+        try {
+            const qdrantUrl = process.env.QDRANT_URL;
+            if (qdrantUrl) {
+                overview.qdrant = { available: true, info: `Connected at ${qdrantUrl}` };
+            } else {
+                overview.qdrant = { available: false, info: 'QDRANT_URL not set' };
+            }
+        } catch {
+            overview.qdrant = { available: false, info: 'Connection failed' };
+        }
+
+        return overview;
+    }
+
+    // ── Room Management ───────────────────────────────────────────────────────
+
+    async listRooms(): Promise<RoomInfo[]> {
+        const client = new RoomServiceClient(
+            livekitConfig.url,
+            livekitConfig.apiKey,
+            livekitConfig.apiSecret
+        );
+        const rooms = await client.listRooms();
+        return rooms.map((r) => ({
+            name: r.name,
+            numParticipants: r.numParticipants,
+            creationTime: new Date(Number(r.creationTime) * 1000).toISOString(),
+            metadata: r.metadata,
+        }));
+    }
+
+    async createRoomInviteLink(
+        roomName: string,
+        participantIdentity: string,
+        participantName: string
+    ): Promise<RoomInviteLink> {
+        const token = new AccessToken(
+            livekitConfig.apiKey,
+            livekitConfig.apiSecret,
+            {
+                identity: participantIdentity,
+                name: participantName,
+                ttl: '1h',
+            }
+        );
+        token.addGrant({
+            room: roomName,
+            roomJoin: true,
+            canPublish: true,
+            canPublishData: true,
+            canSubscribe: true,
+        });
+        const jwt = await token.toJwt();
+        return {
+            token: jwt,
+            serverUrl: livekitConfig.url,
+            roomName,
+            expiresIn: '1 hour',
+        };
     }
 }
 
