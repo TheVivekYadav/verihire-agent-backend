@@ -6,7 +6,6 @@ suite runs without network access, a running Qdrant instance, or a valid
 OpenAI API key.
 """
 import asyncio
-import importlib
 import sys
 from types import ModuleType
 from unittest.mock import AsyncMock, MagicMock, patch
