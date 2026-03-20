@@ -1,7 +1,7 @@
 services:
   # ─── Qdrant Vector Database (optional) ────────────────────────────────────
   qdrant:
-    image: qdrant/qdrant:v1.17.4
+    image: qdrant/qdrant:latest
     restart: unless-stopped
     profiles:
       - qdrant
