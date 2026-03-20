@@ -265,6 +265,42 @@ router.delete('/knowledge-base/:id', async (req, res) => {
     }
 });
 
+// ── Interview Sessions (DB browser) ──────────────────────────────────────────
+
+/**
+ * GET /api/admin/sessions
+ * List all interview sessions stored in MongoDB (paginated).
+ * Query params: page, limit, userId (optional filter)
+ */
+router.get('/sessions', async (req, res) => {
+    try {
+        const page = Math.max(parseInt(req.query.page as string) || 1, 1);
+        const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 20, 1), 100);
+        const userId = (req.query.userId as string | undefined)?.trim() || undefined;
+        const result = await adminService.listInterviewSessions(page, limit, userId);
+        res.json(result);
+    } catch (error) {
+        console.error('[Admin] Error listing sessions:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * DELETE /api/admin/sessions/:sessionId
+ * Delete a specific interview session from MongoDB.
+ */
+router.delete('/sessions/:sessionId', async (req, res) => {
+    try {
+        const { sessionId } = req.params;
+        const deleted = await adminService.deleteInterviewSession(sessionId);
+        if (!deleted) return res.status(404).json({ error: 'Session not found' });
+        res.json({ success: true });
+    } catch (error) {
+        console.error('[Admin] Error deleting session:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 /**
  * GET /api/admin/knowledge-base/search
  * Search knowledge base entries for a given interview type and query.

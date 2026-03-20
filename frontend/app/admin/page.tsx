@@ -8,6 +8,7 @@ import {
   FolderOpen,
   Mic,
   Users,
+  Database,
 } from 'lucide-react';
 
 interface AdminStats {
@@ -83,7 +84,7 @@ export default function AdminPage() {
       )}
 
       {/* Quick links */}
-      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <QuickLink
           href="/admin/interview-types"
           icon={<FolderOpen className="h-6 w-6 text-violet-500" />}
@@ -95,6 +96,12 @@ export default function AdminPage() {
           icon={<BookOpen className="h-6 w-6 text-amber-500" />}
           title="Knowledge Base"
           description="Upload YouTube transcripts, book excerpts, and GitHub project content for agent context."
+        />
+        <QuickLink
+          href="/admin/sessions"
+          icon={<Database className="h-6 w-6 text-emerald-500" />}
+          title="Interview Sessions"
+          description="Browse and manage all interview sessions stored in MongoDB."
         />
         <QuickLink
           href="/admin/users"

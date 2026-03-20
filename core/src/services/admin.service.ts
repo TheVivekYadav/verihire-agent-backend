@@ -274,6 +274,42 @@ export class AdminService {
             return false;
         }
     }
+
+    // ── Interview Sessions (DB browser) ──────────────────────────────────────
+
+    async listInterviewSessions(
+        page = 1,
+        limit = 20,
+        userId?: string
+    ): Promise<{ sessions: Record<string, unknown>[]; total: number }> {
+        if (!this.db) return { sessions: [], total: 0 };
+        const filter: Record<string, unknown> = userId ? { userId } : {};
+        const skip = (page - 1) * limit;
+        const [sessions, total] = await Promise.all([
+            this.db
+                .collection('interview_sessions')
+                .find(filter, {
+                    projection: {
+                        sessionId: 1, userId: 1, topicName: 1, score: 1,
+                        startedAt: 1, endedAt: 1, summary: 1,
+                    },
+                })
+                .sort({ endedAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .toArray() as Promise<Record<string, unknown>[]>,
+            this.db.collection('interview_sessions').countDocuments(filter),
+        ]);
+        return { sessions, total };
+    }
+
+    async deleteInterviewSession(sessionId: string): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db
+            .collection('interview_sessions')
+            .deleteOne({ sessionId });
+        return result.deletedCount > 0;
+    }
 }
 
 export const adminService = new AdminService();

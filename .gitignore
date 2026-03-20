@@ -10,3 +10,6 @@ logs
 .verihire.pid
 .envfrontend/package-lock.json
 .env.development
+# Security audit / backup artefacts
+audit_report.json
+*.dump

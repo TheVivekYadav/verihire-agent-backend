@@ -1,4 +1,23 @@
 services:
+  # ─── MongoDB (optional) ────────────────────────────────────────────────────
+  # Run with: docker compose --profile mongodb up
+  # When this service is active, set MONGODB_URI=mongodb://mongodb:27017/verihire
+  # in your .env file (or omit MONGODB_URI for the default below).
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    profiles:
+      - mongodb
+    environment:
+      MONGO_INITDB_DATABASE: verihire
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # ─── Qdrant Vector Database (optional) ────────────────────────────────────
   qdrant:
     image: qdrant/qdrant:v1.13.4
@@ -62,6 +81,7 @@ services:
       AGENT_SECRET: ${AGENT_SECRET:?AGENT_SECRET is required}
       QDRANT_URL: ${QDRANT_URL:-}
       MONGODB_URI: ${MONGODB_URI:-}
+      MONGODB_DB_NAME: ${MONGODB_DB_NAME:-verihire}
     healthcheck:
       test:
         [
@@ -173,6 +193,7 @@ services:
 
 volumes:
   neo4j_data:
+  mongodb_data:
   qdrant_data:
   caddy_data:
   caddy_config:
