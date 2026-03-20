@@ -41,15 +41,9 @@ app.use(helmet({
 	hsts: process.env.NODE_ENV === `production` ? true : false,
 }));
 
-// HTTPS redirect in production (when behind a proxy/load-balancer)
+// Trust proxy in production so rate-limiters get the real client IP from Caddy/Nginx instead of the internal Docker IP
 if (process.env.NODE_ENV === 'production') {
 	app.set('trust proxy', 1);
-	app.use((req, res, next) => {
-		if (req.header('x-forwarded-proto') !== 'https') {
-			return res.redirect(301, `https://${req.header('host')}${req.url}`);
-		}
-		next();
-	});
 }
 
 // Rate limiting – applied to all /api/* routes
