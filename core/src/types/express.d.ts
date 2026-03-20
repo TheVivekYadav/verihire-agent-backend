@@ -1,22 +1,11 @@
-import '@clerk/express';
+export {};
 
 declare global {
     namespace Express {
         interface Request {
-            auth?: {
-                userId: string;
-                sessionId: string;
-                getToken: () => Promise<string | null>;
-            };
-            user?: {
-                id: string;
-                email: string;
-                name: string;
-                isPaid: boolean;
-            };
+            auth?: any;
+            user?: any;
             agentUserId?: string;
         }
     }
 }
-
-export { };

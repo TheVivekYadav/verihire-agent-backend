@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express';
 import multer from 'multer';
+import pdf from 'pdf-parse';
+import mammoth from 'mammoth';
 import { requireAuth } from '../middleware/auth';
 import { resumeService } from '../services/resume.service';
 import { mongoDBService } from '../services/mongodb.service';
@@ -55,9 +57,9 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
 /**
  * POST /api/resume/upload
  *
- * Accepts a resume file (PDF / DOCX / TXT) as multipart form data under the
- * field name "resume". Extracts text, parses structured profile data and saves
- * it to Neo4j (graph DB) + MongoDB + vector store.
+ * Accepts a resume file (PDF / DOCX / TXT). Extracts text securely via pdf-parse
+ * or mammoth. Hands the text string off to the OpenAI parser to convert into a 
+ * robust structured profile, then saves to Neo4j, MongoDB, and Qdrant.
  *
  * Requires Clerk authentication.
  */
@@ -76,10 +78,27 @@ router.post(
                 return res.status(400).json({ error: 'No resume file provided. Use field name "resume".' });
             }
 
-            // Extract plain text from the buffer.
-            // PDF and DOCX binaries arrive here; for plain text files the buffer IS the text.
-            // A production system should integrate pdf-parse / mammoth for richer extraction.
-            const rawText = req.file.buffer.toString('utf-8');
+            let rawText = '';
+            const mimetype = req.file.mimetype;
+
+            try {
+                if (mimetype === 'application/pdf') {
+                    const pdfData = await pdf(req.file.buffer);
+                    rawText = pdfData.text;
+                } else if (mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+                    const mammothData = await mammoth.extractRawText({ buffer: req.file.buffer });
+                    rawText = mammothData.value;
+                } else {
+                    rawText = req.file.buffer.toString('utf-8');
+                }
+            } catch (err) {
+                console.error('[File parsing error]', err);
+                return res.status(400).json({ error: 'Failed to extract text from the uploaded file. The file may be corrupted or password protected.' });
+            }
+
+            if (!rawText || rawText.trim().length === 0) {
+                return res.status(400).json({ error: 'No readable text could be extracted from this document.' });
+            }
 
             const parsed = await resumeService.saveResumeToProfile(userId, rawText);
 
