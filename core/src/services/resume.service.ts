@@ -160,7 +160,7 @@ Ensure the output is ONLY this JSON object and nothing else. Extract as much ric
                         ON MATCH  SET e.description = $description
                         MERGE (u)-[:HAS_EXPERIENCE]->(e)
                         `,
-                        exp
+                        { ...exp, userId }
                     );
                 }
             }
@@ -176,7 +176,7 @@ Ensure the output is ONLY this JSON object and nothing else. Extract as much ric
                         ON MATCH  SET d.year = $year
                         MERGE (u)-[:HAS_EDUCATION]->(d)
                         `,
-                        edu
+                        { ...edu, userId }
                     );
                 }
             }
