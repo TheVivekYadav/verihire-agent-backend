@@ -95,6 +95,32 @@ router.put('/users/:userId/subscription', async (req, res) => {
     }
 });
 
+/**
+ * POST /api/admin/users/:userId/credits
+ * Gift interview credits to a user. Adds to any existing credits.
+ * Body: { credits: number }
+ */
+router.post('/users/:userId/credits', async (req, res) => {
+    try {
+        const { userId } = req.params;
+        const { credits } = req.body as { credits?: number };
+
+        if (typeof credits !== 'number' || credits <= 0 || !Number.isInteger(credits)) {
+            return res.status(400).json({ error: 'credits must be a positive integer' });
+        }
+
+        const result = await adminService.giftCredits(userId, credits);
+        if (!result) {
+            return res.status(404).json({ error: 'User not found or update failed' });
+        }
+
+        res.json({ success: true, userId, ...result });
+    } catch (error) {
+        console.error('[Admin] Error gifting credits:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 // ── Interview Types ───────────────────────────────────────────────────────────
 
 /**

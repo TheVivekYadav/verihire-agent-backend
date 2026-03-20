@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { BarChart3, FileText, Github, Mic, TrendingUp, Trophy } from 'lucide-react';
+import { BarChart3, CreditCard, FileText, Github, Mic, TrendingUp, Trophy } from 'lucide-react';
 import { ResumeSection } from './resume-section';
 import { GitHubSection } from './github-section';
 
@@ -21,7 +21,7 @@ interface DashboardStats {
   }[];
 }
 
-type ActiveTab = 'overview' | 'resume' | 'github';
+type ActiveTab = 'overview' | 'resume' | 'github' | 'subscription';
 
 export function Dashboard() {
   const { user } = useUser();
@@ -95,6 +95,7 @@ export function Dashboard() {
               { key: 'overview', label: 'Overview', icon: <BarChart3 className="h-4 w-4" /> },
               { key: 'resume', label: 'Resume', icon: <FileText className="h-4 w-4" /> },
               { key: 'github', label: 'GitHub Interview', icon: <Github className="h-4 w-4" /> },
+              { key: 'subscription', label: 'Subscription', icon: <CreditCard className="h-4 w-4" /> },
             ] as { key: ActiveTab; label: string; icon: React.ReactNode }[]
           ).map((tab) => (
             <button
@@ -116,6 +117,7 @@ export function Dashboard() {
         {activeTab === 'overview' && <OverviewPanel stats={stats} loading={loadingStats} />}
         {activeTab === 'resume' && <ResumeSection />}
         {activeTab === 'github' && <GitHubSection />}
+        {activeTab === 'subscription' && <SubscriptionPanel user={user} />}
       </div>
     </div>
   );
@@ -252,6 +254,71 @@ function OverviewPanel({
   );
 }
 
+function SubscriptionPanel({ user }: { user: ReturnType<typeof useUser>['user'] }) {
+  const isPaid = user?.publicMetadata?.isPaid === true;
+  const credits = typeof user?.publicMetadata?.credits === 'number'
+    ? (user.publicMetadata.credits as number)
+    : 0;
+  const creditSource = user?.publicMetadata?.creditSource as 'gifted' | 'paid' | undefined;
+
+  return (
+    <div className="grid gap-6 md:grid-cols-2">
+      {/* Plan status */}
+      <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
+        <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+          <CreditCard className="h-5 w-5 text-primary" />
+          Current Plan
+        </h2>
+        <div className="flex items-center gap-3">
+          <span
+            className={`rounded-full px-3 py-1 text-sm font-semibold ${
+              isPaid
+                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                : 'bg-muted text-muted-foreground'
+            }`}
+          >
+            {isPaid ? 'Paid' : 'Free'}
+          </span>
+          {isPaid && (
+            <span className="text-sm text-muted-foreground">Full access to all features</span>
+          )}
+        </div>
+        {!isPaid && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Upgrade to a paid plan to unlock unlimited interviews and advanced features.
+          </p>
+        )}
+      </div>
+
+      {/* Credits */}
+      <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
+        <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+          <Trophy className="h-5 w-5 text-amber-500" />
+          Interview Credits
+        </h2>
+        <div className="flex items-baseline gap-2">
+          <span className="text-4xl font-bold text-foreground">{credits}</span>
+          <span className="text-sm text-muted-foreground">credits remaining</span>
+        </div>
+        {credits > 0 && creditSource && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Source:{' '}
+            <span className="font-medium capitalize">
+              <span aria-hidden="true">{creditSource === 'gifted' ? '🎁 ' : '💳 '}</span>
+              {creditSource === 'gifted' ? 'Gifted by admin' : 'Purchased'}
+            </span>
+          </p>
+        )}
+        {credits === 0 && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            No credits available. Upgrade your plan or contact support.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function EmptyState({ message }: { message: string }) {
   return (
     <div className="flex h-24 items-center justify-center rounded-lg bg-muted/40">
@@ -259,3 +326,4 @@ function EmptyState({ message }: { message: string }) {
     </div>
   );
 }
+

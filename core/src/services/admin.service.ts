@@ -291,6 +291,8 @@ export class AdminService {
                 name: `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || u.username,
                 isPaid: u.publicMetadata?.isPaid === true,
                 role: (u.publicMetadata?.role as string) ?? 'user',
+                credits: typeof u.publicMetadata?.credits === 'number' ? u.publicMetadata.credits : 0,
+                creditSource: (u.publicMetadata?.creditSource as 'gifted' | 'paid' | undefined) ?? null,
                 createdAt: new Date(u.createdAt),
             }));
             return { users, totalCount: result.totalCount };
@@ -326,6 +328,30 @@ export class AdminService {
             return true;
         } catch {
             return false;
+        }
+    }
+
+    /**
+     * Gift a number of interview credits to a user.
+     * Adds to any existing credits and records the source as 'gifted'.
+     * Returns the updated credit total, or null on failure.
+     */
+    async giftCredits(
+        userId: string,
+        credits: number
+    ): Promise<{ credits: number; creditSource: 'gifted' } | null> {
+        try {
+            const clerk = getClerkClient();
+            const user = await clerk.users.getUser(userId);
+            const existing = (user.publicMetadata as Record<string, unknown>) || {};
+            const currentCredits = typeof existing.credits === 'number' ? existing.credits : 0;
+            const newCredits = currentCredits + credits;
+            await clerk.users.updateUserMetadata(userId, {
+                publicMetadata: { ...existing, credits: newCredits, creditSource: 'gifted' },
+            });
+            return { credits: newCredits, creditSource: 'gifted' };
+        } catch {
+            return null;
         }
     }
     // ── DB Overview ──────────────────────────────────────────────────────────

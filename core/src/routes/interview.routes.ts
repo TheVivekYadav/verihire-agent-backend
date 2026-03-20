@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth, requireAgentAuth } from '../middleware/auth';
+import { requireAuth, requireAgentAuth, requireAgentSecret } from '../middleware/auth';
 import { interviewService } from '../services/interview.service';
 import { adminService } from '../services/admin.service';
 import { mongoDBService } from '../services/mongodb.service';
@@ -117,6 +117,32 @@ router.get('/context/:userId', requireAgentAuth, async (req, res) => {
         res.json({ topic, results });
     } catch (error) {
         console.error('Error fetching interview context:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/interview/knowledge-base/search
+ * Search the knowledge base for entries relevant to a given interview type.
+ * Called by the voice agent when conducting custom interview sessions.
+ * Query params: interviewTypeId (required), q (required), topK (optional, default 5)
+ * Requires: Agent authentication via X-Agent-Secret header
+ */
+router.get('/knowledge-base/search', requireAgentSecret, async (req, res) => {
+    try {
+        const interviewTypeId = (req.query.interviewTypeId as string | undefined)?.trim();
+        const query = (req.query.q as string | undefined)?.trim();
+
+        if (!interviewTypeId || !query) {
+            return res.status(400).json({ error: 'interviewTypeId and q are required' });
+        }
+
+        const topK = Math.min(Math.max(parseInt(req.query.topK as string) || 5, 1), 20);
+        const results = await adminService.searchKnowledgeBase(interviewTypeId, query, topK);
+
+        res.json({ interviewTypeId, query, results });
+    } catch (error) {
+        console.error('Error searching knowledge base:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });

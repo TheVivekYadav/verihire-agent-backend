@@ -132,3 +132,41 @@ export const requireAgentAuth = async (
         return res.status(500).json({ error: 'Authentication failed' });
     }
 };
+
+// Lightweight agent authentication middleware – validates only the shared
+// secret without requiring a userId. Use for agent endpoints that operate
+// on global resources (e.g. knowledge-base search).
+export const requireAgentSecret = (
+    req: Request,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        const agentSecret = req.headers['x-agent-secret'];
+        const expectedSecret = process.env.AGENT_SECRET;
+
+        if (!expectedSecret) {
+            console.error('[Agent Auth] AGENT_SECRET environment variable is not set');
+            return res.status(500).json({ error: 'Server configuration error' });
+        }
+
+        if (
+            !agentSecret ||
+            (agentSecret as string).length !== expectedSecret.length ||
+            !crypto.timingSafeEqual(
+                Buffer.from(agentSecret as string),
+                Buffer.from(expectedSecret)
+            )
+        ) {
+            return res.status(401).json({
+                error: 'Unauthorized',
+                message: 'Invalid agent authentication'
+            });
+        }
+
+        next();
+    } catch (error) {
+        console.error('[Agent Secret Auth Error]', error);
+        return res.status(500).json({ error: 'Authentication failed' });
+    }
+};

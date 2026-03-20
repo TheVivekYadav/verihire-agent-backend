@@ -1,13 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { RefreshCw, Users, Video, Copy, Check, AlertCircle, Link as LinkIcon } from 'lucide-react';
+import { RefreshCw, Users, Video, Copy, Check, AlertCircle, Link as LinkIcon, Mic, UserCircle } from 'lucide-react';
 
 interface RoomInfo {
   name: string;
   numParticipants: number;
   creationTime: string;
   metadata?: string;
+}
+
+interface ParsedRoom extends RoomInfo {
+  agentKind: 'interview' | 'profile' | 'unknown';
+  userId: string;
+  topic?: string;
 }
 
 interface InviteResult {
@@ -17,8 +23,27 @@ interface InviteResult {
   expiresIn: string;
 }
 
+/** Parse a LiveKit room name into structured metadata for observability.
+ *
+ * Supported formats (mirrors vivek/pipeline.py):
+ *   <userId>-interview-<topic>[-<timestamp>]
+ *   <userId>-profile
+ */
+function parseRoomName(name: string): Pick<ParsedRoom, 'agentKind' | 'userId' | 'topic'> {
+  const interviewMatch = name.match(/^(.+?)-interview-([^-]+)(?:-\d+)?$/);
+  if (interviewMatch) {
+    return { agentKind: 'interview', userId: interviewMatch[1], topic: interviewMatch[2] };
+  }
+  const profileMatch = name.match(/^(.+)-profile$/);
+  if (profileMatch) {
+    return { agentKind: 'profile', userId: profileMatch[1] };
+  }
+  const fallbackUserId = name.includes('-') ? name.split('-')[0] : name;
+  return { agentKind: 'unknown', userId: fallbackUserId };
+}
+
 export default function RoomsPage() {
-  const [rooms, setRooms] = useState<RoomInfo[]>([]);
+  const [rooms, setRooms] = useState<ParsedRoom[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [inviteLoading, setInviteLoading] = useState<string | null>(null);
@@ -35,7 +60,13 @@ export default function RoomsPage() {
       .then((r) => r.json())
       .then((data) => {
         if (data.error) setError(data.error);
-        else setRooms(data.rooms ?? []);
+        else
+          setRooms(
+            (data.rooms ?? []).map((r: RoomInfo) => ({
+              ...r,
+              ...parseRoomName(r.name),
+            }))
+          );
       })
       .catch(() => setError('Failed to load rooms'))
       .finally(() => setLoading(false));
@@ -209,7 +240,7 @@ export default function RoomsPage() {
               className="rounded-xl border border-border bg-card p-5"
             >
               <div className="mb-3 flex items-start justify-between gap-2">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-foreground" title={room.name}>
                     {room.name}
                   </p>
@@ -221,6 +252,27 @@ export default function RoomsPage() {
                   Live
                 </span>
               </div>
+
+              {/* Parsed room metadata */}
+              <div className="mb-3 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <UserCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate font-mono" title={room.userId}>
+                    {room.userId}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Mic className="h-3.5 w-3.5 shrink-0" />
+                  <span className="capitalize">
+                    {room.agentKind === 'interview'
+                      ? `Interview · ${room.topic ?? 'general'}`
+                      : room.agentKind === 'profile'
+                      ? 'Profile builder'
+                      : 'Unknown agent'}
+                  </span>
+                </div>
+              </div>
+
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Users className="h-4 w-4" />
                 {room.numParticipants} participant{room.numParticipants !== 1 ? 's' : ''}
@@ -244,3 +296,4 @@ export default function RoomsPage() {
     </div>
   );
 }
+

@@ -109,15 +109,17 @@ class InterviewAgent(Agent):
         """Called when agent enters the session"""
         logger.info("Interview Agent entering session")
         
-        # Fetch user profile, past vector context, and mem0 memories in parallel.
+        # Fetch user profile, past vector context, mem0 memories, and (for
+        # custom interview types) knowledge-base entries in parallel.
         # Cap total wait time so a slow/unreachable backend doesn't delay the
         # first greeting.
         try:
-            profile, past_context, memories = await asyncio.wait_for(
+            profile, past_context, memories, kb_context = await asyncio.wait_for(
                 asyncio.gather(
                     self._fetch_profile(),
                     self._fetch_relevant_context(self.topic),
                     memory_service.search(self.user_id, self.topic, limit=5),
+                    self._fetch_knowledge_base_context(self.topic),
                 ),
                 timeout=10.0,
             )
@@ -127,7 +129,7 @@ class InterviewAgent(Agent):
                 "proceeding with default instructions",
                 self.user_id,
             )
-            profile, past_context, memories = None, [], []
+            profile, past_context, memories, kb_context = None, [], [], []
         
         # Update instructions with profile context
         profile_context = ""
@@ -173,6 +175,20 @@ class InterviewAgent(Agent):
                 f"{memory_lines}\n"
                 "Use these memories to personalise your interaction and avoid "
                 "repeating topics the candidate has already mastered."
+            )
+
+        # Inject knowledge-base context for custom interview types so the
+        # agent can draw on curated material uploaded by admins.
+        if kb_context:
+            kb_lines = "\n".join(
+                f"- [{r['title']}]: {r['content'][:r['content'].rfind(' ', 0, 300)] if len(r['content']) > 300 else r['content']}{'…' if len(r['content']) > 300 else ''}"
+                for r in kb_context[:5]
+            )
+            self.instructions += (
+                f"\n\nCurated Knowledge Base (from admin-uploaded materials):\n"
+                f"{kb_lines}\n"
+                "Use this material to inform your questions and provide accurate "
+                "answers when the candidate asks clarifying questions."
             )
 
         logger.info(f"Updated instructions with profile, vector context, and memories for user {self.user_id}")
@@ -260,6 +276,35 @@ class InterviewAgent(Agent):
                 return []
         except Exception as e:
             logger.error(f"Error fetching interview context: {e}")
+            return []
+
+    async def _fetch_knowledge_base_context(self, topic: str) -> List[dict]:
+        """Fetch curated knowledge-base entries for custom interview types.
+
+        Only called for topics that do not appear in the built-in topic list
+        (i.e. admin-created custom interview types whose ID starts with
+        ``custom_``). Calls the agent-accessible knowledge-base search
+        endpoint on the core backend.
+        """
+        topic_id = topic.lower().replace(" ", "_")
+        # Built-in topics do not need KB lookups – only custom ones do.
+        if topic_id in ALL_TOPICS:
+            return []
+        try:
+            transport = httpx.AsyncHTTPTransport(retries=3)
+            async with httpx.AsyncClient(transport=transport) as client:
+                response = await client.get(
+                    f"{BACKEND_URL}/api/interview/knowledge-base/search",
+                    params={"interviewTypeId": topic, "q": topic, "topK": 5},
+                    headers={"X-Agent-Secret": AGENT_SECRET},
+                    timeout=5.0,
+                )
+
+                if response.status_code == 200:
+                    return response.json().get("results", [])
+                return []
+        except Exception as e:
+            logger.error(f"Error fetching knowledge-base context: {e}")
             return []
 
     @function_tool

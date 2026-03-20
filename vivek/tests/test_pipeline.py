@@ -1,5 +1,5 @@
 import pytest
-from pipeline import parse_room_name, RoomKind, RoomInfo
+from pipeline import parse_room_name, build_session, RoomKind, RoomInfo
 
 
 class TestParseRoomName:
@@ -33,7 +33,7 @@ class TestParseRoomName:
         assert info.topic == "databases"
 
     # ------------------------------------------------------------------
-    # Profile rooms
+    # Profile rooms (parsed for observability but not dispatched)
     # ------------------------------------------------------------------
 
     def test_profile_basic(self):
@@ -85,3 +85,24 @@ class TestParseRoomName:
     def test_unknown_room_has_default_topic(self):
         info = parse_room_name("abc-xyz")
         assert info.topic == "general"
+
+
+class TestBuildSession:
+    """Unit tests for build_session – profile rooms must be rejected."""
+
+    def test_profile_room_raises_value_error(self):
+        """Profile rooms are no longer supported; build_session must raise."""
+        room_info = RoomInfo(
+            room_name="user123-profile",
+            kind=RoomKind.PROFILE,
+            user_id="user123",
+        )
+        with pytest.raises(ValueError, match="ProfileBuilderAgent has been removed"):
+            build_session(room_info, vad=None)
+
+    def test_unknown_room_raises_value_error(self):
+        """Unknown rooms fall back to PROFILE kind and are also rejected."""
+        room_info = parse_room_name("some-random-room")
+        assert room_info.kind == RoomKind.PROFILE
+        with pytest.raises(ValueError):
+            build_session(room_info, vad=None)

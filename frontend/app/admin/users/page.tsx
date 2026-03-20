@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Shield, ShieldOff } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Shield, ShieldOff, Gift } from 'lucide-react';
 
 interface UserRecord {
   id: string;
@@ -9,6 +9,8 @@ interface UserRecord {
   name: string;
   isPaid: boolean;
   role: 'user' | 'admin';
+  credits: number;
+  creditSource: 'gifted' | 'paid' | null;
   createdAt: string;
 }
 
@@ -19,6 +21,7 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [giftingId, setGiftingId] = useState<string | null>(null);
   const limit = 20;
 
   const fetchUsers = (p: number) => {
@@ -83,14 +86,37 @@ export default function UsersPage() {
     }
   };
 
+  const giftCredits = async (user: UserRecord) => {
+    const input = prompt(`Gift credits to ${user.email}\n\nEnter number of credits to gift:`);
+    if (!input) return;
+    const credits = parseInt(input.trim(), 10);
+    if (!Number.isInteger(credits) || credits <= 0) {
+      setError('Please enter a valid positive integer for credits.');
+      return;
+    }
+
+    setGiftingId(user.id);
+    try {
+      const r = await fetch(`/api/admin/users/${user.id}/credits`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credits }),
+      });
+      if (r.ok) fetchUsers(page);
+      else setError('Failed to gift credits');
+    } finally {
+      setGiftingId(null);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(totalCount / limit));
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-10">
+    <div className="mx-auto max-w-6xl px-6 py-10">
       <div className="mb-6">
         <h1 className="text-3xl font-bold text-foreground">Users</h1>
         <p className="mt-1 text-muted-foreground">
-          View all users and manage their admin access.
+          View all users and manage their access, subscriptions, and credits.
         </p>
       </div>
 
@@ -139,6 +165,7 @@ export default function UsersPage() {
                 <th className="px-4 py-3 font-medium text-muted-foreground">User</th>
                 <th className="px-4 py-3 font-medium text-muted-foreground">Email</th>
                 <th className="px-4 py-3 font-medium text-muted-foreground">Plan</th>
+                <th className="px-4 py-3 font-medium text-muted-foreground">Credits</th>
                 <th className="px-4 py-3 font-medium text-muted-foreground">Role</th>
                 <th className="px-4 py-3 font-medium text-muted-foreground">Joined</th>
                 <th className="px-4 py-3 font-medium text-muted-foreground">Actions</th>
@@ -166,6 +193,22 @@ export default function UsersPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
+                    {u.credits > 0 ? (
+                      <span
+                        title={u.creditSource ? `Source: ${u.creditSource}` : undefined}
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                          u.creditSource === 'gifted'
+                            ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'
+                            : 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
+                        }`}
+                      >
+                        {u.credits} <span aria-hidden="true">{u.creditSource === 'gifted' ? '🎁' : ''}</span>
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">0</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                         u.role === 'admin'
@@ -180,6 +223,14 @@ export default function UsersPage() {
                     {new Date(u.createdAt).toLocaleDateString()}
                   </td>
                   <td className="px-4 py-3 flex gap-2">
+                    <button
+                      onClick={() => giftCredits(u)}
+                      disabled={giftingId === u.id || updatingId === u.id}
+                      title="Gift credits"
+                      className="rounded-lg p-1.5 text-xs font-semibold transition-colors disabled:opacity-50 bg-purple-100 text-purple-700 hover:bg-purple-200 dark:bg-purple-950 dark:text-purple-300 dark:hover:bg-purple-900"
+                    >
+                      <Gift className="h-4 w-4" />
+                    </button>
                     <button
                       onClick={() => toggleSubscription(u)}
                       disabled={updatingId === u.id}
@@ -218,3 +269,4 @@ export default function UsersPage() {
     </div>
   );
 }
+

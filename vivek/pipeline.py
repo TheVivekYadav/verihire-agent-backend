@@ -2,6 +2,9 @@
 
 Centralises room-name parsing, model defaults, and session creation so
 that ``main.py`` stays thin and each concern can be tested independently.
+
+Note: The voice-based profile builder agent has been removed. Profile
+building is now done via resume upload in the web application.
 """
 from __future__ import annotations
 
@@ -14,7 +17,6 @@ from typing import Any, Tuple
 from livekit.agents import AgentSession
 from livekit.plugins import deepgram, openai
 
-from profile_agent import ProfileBuilderAgent, ProfileData
 from interview_agent import InterviewAgent, InterviewData
 
 logger = logging.getLogger("verihire.pipeline")
@@ -104,6 +106,10 @@ def build_session(room_info: RoomInfo, vad: Any) -> Tuple[AgentSession, object]:
     """Build the ``(session, agent)`` pair for the given room.
 
     The caller is responsible for calling ``session.start()``.
+
+    Profile rooms are no longer supported via voice agent (profile building
+    is done through resume upload). If a profile room is received, this
+    function raises :class:`ValueError`.
     """
     if room_info.kind == RoomKind.INTERVIEW:
         logger.info(
@@ -120,17 +126,12 @@ def build_session(room_info: RoomInfo, vad: Any) -> Tuple[AgentSession, object]:
         )
         agent = InterviewAgent(user_id=room_info.user_id, topic=room_info.topic)
     else:
-        logger.info(
-            "Creating ProfileBuilderAgent for user=%s",
-            room_info.user_id,
+        # Profile builder agent has been removed; profile rooms are rejected.
+        raise ValueError(
+            f"Room '{room_info.room_name}' is a profile room, but the voice-based "
+            "ProfileBuilderAgent has been removed. Profile building is now done via "
+            "resume upload in the web application."
         )
-        session = AgentSession[ProfileData](
-            vad=vad,
-            llm=openai.LLM(model=LLM_MODEL),
-            stt=deepgram.STT(model=STT_MODEL),
-            tts=openai.TTS(voice=TTS_VOICE),
-            userdata=ProfileData(),
-        )
-        agent = ProfileBuilderAgent(user_id=room_info.user_id)
 
     return session, agent
+
