@@ -10,3 +10,4 @@ logs
 .verihire.pid
 .envfrontend/package-lock.json
 .env.development
+node_modules/

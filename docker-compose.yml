@@ -27,6 +27,15 @@ services:
       - "7474:7474" # HTTP browser
       - "7687:7687" # Bolt
 
+  # ─── MongoDB Database ──────────────────────────────────────────────────────
+  mongodb:
+    image: mongo:6
+    restart: unless-stopped
+    volumes:
+      - mongodb_data:/data/db
+    ports:
+      - "27017:27017"
+
   # ─── Core Backend (Express / TypeScript) ───────────────────────────────────
   core:
     build:
@@ -36,6 +45,8 @@ services:
     depends_on:
       neo4j:
         condition: service_healthy
+      mongodb:
+        condition: service_started
     environment:
       PORT: ${PORT:-8000}
       NODE_ENV: ${NODE_ENV:-development}
@@ -52,6 +63,7 @@ services:
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET is required}
       AGENT_SECRET: ${AGENT_SECRET:?AGENT_SECRET is required}
       QDRANT_URL: ${QDRANT_URL:-}
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/verihire}
     ports:
       - "${PORT:-8000}:${PORT:-8000}"
     healthcheck:
@@ -156,3 +168,4 @@ volumes:
   qdrant_data:
   caddy_data:
   caddy_config:
+  mongodb_data:
