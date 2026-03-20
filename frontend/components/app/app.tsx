@@ -16,7 +16,13 @@ export function App({ appConfig }: AppProps) {
       <main className="grid h-svh grid-cols-1 place-content-center">
         <ViewController />
       </main>
-      <StartAudio label="Start Audio" />
+      {/* Fixed overlay so the browser audio-unlock prompt is always visible */}
+      <div className="pointer-events-none fixed inset-0 z-[200] flex items-center justify-center">
+        <StartAudio
+          label="🔊 Click to Enable Audio"
+          className="pointer-events-auto animate-pulse rounded-2xl bg-primary px-8 py-4 font-bold text-white shadow-2xl hover:animate-none hover:bg-primary/90 focus:outline-none"
+        />
+      </div>
       <RoomAudioRenderer />
       <Toaster />
     </SessionProvider>

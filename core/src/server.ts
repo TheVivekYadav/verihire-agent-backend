@@ -1,3 +1,8 @@
+import { initSentry, Sentry } from './config/sentry';
+
+// Initialise Sentry as early as possible (before routes / middleware)
+initSentry();
+
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -12,7 +17,6 @@ import { initQdrant, closeQdrant } from './config/qdrant';
 import { validateClerkConfig } from './config/clerk';
 import { validateLiveKitConfig } from './config/livekit';
 import { swaggerSpec } from './config/swagger';
-import { initSentry, Sentry } from './config/sentry';
 import routes from './routes';
 import { Server } from 'http';
 import { resolve } from 'path';
@@ -20,8 +24,7 @@ import { resolve } from 'path';
 // Load environment variables
 dotenv.config();
 
-// Initialise Sentry as early as possible (before routes / middleware)
-initSentry();
+
 
 const app = express();
 const PORT = process.env.PORT || 8000;

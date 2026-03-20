@@ -10,7 +10,12 @@ import '@fontsource/public-sans/700-italic.css';
 import '@fontsource/public-sans/700.css';
 import { ApplyThemeScript, ThemeToggle } from '@/components/app/theme-toggle';
 import { cn, getAppConfig, getStyles } from '@/lib/utils';
+import type { Metadata } from 'next';
 import '@/styles/globals.css';
+
+export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'),
+};
 
 const commitMono = localFont({
   display: 'swap',
