@@ -457,4 +457,167 @@ router.post('/rooms/:roomName/invite-link', async (req, res) => {
     }
 });
 
+// ── Voice Agent Configs ───────────────────────────────────────────────────────
+
+/**
+ * GET /api/admin/agents
+ * List all voice agent configurations.
+ */
+router.get('/agents', async (_req, res) => {
+    try {
+        const agents = await mongoDBService.getVoiceAgentConfigs();
+        res.json({ agents });
+    } catch (error) {
+        console.error('[Admin] Error listing voice agents:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/admin/agents
+ * Create a new voice agent configuration.
+ * Body: { name, description?, agentType, llmModel?, sttModel?, ttsVoice?, customInstructions?, isActive? }
+ */
+router.post('/agents', async (req, res) => {
+    try {
+        const adminUserId = req.user?.id;
+        if (!adminUserId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const {
+            name,
+            description,
+            agentType,
+            llmModel,
+            sttModel,
+            ttsVoice,
+            customInstructions,
+            isActive,
+        } = req.body as {
+            name?: string;
+            description?: string;
+            agentType?: string;
+            llmModel?: string;
+            sttModel?: string;
+            ttsVoice?: string;
+            customInstructions?: string;
+            isActive?: boolean;
+        };
+
+        if (!name || !agentType) {
+            return res.status(400).json({ error: 'name and agentType are required' });
+        }
+
+        if (agentType !== 'interview' && agentType !== 'profile') {
+            return res.status(400).json({ error: 'agentType must be "interview" or "profile"' });
+        }
+
+        // Ensure name is unique
+        const existing = await mongoDBService.getVoiceAgentConfigByName(name);
+        if (existing) {
+            return res.status(409).json({ error: 'An agent with this name already exists' });
+        }
+
+        const now = new Date();
+        const agent = await mongoDBService.saveVoiceAgentConfig({
+            id: `agent_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+            name,
+            description,
+            agentType: agentType as 'interview' | 'profile',
+            llmModel: llmModel ?? 'gpt-4o-mini',
+            sttModel: sttModel ?? 'nova-3',
+            ttsVoice: ttsVoice ?? 'alloy',
+            customInstructions,
+            isActive: isActive !== false,
+            createdBy: adminUserId,
+            createdAt: now,
+            updatedAt: now,
+        });
+
+        res.status(201).json({ agent: await mongoDBService.getVoiceAgentConfigByName(name) });
+    } catch (error) {
+        console.error('[Admin] Error creating voice agent:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/agents/:id
+ * Get a single voice agent configuration by ID.
+ */
+router.get('/agents/:id', async (req, res) => {
+    try {
+        const agent = await mongoDBService.getVoiceAgentConfigById(req.params.id);
+        if (!agent) return res.status(404).json({ error: 'Agent not found' });
+        res.json({ agent });
+    } catch (error) {
+        console.error('[Admin] Error fetching voice agent:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * PUT /api/admin/agents/:id
+ * Update an existing voice agent configuration.
+ */
+router.put('/agents/:id', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const {
+            name,
+            description,
+            agentType,
+            llmModel,
+            sttModel,
+            ttsVoice,
+            customInstructions,
+            isActive,
+        } = req.body as {
+            name?: string;
+            description?: string;
+            agentType?: string;
+            llmModel?: string;
+            sttModel?: string;
+            ttsVoice?: string;
+            customInstructions?: string;
+            isActive?: boolean;
+        };
+
+        if (agentType !== undefined && agentType !== 'interview' && agentType !== 'profile') {
+            return res.status(400).json({ error: 'agentType must be "interview" or "profile"' });
+        }
+
+        const updated = await mongoDBService.updateVoiceAgentConfig(id, {
+            ...(name !== undefined && { name }),
+            ...(description !== undefined && { description }),
+            ...(agentType !== undefined && { agentType: agentType as 'interview' | 'profile' }),
+            ...(llmModel !== undefined && { llmModel }),
+            ...(sttModel !== undefined && { sttModel }),
+            ...(ttsVoice !== undefined && { ttsVoice }),
+            ...(customInstructions !== undefined && { customInstructions }),
+            ...(isActive !== undefined && { isActive }),
+        });
+
+        if (!updated) return res.status(404).json({ error: 'Agent not found' });
+        res.json({ agent: updated });
+    } catch (error) {
+        console.error('[Admin] Error updating voice agent:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * DELETE /api/admin/agents/:id
+ * Delete a voice agent configuration.
+ */
+router.delete('/agents/:id', async (req, res) => {
+    try {
+        const deleted = await mongoDBService.deleteVoiceAgentConfig(req.params.id);
+        if (!deleted) return res.status(404).json({ error: 'Agent not found' });
+        res.json({ success: true });
+    } catch (error) {
+        console.error('[Admin] Error deleting voice agent:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 export default router;

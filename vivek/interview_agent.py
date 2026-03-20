@@ -99,8 +99,14 @@ class InterviewData:
 class InterviewAgent(Agent):
     """AI agent that conducts technical interviews"""
     
-    def __init__(self, user_id: str, topic: str) -> None:
-        super().__init__(instructions=_build_instructions(topic))
+    def __init__(
+        self,
+        user_id: str,
+        topic: str,
+        custom_instructions: Optional[str] = None,
+    ) -> None:
+        instructions = custom_instructions if custom_instructions else _build_instructions(topic)
+        super().__init__(instructions=instructions)
         self.user_id = user_id
         self.topic = topic
         logger.info(f"InterviewAgent initialized for user: {user_id}, topic: {topic}")

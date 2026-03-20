@@ -29,6 +29,29 @@ export interface InterviewSession {
     isPublic?: boolean;
 }
 
+/** Configuration for a managed voice agent that can be assigned to interviews. */
+export interface VoiceAgentConfig {
+    id: string;
+    /** Human-readable display name, also used as a unique key when assigning agents. */
+    name: string;
+    description?: string;
+    /** Whether this config drives an interview or a profile-building session. */
+    agentType: 'interview' | 'profile';
+    /** OpenAI model used for the LLM (e.g. "gpt-4o-mini"). */
+    llmModel: string;
+    /** Deepgram STT model (e.g. "nova-3"). */
+    sttModel: string;
+    /** OpenAI TTS voice (e.g. "alloy"). */
+    ttsVoice: string;
+    /** Optional system-prompt override. When set the agent ignores the default
+     *  topic-based instructions and uses this text instead. */
+    customInstructions?: string;
+    isActive: boolean;
+    createdBy: string;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
 export type ActivityEventType =
     | 'profile_view'
     | 'profile_update'
@@ -46,6 +69,9 @@ export type ActivityEventType =
     | 'admin_type_create'
     | 'admin_type_update'
     | 'admin_type_delete'
+    | 'admin_agent_create'
+    | 'admin_agent_update'
+    | 'admin_agent_delete'
     | 'error'
     | string;
 
@@ -241,6 +267,57 @@ export class MongoDBService {
             this.db.collection('interview_sessions').countDocuments({}),
         ]);
         return { sessions, total };
+    }
+
+    // ────────────────────────────────────────────
+    // Voice Agent Configs
+    // ────────────────────────────────────────────
+
+    async saveVoiceAgentConfig(config: VoiceAgentConfig): Promise<string | null> {
+        if (!this.db) return null;
+        await this.db.collection<VoiceAgentConfig>('voice_agent_configs').insertOne(config);
+        return config.id;
+    }
+
+    async getVoiceAgentConfigs(activeOnly = false): Promise<VoiceAgentConfig[]> {
+        if (!this.db) return [];
+        const filter: Record<string, unknown> = activeOnly ? { isActive: true } : {};
+        return this.db
+            .collection<VoiceAgentConfig>('voice_agent_configs')
+            .find(filter)
+            .sort({ createdAt: -1 })
+            .toArray();
+    }
+
+    async getVoiceAgentConfigById(id: string): Promise<VoiceAgentConfig | null> {
+        if (!this.db) return null;
+        return (await this.db.collection<VoiceAgentConfig>('voice_agent_configs').findOne({ id })) ?? null;
+    }
+
+    async getVoiceAgentConfigByName(name: string): Promise<VoiceAgentConfig | null> {
+        if (!this.db) return null;
+        return (await this.db.collection<VoiceAgentConfig>('voice_agent_configs').findOne({ name })) ?? null;
+    }
+
+    async updateVoiceAgentConfig(
+        id: string,
+        data: Partial<Omit<VoiceAgentConfig, 'id' | 'createdBy' | 'createdAt'>>
+    ): Promise<VoiceAgentConfig | null> {
+        if (!this.db) return null;
+        const result = await this.db
+            .collection<VoiceAgentConfig>('voice_agent_configs')
+            .findOneAndUpdate(
+                { id },
+                { $set: { ...data, updatedAt: new Date() } },
+                { returnDocument: 'after' }
+            );
+        return result ?? null;
+    }
+
+    async deleteVoiceAgentConfig(id: string): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db.collection('voice_agent_configs').deleteOne({ id });
+        return result.deletedCount > 0;
     }
 
     // ────────────────────────────────────────────

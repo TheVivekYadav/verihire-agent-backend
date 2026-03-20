@@ -1,6 +1,9 @@
+import json
 import logging
+import os
 from dotenv import load_dotenv
 
+import httpx
 from livekit.agents import (
     JobContext,
     JobProcess,
@@ -20,11 +23,38 @@ logger = logging.getLogger("verihire-voice-agent")
 # Load environment variables
 load_dotenv(dotenv_path=".env.local")
 
+BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
+AGENT_SECRET = os.getenv("AGENT_SECRET", "")
+
 
 def prewarm(proc: JobProcess):
     """Prewarm function to load models before agent starts."""
     proc.userdata["vad"] = silero.VAD.load()
     logger.info("VAD model prewarmed")
+
+
+async def _fetch_agent_config(agent_config_id: str) -> dict | None:
+    """Fetch a VoiceAgentConfig from the core backend by its ID.
+
+    Returns the config dict on success or ``None`` if not found / on error.
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{BACKEND_URL}/api/agents/config/{agent_config_id}",
+                headers={"X-Agent-Secret": AGENT_SECRET},
+                timeout=5.0,
+            )
+        if response.status_code == 200:
+            return response.json().get("config")
+        logger.warning(
+            "Agent config %s not found (status %s)",
+            agent_config_id,
+            response.status_code,
+        )
+    except Exception as exc:
+        logger.error("Error fetching agent config %s: %s", agent_config_id, exc)
+    return None
 
 
 async def entrypoint(ctx: JobContext):
@@ -40,7 +70,32 @@ async def entrypoint(ctx: JobContext):
         room_info.user_id,
     )
 
-    session, agent = build_session(room_info, ctx.proc.userdata["vad"])
+    # ── Resolve agent config from room metadata ──────────────────────────────
+    agent_config: dict | None = None
+    raw_metadata = ctx.room.metadata
+    if raw_metadata:
+        try:
+            metadata = json.loads(raw_metadata)
+            agent_config_id = metadata.get("agentConfigId")
+            if agent_config_id:
+                logger.info("Loading agent config: %s", agent_config_id)
+                agent_config = await _fetch_agent_config(agent_config_id)
+                if agent_config:
+                    logger.info(
+                        "Using agent config '%s' (llm=%s, stt=%s, tts=%s)",
+                        agent_config.get("name"),
+                        agent_config.get("llmModel"),
+                        agent_config.get("sttModel"),
+                        agent_config.get("ttsVoice"),
+                    )
+                else:
+                    logger.warning(
+                        "Agent config %s not found; using defaults", agent_config_id
+                    )
+        except (json.JSONDecodeError, AttributeError) as exc:
+            logger.warning("Could not parse room metadata: %s", exc)
+
+    session, agent = build_session(room_info, ctx.proc.userdata["vad"], agent_config)
 
     # Set up metrics collection
     usage_collector = metrics.UsageCollector()

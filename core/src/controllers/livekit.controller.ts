@@ -21,7 +21,7 @@ export class LiveKitController {
             }
 
             // Extract parameters from request
-            const { roomName, agentName } = req.body;
+            const { roomName, agentName, agentConfigId } = req.body;
 
             // Generate LiveKit token
             const tokenData = await livekitService.generateToken({
@@ -29,6 +29,7 @@ export class LiveKitController {
                 userName: userAccess.name,
                 roomName,
                 agentName,
+                agentConfigId,
             });
 
             res.json(tokenData);

@@ -9,6 +9,7 @@ import resumeRoutes from './resume.routes';
 import topicsRoutes from './topics.routes';
 import githubRoutes from './github.routes';
 import adminRoutes from './admin.routes';
+import agentsRoutes from './agents.routes';
 
 const router = Router();
 
@@ -23,6 +24,7 @@ router.use('/resume', resumeRoutes);
 router.use('/topics', topicsRoutes);
 router.use('/github', githubRoutes);
 router.use('/admin', adminRoutes);
+router.use('/agents', agentsRoutes);
 
 // Health check endpoint
 router.get('/health', (req, res) => {
@@ -50,6 +52,7 @@ router.get('/', (req, res) => {
             topics: '/api/topics',
             github: '/api/github',
             admin: '/api/admin',
+            agents: '/api/agents',
         }
     });
 });
