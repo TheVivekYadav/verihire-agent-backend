@@ -15,6 +15,7 @@ import { initDriver, closeDriver, verifyConnectivity } from './config/database';
 import { initMongoDB, closeMongoDB } from './config/mongodb';
 import { initQdrant, closeQdrant } from './config/qdrant';
 import { validateClerkConfig } from './config/clerk';
+import { clerkMiddleware } from '@clerk/express';
 import { validateLiveKitConfig } from './config/livekit';
 import { swaggerSpec } from './config/swagger';
 import routes from './routes';
@@ -62,6 +63,7 @@ const apiLimiter = rateLimit({
 
 app.use(express.json());
 app.use(requestLogger);
+app.use(clerkMiddleware());
 
 // Routes
 app.use('/api', apiLimiter, routes);

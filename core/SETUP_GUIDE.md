@@ -30,7 +30,7 @@ core/src/
 ```
 
 #### 2. Dependencies Installed ✅
-- @clerk/clerk-sdk-node
+- @clerk/express
 - livekit-server-sdk
 - neo4j-driver
 - express, cors, dotenv

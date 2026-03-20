@@ -1,29 +1,20 @@
 services:
   # ─── Qdrant Vector Database (optional) ────────────────────────────────────
   qdrant:
-    image: qdrant/qdrant:v1.13.4
+    image: qdrant/qdrant:v1.17.4
     restart: unless-stopped
     profiles:
       - qdrant
     volumes:
       - qdrant_data:/qdrant/storage
     ports:
-      - "6333:6333"  # HTTP / gRPC
+      - "6333:6333" # HTTP / gRPC
 
   # ─── Neo4j Database ────────────────────────────────────────────────────────
   neo4j:
     image: neo4j:5
     healthcheck:
-      test:
-        [
-          "CMD",
-          "cypher-shell",
-          "-u",
-          "neo4j",
-          "-p",
-          "${NEO4J_PASSWORD}",
-          "RETURN 1",
-        ]
+      test: [ "CMD", "cypher-shell", "-u", "neo4j", "-p", "${NEO4J_PASSWORD}", "RETURN 1" ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -44,7 +35,7 @@ services:
     restart: unless-stopped
     depends_on:
       neo4j:
-          condition: service_healthy
+        condition: service_healthy
     environment:
       PORT: ${PORT:-8000}
       NODE_ENV: ${NODE_ENV:-development}
@@ -64,13 +55,7 @@ services:
     ports:
       - "${PORT:-8000}:${PORT:-8000}"
     healthcheck:
-      test:
-        [
-          "CMD",
-          "node",
-          "-e",
-          "require('http').get('http://localhost:${PORT:-8000}/api/health', r => process.exit((r.statusCode === 200 || r.statusCode === 301) ? 0 : 1)).on('error', () => process.exit(1))",
-        ]
+      test: [ "CMD", "node", "-e", "require('http').get('http://localhost:${PORT:-8000}/api/health', r => process.exit((r.statusCode === 200 || r.statusCode === 301) ? 0 : 1)).on('error', () => process.exit(1))" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -137,13 +122,7 @@ services:
       NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-${SENTRY_DSN:-}}
       SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-1.0}
     healthcheck:
-      test:
-        [
-          "CMD",
-          "node",
-          "-e",
-          "require('http').get('http://localhost:3000/sign-in', r => process.exit((r.statusCode >= 200 && r.statusCode < 500) ? 0 : 1)).on('error', () => process.exit(1))",
-        ]
+      test: [ "CMD", "node", "-e", "require('http').get('http://localhost:3000/sign-in', r => process.exit((r.statusCode >= 200 && r.statusCode < 500) ? 0 : 1)).on('error', () => process.exit(1))" ]
       interval: 15s
       timeout: 10s
       retries: 5

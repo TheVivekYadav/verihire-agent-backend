@@ -6,9 +6,8 @@
  */
 
 // Hoist mocks before any imports
-jest.mock('@clerk/clerk-sdk-node', () => ({
-    ClerkExpressRequireAuth: jest.fn().mockReturnValue(jest.fn()),
-    clerkClient: {},
+jest.mock('@clerk/express', () => ({
+    requireAuth: jest.fn().mockReturnValue(jest.fn()),
 }));
 
 import { Request, Response, NextFunction } from 'express';

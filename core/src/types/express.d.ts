@@ -1,4 +1,4 @@
-import '@clerk/clerk-sdk-node';
+import '@clerk/express';
 
 declare global {
     namespace Express {

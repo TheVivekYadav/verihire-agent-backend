@@ -1,11 +1,15 @@
-import { clerkClient } from '@clerk/clerk-sdk-node';
+import { createClerkClient } from '@clerk/express';
+
+let _client: ReturnType<typeof createClerkClient>;
 
 export const getClerkClient = () => {
-    const apiKey = process.env.CLERK_SECRET_KEY;
-    if (!apiKey) {
+    if (_client) return _client;
+    const secretKey = process.env.CLERK_SECRET_KEY;
+    if (!secretKey) {
         throw new Error('CLERK_SECRET_KEY is not defined');
     }
-    return clerkClient;
+    _client = createClerkClient({ secretKey });
+    return _client;
 };
 
 export const validateClerkConfig = () => {

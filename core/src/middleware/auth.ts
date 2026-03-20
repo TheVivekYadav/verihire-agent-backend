@@ -1,10 +1,10 @@
 import crypto from 'crypto';
 import { Request, Response, NextFunction } from 'express';
-import { ClerkExpressRequireAuth } from '@clerk/clerk-sdk-node';
+import { requireAuth as clerkRequireAuth } from '@clerk/express';
 import { getClerkClient } from '../config/clerk';
 
 // Clerk authentication middleware
-export const requireAuth = ClerkExpressRequireAuth();
+export const requireAuth = clerkRequireAuth();
 
 // Admin authentication middleware
 // Validates that the authenticated user has admin role in Clerk publicMetadata

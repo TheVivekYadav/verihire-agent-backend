@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@clerk/express": "^2.0.5"
+  }
+}
