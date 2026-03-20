@@ -395,4 +395,66 @@ router.get('/activity-logs', async (req, res) => {
     }
 });
 
+// ── Database Overview ─────────────────────────────────────────────────────────
+
+/**
+ * GET /api/admin/db-overview
+ * Returns a high-level summary of all connected databases:
+ * MongoDB collection counts, Neo4j node label counts, and Qdrant availability.
+ */
+router.get('/db-overview', async (_req, res) => {
+    try {
+        const overview = await adminService.getDbOverview();
+        res.json(overview);
+    } catch (error) {
+        console.error('[Admin] Error fetching DB overview:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// ── Room Management ───────────────────────────────────────────────────────────
+
+/**
+ * GET /api/admin/rooms
+ * List all active LiveKit rooms and their participant counts.
+ */
+router.get('/rooms', async (_req, res) => {
+    try {
+        const rooms = await adminService.listRooms();
+        res.json({ rooms });
+    } catch (error) {
+        console.error('[Admin] Error listing rooms:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/admin/rooms/:roomName/invite-link
+ * Generate a 1-hour access token so an admin (or a guest) can join a live room.
+ * Body: { participantIdentity: string, participantName?: string }
+ */
+router.post('/rooms/:roomName/invite-link', async (req, res) => {
+    try {
+        const { roomName } = req.params;
+        const { participantIdentity, participantName } = req.body as {
+            participantIdentity?: string;
+            participantName?: string;
+        };
+
+        if (!participantIdentity) {
+            return res.status(400).json({ error: 'participantIdentity is required' });
+        }
+
+        const link = await adminService.createRoomInviteLink(
+            roomName,
+            participantIdentity,
+            participantName ?? participantIdentity
+        );
+        res.json(link);
+    } catch (error) {
+        console.error('[Admin] Error creating room invite link:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 export default router;
