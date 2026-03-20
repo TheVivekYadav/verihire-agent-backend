@@ -1,52 +1,42 @@
 services:
-  # ─── Qdrant Vector Database (optional) ────────────────────────────────────
+  # ─── Qdrant Vector Database  ────────────────────────────────────
   qdrant:
     image: qdrant/qdrant:latest
     restart: unless-stopped
     profiles:
-      - qdrant
+      - db
     volumes:
       - qdrant_data:/qdrant/storage
-    ports:
-      - "6333:6333" # HTTP / gRPC
 
   # ─── Neo4j Database ────────────────────────────────────────────────────────
   neo4j:
     image: neo4j:5
-    healthcheck:
-      test: [ "CMD", "cypher-shell", "-u", "neo4j", "-p", "${NEO4J_PASSWORD}", "RETURN 1" ]
-      interval: 10s
-      timeout: 5s
-      retries: 10
+    profiles:
+      - db
     restart: unless-stopped
     environment:
       NEO4J_AUTH: ${NEO4J_USERNAME:-neo4j}/${NEO4J_PASSWORD:?NEO4J_PASSWORD is required}
     volumes:
       - neo4j_data:/data
-    ports:
-      - "7474:7474" # HTTP browser
-      - "7687:7687" # Bolt
 
   # ─── MongoDB Database ──────────────────────────────────────────────────────
   mongodb:
     image: mongo:6
+    profiles:
+      - db
     restart: unless-stopped
     volumes:
       - mongodb_data:/data/db
-    ports:
-      - "27017:27017"
 
-  # ─── Core Backend (Express / TypeScript) ───────────────────────────────────
+  # ─── Core Backend ──────────────────────────────────────────────────────────
   core:
     build:
       context: ./core
       dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
-      neo4j:
-        condition: service_healthy
-      mongodb:
-        condition: service_started
+      - mongodb
+      - neo4j
     environment:
       PORT: ${PORT:-8000}
       NODE_ENV: ${NODE_ENV:-development}
@@ -65,36 +55,29 @@ services:
       QDRANT_URL: ${QDRANT_URL:-}
       MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/verihire}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-    ports:
-      - "${PORT:-8000}:${PORT:-8000}"
-    healthcheck:
-      test: [ "CMD", "node", "-e", "require('http').get('http://localhost:${PORT:-8000}/api/health', r => process.exit((r.statusCode === 200 || r.statusCode === 301) ? 0 : 1)).on('error', () => process.exit(1))" ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 60s
+    expose:
+      - "8000"
 
-  # ─── Voice Agent (Python / LiveKit Agents) ─────────────────────────────────
+  # ─── Voice Agent ───────────────────────────────────────────────────────────
   agent:
     build:
       context: ./vivek
       dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
-      core:
-        condition: service_healthy
+      - core
     environment:
       LIVEKIT_URL: ${LIVEKIT_URL:?LIVEKIT_URL is required}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?LIVEKIT_API_KEY is required}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET is required}
       OPENAI_API_KEY: ${OPENAI_API_KEY:?OPENAI_API_KEY is required}
       DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:?DEEPGRAM_API_KEY is required}
-      BACKEND_URL: http://core:${PORT:-8000}
+      BACKEND_URL: http://core:8000
       AGENT_SECRET: ${AGENT_SECRET:?AGENT_SECRET is required}
       QDRANT_URL: ${QDRANT_URL:-}
       MEM0_API_KEY: ${MEM0_API_KEY:-}
 
-  # ─── Next.js Frontend ─────────────────────────────────────────────────────
+  # ─── Frontend ─────────────────────────────────────────────────────────────
   frontend:
     build:
       context: ./frontend
@@ -102,49 +85,29 @@ services:
       target: production
     restart: unless-stopped
     depends_on:
-      core:
-        condition: service_healthy
+      - core
     environment:
       NODE_ENV: production
       NEXT_TELEMETRY_DISABLED: "1"
-      # Route all server-side backend calls through the Docker internal network
-      BACKEND_URL: http://core:${PORT:-8000}
-      # LiveKit credentials (used server-side for token generation)
+      BACKEND_URL: http://core:8000
       LIVEKIT_URL: ${LIVEKIT_URL:?LIVEKIT_URL is required}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?LIVEKIT_API_KEY is required}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET is required}
-      # Shared secret used by the Stripe webhook to call the backend
       AGENT_SECRET: ${AGENT_SECRET:?AGENT_SECRET is required}
-      # Clerk authentication
       CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}
-      # Custom sign-in / sign-up paths — keeps auth within the app so
-      # LAN IPs and custom hostnames work without Clerk Dashboard whitelisting
-      NEXT_PUBLIC_CLERK_SIGN_IN_URL: ${NEXT_PUBLIC_CLERK_SIGN_IN_URL:-/sign-in}
-      NEXT_PUBLIC_CLERK_SIGN_UP_URL: ${NEXT_PUBLIC_CLERK_SIGN_UP_URL:-/sign-up}
-      NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL: ${NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL:-/}
-      NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL: ${NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL:-/}
-      # Stripe payment (optional – leave blank to disable checkout)
-      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
-      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
-      STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
-      # Public app URL used for Stripe redirect URLs
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
-      # Sentry Configuration
       SENTRY_DSN: ${SENTRY_DSN:-}
       NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-${SENTRY_DSN:-}}
-      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-1.0}
-    healthcheck:
-      test: [ "CMD", "node", "-e", "require('http').get('http://localhost:3000/sign-in', r => process.exit((r.statusCode >= 200 && r.statusCode < 500) ? 0 : 1)).on('error', () => process.exit(1))" ]
-      interval: 15s
-      timeout: 10s
-      retries: 5
-      start_period: 60s
+    expose:
+      - "3000"
 
-  # ─── Caddy (Reverse Proxy + Automatic HTTPS) ──────────────────────────────
+  # ─── Caddy (ONLY MAIN ENV) ────────────────────────────────────────────────
   caddy:
     image: caddy:2
     restart: unless-stopped
+    profiles:
+      - main
     ports:
       - "80:80"
       - "443:443"
@@ -153,16 +116,11 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     environment:
-      # Both variables must be set to real domain names so Caddy can obtain
-      # TLS certificates from Let's Encrypt. There is no meaningful default
-      # for a domain name, so both are required when this service runs.
-      DOMAIN: ${DOMAIN:?DOMAIN is required (e.g. yourdomain.com)}
-      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required (e.g. api.yourdomain.com)}
+      DOMAIN: ${DOMAIN:?DOMAIN is required}
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required}
     depends_on:
-      frontend:
-        condition: service_healthy
-      core:
-        condition: service_healthy
+      - frontend
+      - core
 
 volumes:
   neo4j_data:
@@ -170,3 +128,9 @@ volumes:
   caddy_data:
   caddy_config:
   mongodb_data:
+
+# network sharing
+networks:
+  default:
+    external: true
+    name: verihire-agent-backend_default
