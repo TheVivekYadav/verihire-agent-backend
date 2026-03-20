@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { headers } from 'next/headers';
+import { currentUser } from '@clerk/nextjs/server';
 import { UserButton } from '@clerk/nextjs';
 import { getAppConfig } from '@/lib/utils';
 
@@ -10,6 +11,8 @@ interface LayoutProps {
 export default async function Layout({ children }: LayoutProps) {
   const hdrs = await headers();
   const { companyName } = await getAppConfig(hdrs);
+  const user = await currentUser();
+  const isAdmin = user?.publicMetadata?.role === 'admin';
 
   return (
     <>
@@ -28,6 +31,14 @@ export default async function Layout({ children }: LayoutProps) {
             <NavLink href="/">Dashboard</NavLink>
             <NavLink href="/interview">Interview</NavLink>
             <NavLink href="/profile">Profile</NavLink>
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="rounded-md px-3 py-1.5 text-sm font-medium text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
+              >
+                Admin
+              </Link>
+            )}
           </nav>
 
           {/* User */}

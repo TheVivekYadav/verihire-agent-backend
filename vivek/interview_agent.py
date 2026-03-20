@@ -109,12 +109,25 @@ class InterviewAgent(Agent):
         """Called when agent enters the session"""
         logger.info("Interview Agent entering session")
         
-        # Fetch user profile, past vector context, and mem0 memories in parallel
-        profile, past_context, memories = await asyncio.gather(
-            self._fetch_profile(),
-            self._fetch_relevant_context(self.topic),
-            memory_service.search(self.user_id, self.topic, limit=5),
-        )
+        # Fetch user profile, past vector context, and mem0 memories in parallel.
+        # Cap total wait time so a slow/unreachable backend doesn't delay the
+        # first greeting.
+        try:
+            profile, past_context, memories = await asyncio.wait_for(
+                asyncio.gather(
+                    self._fetch_profile(),
+                    self._fetch_relevant_context(self.topic),
+                    memory_service.search(self.user_id, self.topic, limit=5),
+                ),
+                timeout=10.0,
+            )
+        except asyncio.TimeoutError:
+            logger.warning(
+                "Timed out fetching profile/context/memories for user %s; "
+                "proceeding with default instructions",
+                self.user_id,
+            )
+            profile, past_context, memories = None, [], []
         
         # Update instructions with profile context
         profile_context = ""
