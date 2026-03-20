@@ -64,6 +64,7 @@ services:
       AGENT_SECRET: ${AGENT_SECRET:?AGENT_SECRET is required}
       QDRANT_URL: ${QDRANT_URL:-}
       MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/verihire}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     ports:
       - "${PORT:-8000}:${PORT:-8000}"
     healthcheck:
