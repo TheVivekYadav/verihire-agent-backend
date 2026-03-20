@@ -13,7 +13,7 @@ const router = Router();
 router.post('/save', requireAgentAuth, async (req, res) => {
     try {
         const userId = req.agentUserId!;
-        const { topic, score, summary, details } = req.body;
+        const { topic, score, summary, details, transcript } = req.body;
 
         if (!topic) {
             return res.status(400).json({ error: 'Missing required fields' });
@@ -23,7 +23,8 @@ router.post('/save', requireAgentAuth, async (req, res) => {
             topic,
             score,
             summary,
-            details
+            details,
+            transcript,
         });
 
         res.json({ success: true, interview: result });

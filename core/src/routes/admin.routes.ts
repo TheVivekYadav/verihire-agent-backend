@@ -302,6 +302,22 @@ router.delete('/sessions/:sessionId', async (req, res) => {
 });
 
 /**
+ * GET /api/admin/sessions/:sessionId
+ * Fetch full session detail including conversation transcript.
+ */
+router.get('/sessions/:sessionId', async (req, res) => {
+    try {
+        const { sessionId } = req.params;
+        const session = await adminService.getInterviewSessionDetail(sessionId);
+        if (!session) return res.status(404).json({ error: 'Session not found' });
+        res.json({ session });
+    } catch (error) {
+        console.error('[Admin] Error fetching session detail:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
  * GET /api/admin/knowledge-base/search
  * Search knowledge base entries for a given interview type and query.
  * Query params: interviewTypeId (required), q (required), topK (optional)

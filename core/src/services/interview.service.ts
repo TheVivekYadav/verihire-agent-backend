@@ -7,6 +7,7 @@ export interface InterviewResultData {
     score?: number;
     summary?: string;
     details?: Record<string, unknown>;
+    transcript?: { role: 'user' | 'assistant'; text: string; ts: number }[];
 }
 
 export class InterviewService {
@@ -60,6 +61,7 @@ export class InterviewService {
                     rating: d.rating ?? 0,
                     feedback: d.feedback ?? '',
                 })),
+                transcript: Array.isArray(data.transcript) ? data.transcript : [],
                 startedAt: now,
                 endedAt: now,
             });

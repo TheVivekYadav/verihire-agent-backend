@@ -310,6 +310,14 @@ export class AdminService {
             .deleteOne({ sessionId });
         return result.deletedCount > 0;
     }
+
+    async getInterviewSessionDetail(sessionId: string): Promise<Record<string, unknown> | null> {
+        if (!this.db) return null;
+        const doc = await this.db
+            .collection('interview_sessions')
+            .findOne({ sessionId });
+        return (doc as Record<string, unknown> | null) ?? null;
+    }
 }
 
 export const adminService = new AdminService();

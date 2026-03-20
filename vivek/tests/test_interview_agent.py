@@ -359,3 +359,125 @@ class TestFetchRelevantContext:
         params = call_kwargs.kwargs.get("params", {})
         assert f"/api/interview/context/{agent.user_id}" in url
         assert params.get("topic") == "dsa"
+
+
+# ---------------------------------------------------------------------------
+# _build_transcript
+# ---------------------------------------------------------------------------
+
+class TestBuildTranscript:
+    def _make_session_with_messages(self, messages):
+        """Return a mock ``agent.session`` whose ``chat_ctx.messages()`` yields *messages*."""
+        from livekit.agents.llm.chat_context import ChatContext
+        ctx = ChatContext()
+        for role, text in messages:
+            ctx.add_message(role=role, content=text)
+
+        mock_session = MagicMock()
+        mock_session.chat_ctx = ctx
+        return mock_session
+
+    def test_returns_user_and_assistant_turns(self, agent):
+        with patch(
+            "interview_agent.InterviewAgent.session",
+            new_callable=PropertyMock,
+        ) as prop:
+            prop.return_value = self._make_session_with_messages([
+                ("assistant", "Welcome to the interview!"),
+                ("user", "Hi, I am ready."),
+                ("system", "System instruction – should be excluded."),
+                ("assistant", "Great. First question: what is a closure?"),
+                ("user", "A closure captures variables from its enclosing scope."),
+            ])
+            transcript = agent._build_transcript()
+
+        assert len(transcript) == 4
+        assert transcript[0]["role"] == "assistant"
+        assert transcript[1]["role"] == "user"
+        assert transcript[2]["role"] == "assistant"
+        assert transcript[3]["role"] == "user"
+
+    def test_excludes_empty_messages(self, agent):
+        from livekit.agents.llm.chat_context import ChatContext
+        ctx = ChatContext()
+        ctx.add_message(role="user", content="  ")          # whitespace only
+        ctx.add_message(role="assistant", content="Hello")  # kept
+
+        mock_session = MagicMock()
+        mock_session.chat_ctx = ctx
+
+        with patch(
+            "interview_agent.InterviewAgent.session",
+            new_callable=PropertyMock,
+        ) as prop:
+            prop.return_value = mock_session
+            transcript = agent._build_transcript()
+
+        assert len(transcript) == 1
+        assert transcript[0]["role"] == "assistant"
+
+    def test_returns_empty_list_on_error(self, agent):
+        """If ``chat_ctx.messages()`` raises, _build_transcript should return []."""
+        broken_ctx = MagicMock()
+        broken_ctx.messages.side_effect = RuntimeError("boom")
+        mock_session = MagicMock()
+        mock_session.chat_ctx = broken_ctx
+
+        with patch(
+            "interview_agent.InterviewAgent.session",
+            new_callable=PropertyMock,
+        ) as prop:
+            prop.return_value = mock_session
+            transcript = agent._build_transcript()
+
+        assert transcript == []
+
+    def test_each_turn_has_required_keys(self, agent):
+        with patch(
+            "interview_agent.InterviewAgent.session",
+            new_callable=PropertyMock,
+        ) as prop:
+            prop.return_value = self._make_session_with_messages([
+                ("user", "Hello"),
+                ("assistant", "Hi"),
+            ])
+            transcript = agent._build_transcript()
+
+        for turn in transcript:
+            assert "role" in turn
+            assert "text" in turn
+            assert "ts" in turn
+            assert turn["role"] in ("user", "assistant")
+
+    @pytest.mark.asyncio
+    async def test_save_includes_transcript_in_payload(self, agent):
+        """_save_interview_result should include transcript in the POST body."""
+        with patch(
+            "interview_agent.InterviewAgent.session",
+            new_callable=PropertyMock,
+        ) as prop:
+            from livekit.agents.llm.chat_context import ChatContext
+            ctx = ChatContext()
+            ctx.add_message(role="assistant", content="Question?")
+            ctx.add_message(role="user", content="Answer!")
+            mock_session = MagicMock()
+            mock_session.chat_ctx = ctx
+            prop.return_value = mock_session
+
+            mock_response = MagicMock()
+            mock_response.status_code = 200
+            mock_client = AsyncMock()
+            mock_client.post = AsyncMock(return_value=mock_response)
+
+            with patch("interview_agent.httpx.AsyncClient") as MockClient:
+                MockClient.return_value.__aenter__ = AsyncMock(return_value=mock_client)
+                MockClient.return_value.__aexit__ = AsyncMock(return_value=False)
+                await agent._save_interview_result(InterviewData(), 75, "Good")
+
+        call_kwargs = mock_client.post.call_args
+        payload = call_kwargs.kwargs.get("json") or call_kwargs.args[1]
+        assert "transcript" in payload
+        assert isinstance(payload["transcript"], list)
+        assert len(payload["transcript"]) == 2
+        assert payload["transcript"][0]["role"] == "assistant"
+        assert payload["transcript"][1]["role"] == "user"

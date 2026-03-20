@@ -317,15 +317,40 @@ class InterviewAgent(Agent):
             allow_interruptions=False,
         )
 
+    def _build_transcript(self) -> List[dict]:
+        """Extract a turn-by-turn transcript from the current chat context.
+
+        Returns a list of ``{"role": "user"|"assistant", "text": str, "ts": float}``
+        dicts in chronological order, omitting system/tool messages and empty turns.
+        """
+        transcript: List[dict] = []
+        try:
+            for msg in self.session.chat_ctx.messages():
+                if msg.role not in ("user", "assistant"):
+                    continue
+                text = msg.text_content
+                if not text or not text.strip():
+                    continue
+                transcript.append({
+                    "role": msg.role,
+                    "text": text.strip(),
+                    "ts": msg.created_at,
+                })
+        except Exception as exc:
+            logger.warning("Failed to build transcript: %s", exc)
+        return transcript
+
     async def _save_interview_result(self, data: InterviewData, score: int, summary: str):
         """Save interview results to the core backend API and persist a mem0 memory."""
+        transcript = self._build_transcript()
         try:
             payload = {
                 "userId": self.user_id,
                 "topic": self.topic,
                 "score": score,
                 "summary": summary,
-                "details": data.questions_asked
+                "details": data.questions_asked,
+                "transcript": transcript,
             }
             
             headers = {

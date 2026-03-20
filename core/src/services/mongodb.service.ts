@@ -23,6 +23,12 @@ export interface InterviewSession {
         rating: number;
         feedback: string;
     }[];
+    /** Full turn-by-turn conversation log captured by the voice agent. */
+    transcript?: {
+        role: 'user' | 'assistant';
+        text: string;
+        ts: number; // Unix epoch (seconds, float)
+    }[];
     startedAt: Date;
     endedAt: Date;
 }
