@@ -32,6 +32,7 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
 
           <nav className="hidden items-center gap-1 sm:flex">
             <AdminNavLink href="/admin">Dashboard</AdminNavLink>
+            <AdminNavLink href="/admin/agents">Agents</AdminNavLink>
             <AdminNavLink href="/admin/interview-types">Interview Types</AdminNavLink>
             <AdminNavLink href="/admin/knowledge-base">Knowledge Base</AdminNavLink>
             <AdminNavLink href="/admin/interviews">Interviews</AdminNavLink>

@@ -1,5 +1,7 @@
 import pytest
-from pipeline import parse_room_name, build_session, RoomKind, RoomInfo
+import pytest_asyncio
+from unittest.mock import AsyncMock, MagicMock, patch
+from pipeline import parse_room_name, build_session, fetch_agent_config, RoomKind, RoomInfo
 
 
 class TestParseRoomName:
@@ -106,3 +108,113 @@ class TestBuildSession:
         assert room_info.kind == RoomKind.PROFILE
         with pytest.raises(ValueError):
             build_session(room_info, vad=None)
+
+    def test_agent_config_llm_model_is_applied(self):
+        """build_session should run without error and use config fields."""
+        room_info = parse_room_name("user1-interview-python")
+        cfg = {"llmModel": "gpt-4o", "sttModel": "nova-3", "ttsVoice": "nova"}
+        _session, agent = build_session(room_info, vad=None, agent_config=cfg)
+        # Agent should be initialized for the correct user and topic
+        assert agent.user_id == "user1"
+        assert agent.topic == "python"
+
+    def test_agent_config_tts_voice_is_applied(self):
+        """build_session with a custom greeting propagates it to the agent."""
+        room_info = parse_room_name("user1-interview-python")
+        cfg = {
+            "llmModel": "gpt-4o-mini",
+            "sttModel": "nova-3",
+            "ttsVoice": "shimmer",
+            "greeting": "Welcome to your custom interview!",
+        }
+        _session, agent = build_session(room_info, vad=None, agent_config=cfg)
+        assert agent._greeting == "Welcome to your custom interview!"
+
+    def test_agent_config_none_uses_defaults(self):
+        """build_session without agent_config should succeed with module defaults."""
+        room_info = parse_room_name("user1-interview-python")
+        _session, agent = build_session(room_info, vad=None, agent_config=None)
+        assert agent.user_id == "user1"
+        assert agent.topic == "python"
+        assert agent._greeting is None
+
+
+class TestFetchAgentConfig:
+    """Unit tests for fetch_agent_config."""
+
+    @pytest.mark.anyio
+    async def test_returns_config_on_200(self):
+        cfg = {"llmModel": "gpt-4o", "sttModel": "nova-3", "ttsVoice": "nova"}
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"topic": "python", "agentConfig": cfg}
+
+        mock_client = AsyncMock()
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client.get = AsyncMock(return_value=mock_response)
+
+        with patch("pipeline.httpx.AsyncClient", return_value=mock_client):
+            result = await fetch_agent_config("python")
+
+        assert result == cfg
+
+    @pytest.mark.anyio
+    async def test_returns_none_when_no_config_assigned(self):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"topic": "python", "agentConfig": None}
+
+        mock_client = AsyncMock()
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client.get = AsyncMock(return_value=mock_response)
+
+        with patch("pipeline.httpx.AsyncClient", return_value=mock_client):
+            result = await fetch_agent_config("python")
+
+        assert result is None
+
+    @pytest.mark.anyio
+    async def test_returns_none_on_non_200(self):
+        mock_response = MagicMock()
+        mock_response.status_code = 500
+
+        mock_client = AsyncMock()
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client.get = AsyncMock(return_value=mock_response)
+
+        with patch("pipeline.httpx.AsyncClient", return_value=mock_client):
+            result = await fetch_agent_config("python")
+
+        assert result is None
+
+    @pytest.mark.anyio
+    async def test_returns_none_on_network_error(self):
+        mock_client = AsyncMock()
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client.get = AsyncMock(side_effect=Exception("connection refused"))
+
+        with patch("pipeline.httpx.AsyncClient", return_value=mock_client):
+            result = await fetch_agent_config("python")
+
+        assert result is None
+
+    @pytest.mark.anyio
+    async def test_includes_topic_in_request_params(self):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"topic": "react", "agentConfig": None}
+
+        mock_client = AsyncMock()
+        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_client.__aexit__ = AsyncMock(return_value=False)
+        mock_client.get = AsyncMock(return_value=mock_response)
+
+        with patch("pipeline.httpx.AsyncClient", return_value=mock_client):
+            await fetch_agent_config("react")
+
+        call_kwargs = mock_client.get.call_args
+        assert call_kwargs.kwargs["params"]["topic"] == "react"

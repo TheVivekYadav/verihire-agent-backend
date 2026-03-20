@@ -99,11 +99,22 @@ class InterviewData:
 class InterviewAgent(Agent):
     """AI agent that conducts technical interviews"""
     
-    def __init__(self, user_id: str, topic: str) -> None:
-        super().__init__(instructions=_build_instructions(topic))
+    def __init__(
+        self,
+        user_id: str,
+        topic: str,
+        system_prompt_override: Optional[str] = None,
+        greeting: Optional[str] = None,
+    ) -> None:
+        base_instructions = system_prompt_override or _build_instructions(topic)
+        super().__init__(instructions=base_instructions)
         self.user_id = user_id
         self.topic = topic
-        logger.info(f"InterviewAgent initialized for user: {user_id}, topic: {topic}")
+        self._greeting = greeting
+        logger.info(
+            "InterviewAgent initialized for user: %s, topic: %s, custom_prompt=%s, custom_greeting=%s",
+            user_id, topic, bool(system_prompt_override), bool(greeting),
+        )
 
     async def on_enter(self):
         """Called when agent enters the session"""
@@ -233,7 +244,16 @@ class InterviewAgent(Agent):
             except Exception as e:
                 logger.error(f"Error handling data message: {e}")
 
-        await self.session.generate_reply()
+        if self._greeting:
+            await self.session.generate_reply(
+                instructions=(
+                    f"Start the interview with this exact greeting: {self._greeting!r}. "
+                    "Then proceed with the interview as normal."
+                ),
+                allow_interruptions=True,
+            )
+        else:
+            await self.session.generate_reply()
 
     async def _fetch_profile(self) -> Optional[dict]:
         """Fetch user profile from backend"""

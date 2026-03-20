@@ -148,6 +148,30 @@ router.get('/knowledge-base/search', requireAgentSecret, async (req, res) => {
 });
 
 /**
+ * GET /api/interview/agent-config
+ * Return the agent configuration assigned to a given interview topic/type.
+ * Called by the voice agent at session start to apply admin-configured settings.
+ * Query params: topic (required)
+ * Requires: Agent secret header (X-Agent-Secret)
+ */
+router.get('/agent-config', requireAgentSecret, async (req, res) => {
+    try {
+        const topic = (req.query.topic as string | undefined)?.trim();
+        if (!topic) {
+            return res.status(400).json({ error: 'topic query parameter is required' });
+        }
+
+        const agentConfig = await adminService.getAgentConfigForTopic(topic);
+        // Return null config without 404 so the agent can gracefully fall back to defaults
+        res.json({ topic, agentConfig: agentConfig ?? null });
+    } catch (error) {
+        console.error('Error fetching agent config:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+
+/**
  * GET /api/interview/history
  * Retrieve a user's interview history from MongoDB.
  * Supports optional pagination via ?page= and ?limit= query params.

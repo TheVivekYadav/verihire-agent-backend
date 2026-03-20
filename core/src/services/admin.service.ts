@@ -22,12 +22,28 @@ import type { Integer } from 'neo4j-driver';
 
 // ── Interfaces ─────────────────────────────────────────────────────────────────
 
+export interface AgentConfig {
+    id: string;
+    name: string;
+    description: string;
+    llmModel: string;                   // e.g. "gpt-4o-mini", "gpt-4o"
+    sttModel: string;                   // e.g. "nova-3", "nova-2"
+    ttsVoice: string;                   // e.g. "alloy", "nova", "echo"
+    temperature?: number;               // 0.0 – 2.0
+    systemPromptTemplate?: string;      // overrides the default built-in prompt
+    greeting?: string;                  // custom opening line for the agent
+    createdBy: string;                  // admin userId
+    createdAt: Date;
+    updatedAt: Date;
+}
+
 export interface InterviewType {
     id: string;
     name: string;
     description: string;
     category: 'core' | 'dev' | 'custom';
     subtopics: string[];
+    agentConfigId?: string;             // assigned AgentConfig.id (optional)
     createdBy: string;   // admin userId
     createdAt: Date;
     updatedAt: Date;
@@ -154,7 +170,91 @@ export class AdminService {
         return result.deletedCount > 0;
     }
 
-    // ── Knowledge Base ───────────────────────────────────────────────────────
+    async assignAgentToInterviewType(
+        interviewTypeId: string,
+        agentConfigId: string | null
+    ): Promise<InterviewType | null> {
+        if (!this.db) return null;
+        const result = await this.db
+            .collection<InterviewType>('interview_types')
+            .findOneAndUpdate(
+                { id: interviewTypeId },
+                { $set: { agentConfigId: agentConfigId ?? undefined, updatedAt: new Date() } },
+                { returnDocument: 'after' }
+            );
+        return result ?? null;
+    }
+
+    // ── Agent Configs ────────────────────────────────────────────────────────
+
+    async createAgentConfig(
+        adminUserId: string,
+        data: Pick<AgentConfig, 'name' | 'description' | 'llmModel' | 'sttModel' | 'ttsVoice' | 'temperature' | 'systemPromptTemplate' | 'greeting'>
+    ): Promise<AgentConfig> {
+        const now = new Date();
+        const entry: AgentConfig = {
+            id: `agent_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+            ...data,
+            createdBy: adminUserId,
+            createdAt: now,
+            updatedAt: now,
+        };
+        if (this.db) {
+            await this.db.collection<AgentConfig>('agent_configs').insertOne(entry);
+        }
+        return entry;
+    }
+
+    async getAgentConfigs(): Promise<AgentConfig[]> {
+        if (!this.db) return [];
+        return this.db
+            .collection<AgentConfig>('agent_configs')
+            .find({})
+            .sort({ createdAt: -1 })
+            .toArray();
+    }
+
+    async getAgentConfigById(id: string): Promise<AgentConfig | null> {
+        if (!this.db) return null;
+        const doc = await this.db.collection<AgentConfig>('agent_configs').findOne({ id });
+        return doc ?? null;
+    }
+
+    async updateAgentConfig(
+        id: string,
+        data: Partial<Pick<AgentConfig, 'name' | 'description' | 'llmModel' | 'sttModel' | 'ttsVoice' | 'temperature' | 'systemPromptTemplate' | 'greeting'>>
+    ): Promise<AgentConfig | null> {
+        if (!this.db) return null;
+        const result = await this.db
+            .collection<AgentConfig>('agent_configs')
+            .findOneAndUpdate(
+                { id },
+                { $set: { ...data, updatedAt: new Date() } },
+                { returnDocument: 'after' }
+            );
+        return result ?? null;
+    }
+
+    async deleteAgentConfig(id: string): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db.collection('agent_configs').deleteOne({ id });
+        return result.deletedCount > 0;
+    }
+
+    /**
+     * Resolve the agent config assigned to a given interview-type ID.
+     * Called by the voice agent at session start.
+     * Returns null if the interview type has no assigned agent or DB is unavailable.
+     */
+    async getAgentConfigForTopic(topicId: string): Promise<AgentConfig | null> {
+        if (!this.db) return null;
+        const interviewType = await this.db
+            .collection<InterviewType>('interview_types')
+            .findOne({ id: topicId });
+        if (!interviewType?.agentConfigId) return null;
+        return this.getAgentConfigById(interviewType.agentConfigId);
+    }
+
 
     async addKnowledgeBaseEntry(
         adminUserId: string,
@@ -374,6 +474,7 @@ export class AdminService {
                     'resumes',
                     'interview_questions',
                     'activity_logs',
+                    'agent_configs',
                 ];
                 const counts = await Promise.all(
                     collectionNames.map(async (name) => ({

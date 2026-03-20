@@ -13,7 +13,7 @@ from livekit.agents import (
 from livekit.agents.voice import MetricsCollectedEvent
 from livekit.plugins import silero
 
-from pipeline import build_session, parse_room_name
+from pipeline import build_session, fetch_agent_config, parse_room_name
 
 logger = logging.getLogger("verihire-voice-agent")
 
@@ -40,7 +40,11 @@ async def entrypoint(ctx: JobContext):
         room_info.user_id,
     )
 
-    session, agent = build_session(room_info, ctx.proc.userdata["vad"])
+    # Fetch per-topic agent config from the backend (falls back to defaults on
+    # failure so a backend outage never prevents the agent from joining).
+    agent_config = await fetch_agent_config(room_info.topic)
+
+    session, agent = build_session(room_info, ctx.proc.userdata["vad"], agent_config)
 
     # Set up metrics collection
     usage_collector = metrics.UsageCollector()

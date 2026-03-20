@@ -16,17 +16,6 @@ def _make_mock_module(name: str) -> ModuleType:
     return mod
 
 
-_livekit = _make_mock_module("livekit")
-_livekit_agents = _make_mock_module("livekit.agents")
-_livekit_agents.AgentSession = MagicMock
-_livekit_agents.Agent = MagicMock
-_livekit_agents.JobContext = MagicMock
-_livekit_agents.JobProcess = MagicMock
-_livekit_agents.RoomInputOptions = MagicMock
-_livekit_agents.RoomOutputOptions = MagicMock
-_livekit_agents.WorkerOptions = MagicMock
-
-
 class _SubscriptableMock(MagicMock):
     """MagicMock subclass that supports generic subscript syntax (e.g. RunContext[T])."""
     def __class_getitem__(cls, item):
@@ -34,6 +23,16 @@ class _SubscriptableMock(MagicMock):
     def __getitem__(self, item):
         return self
 
+
+_livekit = _make_mock_module("livekit")
+_livekit_agents = _make_mock_module("livekit.agents")
+_livekit_agents.AgentSession = _SubscriptableMock
+_livekit_agents.Agent = MagicMock
+_livekit_agents.JobContext = MagicMock
+_livekit_agents.JobProcess = MagicMock
+_livekit_agents.RoomInputOptions = MagicMock
+_livekit_agents.RoomOutputOptions = MagicMock
+_livekit_agents.WorkerOptions = MagicMock
 
 _livekit_agents.RunContext = _SubscriptableMock
 _livekit_agents.function_tool = lambda f: f

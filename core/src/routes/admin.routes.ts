@@ -239,6 +239,158 @@ router.delete('/interview-types/:id', async (req, res) => {
     }
 });
 
+// ── Agent Configs ──────────────────────────────────────────────────────────────
+
+/**
+ * GET /api/admin/agents
+ * List all agent configurations.
+ */
+router.get('/agents', async (_req, res) => {
+    try {
+        const agents = await adminService.getAgentConfigs();
+        res.json({ agents });
+    } catch (error) {
+        console.error('[Admin] Error listing agent configs:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/admin/agents
+ * Create a new agent configuration.
+ * Body: { name, description, llmModel, sttModel, ttsVoice, temperature?, systemPromptTemplate?, greeting? }
+ */
+router.post('/agents', async (req, res) => {
+    try {
+        const adminUserId = req.user?.id;
+        if (!adminUserId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const { name, description, llmModel, sttModel, ttsVoice, temperature, systemPromptTemplate, greeting } =
+            req.body as {
+                name?: string;
+                description?: string;
+                llmModel?: string;
+                sttModel?: string;
+                ttsVoice?: string;
+                temperature?: number;
+                systemPromptTemplate?: string;
+                greeting?: string;
+            };
+
+        if (!name || !description || !llmModel || !sttModel || !ttsVoice) {
+            return res.status(400).json({
+                error: 'name, description, llmModel, sttModel, and ttsVoice are required',
+            });
+        }
+
+        const agent = await adminService.createAgentConfig(adminUserId, {
+            name,
+            description,
+            llmModel,
+            sttModel,
+            ttsVoice,
+            temperature: typeof temperature === 'number' ? temperature : undefined,
+            systemPromptTemplate: systemPromptTemplate || undefined,
+            greeting: greeting || undefined,
+        });
+
+        res.status(201).json({ agent });
+    } catch (error) {
+        console.error('[Admin] Error creating agent config:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/agents/:agentId
+ * Get a single agent configuration by ID.
+ */
+router.get('/agents/:agentId', async (req, res) => {
+    try {
+        const { agentId } = req.params;
+        const agent = await adminService.getAgentConfigById(agentId);
+        if (!agent) return res.status(404).json({ error: 'Agent config not found' });
+        res.json({ agent });
+    } catch (error) {
+        console.error('[Admin] Error fetching agent config:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * PUT /api/admin/agents/:agentId
+ * Update an existing agent configuration.
+ */
+router.put('/agents/:agentId', async (req, res) => {
+    try {
+        const { agentId } = req.params;
+        const { name, description, llmModel, sttModel, ttsVoice, temperature, systemPromptTemplate, greeting } =
+            req.body as {
+                name?: string;
+                description?: string;
+                llmModel?: string;
+                sttModel?: string;
+                ttsVoice?: string;
+                temperature?: number;
+                systemPromptTemplate?: string;
+                greeting?: string;
+            };
+
+        const updated = await adminService.updateAgentConfig(agentId, {
+            ...(name !== undefined && { name }),
+            ...(description !== undefined && { description }),
+            ...(llmModel !== undefined && { llmModel }),
+            ...(sttModel !== undefined && { sttModel }),
+            ...(ttsVoice !== undefined && { ttsVoice }),
+            ...(temperature !== undefined && { temperature }),
+            ...(systemPromptTemplate !== undefined && { systemPromptTemplate }),
+            ...(greeting !== undefined && { greeting }),
+        });
+
+        if (!updated) return res.status(404).json({ error: 'Agent config not found' });
+        res.json({ agent: updated });
+    } catch (error) {
+        console.error('[Admin] Error updating agent config:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * DELETE /api/admin/agents/:agentId
+ * Delete an agent configuration.
+ */
+router.delete('/agents/:agentId', async (req, res) => {
+    try {
+        const { agentId } = req.params;
+        const deleted = await adminService.deleteAgentConfig(agentId);
+        if (!deleted) return res.status(404).json({ error: 'Agent config not found' });
+        res.json({ success: true });
+    } catch (error) {
+        console.error('[Admin] Error deleting agent config:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * PUT /api/admin/interview-types/:id/agent
+ * Assign (or unassign) an agent config to an interview type.
+ * Body: { agentConfigId: string | null }
+ */
+router.put('/interview-types/:id/agent', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { agentConfigId } = req.body as { agentConfigId?: string | null };
+
+        // null means "unassign"
+        const updated = await adminService.assignAgentToInterviewType(id, agentConfigId ?? null);
+        if (!updated) return res.status(404).json({ error: 'Interview type not found' });
+        res.json({ interviewType: updated });
+    } catch (error) {
+        console.error('[Admin] Error assigning agent to interview type:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 // ── Knowledge Base ─────────────────────────────────────────────────────────────
 
 /**
