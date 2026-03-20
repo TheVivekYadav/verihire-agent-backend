@@ -274,6 +274,18 @@ export class AdminService {
             return false;
         }
     }
+
+    async updateUserSubscription(userId: string, isPaid: boolean): Promise<boolean> {
+        try {
+            const clerk = getClerkClient();
+            await clerk.users.updateUserMetadata(userId, {
+                publicMetadata: { isPaid },
+            });
+            return true;
+        } catch {
+            return false;
+        }
+    }
 }
 
 export const adminService = new AdminService();

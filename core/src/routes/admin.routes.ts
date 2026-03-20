@@ -69,6 +69,32 @@ router.put('/users/:userId/role', async (req, res) => {
     }
 });
 
+/**
+ * PUT /api/admin/users/:userId/subscription
+ * Update a user's subscription status (isPaid).
+ * Body: { isPaid: boolean }
+ */
+router.put('/users/:userId/subscription', async (req, res) => {
+    try {
+        const { userId } = req.params;
+        const { isPaid } = req.body as { isPaid?: boolean };
+
+        if (typeof isPaid !== 'boolean') {
+            return res.status(400).json({ error: 'isPaid must be a boolean' });
+        }
+
+        const updated = await adminService.updateUserSubscription(userId, isPaid);
+        if (!updated) {
+            return res.status(404).json({ error: 'User not found or update failed' });
+        }
+
+        res.json({ success: true, userId, isPaid });
+    } catch (error) {
+        console.error('[Admin] Error updating user subscription:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 // ── Interview Types ───────────────────────────────────────────────────────────
 
 /**

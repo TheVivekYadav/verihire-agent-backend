@@ -60,6 +60,29 @@ export default function UsersPage() {
     }
   };
 
+  const toggleSubscription = async (user: UserRecord) => {
+    const newStatus = !user.isPaid;
+    if (
+      !confirm(
+        `${newStatus ? 'Grant paid subscription to' : 'Revoke paid subscription from'} ${user.email}?`
+      )
+    )
+      return;
+
+    setUpdatingId(user.id);
+    try {
+      const r = await fetch(`/api/admin/users/${user.id}/subscription`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isPaid: newStatus }),
+      });
+      if (r.ok) fetchUsers(page);
+      else setError('Subscription update failed');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(totalCount / limit));
 
   return (
@@ -156,7 +179,19 @@ export default function UsersPage() {
                   <td className="px-4 py-3 text-muted-foreground">
                     {new Date(u.createdAt).toLocaleDateString()}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 flex gap-2">
+                    <button
+                      onClick={() => toggleSubscription(u)}
+                      disabled={updatingId === u.id}
+                      title={u.isPaid ? 'Revoke paid subscription' : 'Grant paid subscription'}
+                      className={`rounded-lg p-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                        u.isPaid
+                          ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900'
+                          : 'bg-muted text-muted-foreground hover:bg-accent hover:text-foreground'
+                      }`}
+                    >
+                      {u.isPaid ? '- Sub' : '+ Sub'}
+                    </button>
                     <button
                       onClick={() => toggleRole(u)}
                       disabled={updatingId === u.id}
