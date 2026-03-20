@@ -59,7 +59,8 @@ function ProjectAttachment({
         setOpen(false);
         setUrl('');
       }
-    } catch {
+    } catch (err) {
+      console.error('[AttachProject] network error:', err);
       setAttachError('Network error. Please try again.');
     } finally {
       setAttaching(false);
