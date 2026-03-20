@@ -2,15 +2,44 @@ import { Router } from 'express';
 import { requireAuth, requireAgentAuth } from '../middleware/auth';
 import { interviewService } from '../services/interview.service';
 import { adminService } from '../services/admin.service';
+import { mongoDBService } from '../services/mongodb.service';
+import { activityLogger } from '../middleware/activityLogger';
 
 const router = Router();
+
+/**
+ * GET /api/interview/public
+ * Returns publicly visible interview sessions (no auth required).
+ * Query params: page?, limit?
+ */
+router.get('/public', async (req, res) => {
+    try {
+        const page = Math.max(parseInt(req.query.page as string) || 1, 1);
+        const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 20, 1), 50);
+        const result = await mongoDBService.getPublicInterviewSessions(page, limit);
+        // Strip questionsAsked answers to keep public view clean
+        const sessions = result.sessions.map(({ questionsAsked: _qa, ...rest }) => rest);
+        res.json({
+            sessions,
+            pagination: {
+                page,
+                limit,
+                total: result.total,
+                totalPages: Math.ceil(result.total / limit),
+            },
+        });
+    } catch (error) {
+        console.error('Error fetching public interviews:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
 
 /**
  * POST /api/interview/save
  * Save interview results – called by the voice agent after a session ends.
  * Requires: Agent authentication via X-Agent-Secret header
  */
-router.post('/save', requireAgentAuth, async (req, res) => {
+router.post('/save', requireAgentAuth, activityLogger, async (req, res) => {
     try {
         const userId = req.agentUserId!;
         const { topic, score, summary, details } = req.body;

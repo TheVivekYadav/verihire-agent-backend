@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Briefcase, Code, GraduationCap, Loader2, User } from 'lucide-react';
+import Link from 'next/link';
+import { Briefcase, Code, GraduationCap, Loader2, Pencil, User } from 'lucide-react';
 import { motion } from 'motion/react';
 
 interface Profile {
@@ -65,10 +66,16 @@ export default function ProfilePage() {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-4">
         <h1 className="text-2xl font-bold">No Profile Found</h1>
-        <p className="text-muted-foreground">Talk to the AI agent to create your profile!</p>
+        <p className="text-muted-foreground">Build your profile to get started!</p>
+        <Link
+          href="/profile/setup"
+          className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-4 py-2 text-sm font-medium transition-colors"
+        >
+          Build Profile
+        </Link>
         <button
           onClick={fetchProfile}
-          className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-4 py-2 text-sm font-medium transition-colors"
+          className="border-input hover:bg-accent hover:text-accent-foreground rounded-md border px-4 py-2 text-sm font-medium transition-colors"
         >
           Check Again
         </button>
@@ -95,12 +102,21 @@ export default function ProfilePage() {
               <p className="text-muted-foreground">Candidate Profile</p>
             </div>
           </div>
-          <button
-            onClick={fetchProfile}
-            className="border-input hover:bg-accent hover:text-accent-foreground rounded-md border px-4 py-2 text-sm font-medium transition-colors"
-          >
-            Refresh
-          </button>
+          <div className="flex gap-2">
+            <Link
+              href="/profile/setup"
+              className="flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+            >
+              <Pencil className="h-4 w-4" />
+              Edit Profile
+            </Link>
+            <button
+              onClick={fetchProfile}
+              className="border-input hover:bg-accent hover:text-accent-foreground rounded-md border px-4 py-2 text-sm font-medium transition-colors"
+            >
+              Refresh
+            </button>
+          </div>
         </div>
 
         {/* Skills */}
@@ -118,6 +134,9 @@ export default function ProfilePage() {
                 {skill}
               </span>
             ))}
+            {(profile.skills || []).length === 0 && (
+              <p className="text-sm text-muted-foreground">No skills added yet.</p>
+            )}
           </div>
         </div>
 
@@ -135,6 +154,9 @@ export default function ProfilePage() {
                 <p className="text-sm text-gray-500">{exp.duration}</p>
               </div>
             ))}
+            {(profile.experience || []).length === 0 && (
+              <p className="text-sm text-muted-foreground">No experience added yet.</p>
+            )}
           </div>
         </div>
 
@@ -151,9 +173,13 @@ export default function ProfilePage() {
                 <p className="text-muted-foreground">{edu.degree}</p>
               </div>
             ))}
+            {(profile.education || []).length === 0 && (
+              <p className="text-sm text-muted-foreground">No education added yet.</p>
+            )}
           </div>
         </div>
       </motion.div>
     </div>
   );
 }
+
