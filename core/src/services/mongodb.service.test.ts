@@ -86,6 +86,38 @@ describe('MongoDBService (disconnected)', () => {
         const result = await service.deleteResume('user1');
         expect(result).toBe(false);
     });
+
+    // ── VoiceAgentConfig ──────────────────────────────────────────────────
+
+    it('saveVoiceAgentConfig returns null when disconnected', async () => {
+        const result = await service.saveVoiceAgentConfig({} as any);
+        expect(result).toBeNull();
+    });
+
+    it('getVoiceAgentConfigs returns empty array when disconnected', async () => {
+        const result = await service.getVoiceAgentConfigs();
+        expect(result).toEqual([]);
+    });
+
+    it('getVoiceAgentConfigById returns null when disconnected', async () => {
+        const result = await service.getVoiceAgentConfigById('agent_1');
+        expect(result).toBeNull();
+    });
+
+    it('getVoiceAgentConfigByName returns null when disconnected', async () => {
+        const result = await service.getVoiceAgentConfigByName('My Agent');
+        expect(result).toBeNull();
+    });
+
+    it('updateVoiceAgentConfig returns null when disconnected', async () => {
+        const result = await service.updateVoiceAgentConfig('agent_1', { isActive: false });
+        expect(result).toBeNull();
+    });
+
+    it('deleteVoiceAgentConfig returns false when disconnected', async () => {
+        const result = await service.deleteVoiceAgentConfig('agent_1');
+        expect(result).toBe(false);
+    });
 });
 
 // ── Connected path (happy path) ───────────────────────────────────────────
@@ -139,6 +171,30 @@ describe('MongoDBService (connected)', () => {
 
     it('deleteResume returns true when documents are deleted', async () => {
         const result = await service.deleteResume('user1');
+        expect(result).toBe(true);
+    });
+
+    // ── VoiceAgentConfig ──────────────────────────────────────────────────
+
+    it('saveVoiceAgentConfig returns the config id', async () => {
+        const config = {
+            id: 'agent_123',
+            name: 'Test Agent',
+            agentType: 'interview' as const,
+            llmModel: 'gpt-4o-mini',
+            sttModel: 'nova-3',
+            ttsVoice: 'alloy',
+            isActive: true,
+            createdBy: 'admin1',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        };
+        const result = await service.saveVoiceAgentConfig(config);
+        expect(result).toBe('agent_123');
+    });
+
+    it('deleteVoiceAgentConfig returns true when deleted', async () => {
+        const result = await service.deleteVoiceAgentConfig('agent_123');
         expect(result).toBe(true);
     });
 });
