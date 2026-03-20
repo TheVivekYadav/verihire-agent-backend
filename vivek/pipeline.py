@@ -9,7 +9,7 @@ import logging
 import re
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Tuple
+from typing import Any, Optional, Tuple
 
 from livekit.agents import AgentSession
 from livekit.plugins import deepgram, openai
@@ -100,35 +100,62 @@ def parse_room_name(room_name: str) -> RoomInfo:
 # Session factory
 # ---------------------------------------------------------------------------
 
-def build_session(room_info: RoomInfo, vad: Any) -> Tuple[AgentSession, object]:
+def build_session(
+    room_info: RoomInfo,
+    vad: Any,
+    agent_config: Optional[dict] = None,
+) -> Tuple[AgentSession, object]:
     """Build the ``(session, agent)`` pair for the given room.
+
+    Parameters
+    ----------
+    room_info:
+        Parsed room metadata produced by :func:`parse_room_name`.
+    vad:
+        Pre-warmed Silero VAD instance from the worker process's userdata.
+    agent_config:
+        Optional dict with keys ``llmModel``, ``sttModel``, ``ttsVoice``,
+        and ``customInstructions`` loaded from a :class:`VoiceAgentConfig`
+        stored in MongoDB.  When ``None`` the pipeline-level defaults are
+        used (``LLM_MODEL``, ``STT_MODEL``, ``TTS_VOICE``).
 
     The caller is responsible for calling ``session.start()``.
     """
+    llm_model: str = (agent_config or {}).get("llmModel", LLM_MODEL)
+    stt_model: str = (agent_config or {}).get("sttModel", STT_MODEL)
+    tts_voice: str = (agent_config or {}).get("ttsVoice", TTS_VOICE)
+    custom_instructions: Optional[str] = (agent_config or {}).get("customInstructions")
+
     if room_info.kind == RoomKind.INTERVIEW:
         logger.info(
-            "Creating InterviewAgent for user=%s topic=%s",
+            "Creating InterviewAgent for user=%s topic=%s llm=%s",
             room_info.user_id,
             room_info.topic,
+            llm_model,
         )
         session: AgentSession = AgentSession[InterviewData](
             vad=vad,
-            llm=openai.LLM(model=LLM_MODEL),
-            stt=deepgram.STT(model=STT_MODEL),
-            tts=openai.TTS(voice=TTS_VOICE),
+            llm=openai.LLM(model=llm_model),
+            stt=deepgram.STT(model=stt_model),
+            tts=openai.TTS(voice=tts_voice),
             userdata=InterviewData(topic=room_info.topic),
         )
-        agent = InterviewAgent(user_id=room_info.user_id, topic=room_info.topic)
+        agent = InterviewAgent(
+            user_id=room_info.user_id,
+            topic=room_info.topic,
+            custom_instructions=custom_instructions,
+        )
     else:
         logger.info(
-            "Creating ProfileBuilderAgent for user=%s",
+            "Creating ProfileBuilderAgent for user=%s llm=%s",
             room_info.user_id,
+            llm_model,
         )
         session = AgentSession[ProfileData](
             vad=vad,
-            llm=openai.LLM(model=LLM_MODEL),
-            stt=deepgram.STT(model=STT_MODEL),
-            tts=openai.TTS(voice=TTS_VOICE),
+            llm=openai.LLM(model=llm_model),
+            stt=deepgram.STT(model=stt_model),
+            tts=openai.TTS(voice=tts_voice),
             userdata=ProfileData(),
         )
         agent = ProfileBuilderAgent(user_id=room_info.user_id)

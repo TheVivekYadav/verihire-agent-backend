@@ -359,3 +359,36 @@ class TestFetchRelevantContext:
         params = call_kwargs.kwargs.get("params", {})
         assert f"/api/interview/context/{agent.user_id}" in url
         assert params.get("topic") == "dsa"
+
+
+# ---------------------------------------------------------------------------
+# custom_instructions
+# ---------------------------------------------------------------------------
+
+class TestInterviewAgentCustomInstructions:
+    """Tests for the optional custom_instructions constructor parameter."""
+
+    def test_default_instructions_used_when_no_custom(self):
+        with patch("interview_agent.logger"):
+            agent = InterviewAgent(user_id="u1", topic="python")
+        # Default instructions should mention the topic name
+        assert "Python" in agent.instructions
+
+    def test_custom_instructions_replace_defaults(self):
+        custom = "You are a friendly cooking coach. Ask about recipes."
+        with patch("interview_agent.logger"):
+            agent = InterviewAgent(user_id="u1", topic="python", custom_instructions=custom)
+        assert agent.instructions == custom
+        # Default topic instructions should NOT appear
+        assert "Python" not in agent.instructions
+
+    def test_none_custom_instructions_falls_back_to_default(self):
+        with patch("interview_agent.logger"):
+            agent = InterviewAgent(user_id="u1", topic="os", custom_instructions=None)
+        assert "Operating Systems" in agent.instructions
+
+    def test_empty_string_custom_instructions_falls_back_to_default(self):
+        """An empty string is falsy so the default instructions are used."""
+        with patch("interview_agent.logger"):
+            agent = InterviewAgent(user_id="u1", topic="dsa", custom_instructions="")
+        assert "Data Structures" in agent.instructions

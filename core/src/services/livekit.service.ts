@@ -6,6 +6,10 @@ export interface GenerateTokenParams {
     userName: string;
     roomName?: string;
     agentName?: string;
+    /** ID of a VoiceAgentConfig stored in MongoDB. When provided the agent
+     *  worker will fetch this config at runtime and use its model settings
+     *  and optional custom instructions instead of the built-in defaults. */
+    agentConfigId?: string;
 }
 
 export interface TokenResponse {
@@ -34,6 +38,7 @@ export class LiveKitService {
             userName,
             roomName = `${userId}-profile`,
             agentName,
+            agentConfigId,
         } = params;
 
         console.log(`[LiveKit] Generating token for user: ${userId}, room: ${roomName}`);
@@ -56,11 +61,18 @@ export class LiveKitService {
             canSubscribe: true,
         });
 
+        // Embed agent configuration in room metadata so the Python worker can
+        // fetch the right VoiceAgentConfig at session start.
+        const roomMetadata = agentConfigId ? JSON.stringify({ agentConfigId }) : undefined;
+
         // Request agent dispatch only when an agentName is provided
         if (agentName) {
             token.roomConfig = new RoomConfiguration({
                 agents: [{ agentName }],
+                ...(roomMetadata && { metadata: roomMetadata }),
             });
+        } else if (roomMetadata) {
+            token.roomConfig = new RoomConfiguration({ metadata: roomMetadata });
         }
 
         const jwt = await token.toJwt();
