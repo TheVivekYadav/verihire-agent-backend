@@ -52,11 +52,7 @@ export default function PublicInterviewsPage() {
     score >= 70 ? 'text-emerald-500' : score >= 50 ? 'text-amber-500' : 'text-red-500';
 
   const scoreBg = (score: number) =>
-    score >= 70
-      ? 'bg-emerald-500/10'
-      : score >= 50
-        ? 'bg-amber-500/10'
-        : 'bg-red-500/10';
+    score >= 70 ? 'bg-emerald-500/10' : score >= 50 ? 'bg-amber-500/10' : 'bg-red-500/10';
 
   return (
     <div className="mx-auto max-w-5xl px-6 py-10">
@@ -66,8 +62,8 @@ export default function PublicInterviewsPage() {
         transition={{ duration: 0.4 }}
       >
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground">Community Interviews</h1>
-          <p className="mt-1 text-muted-foreground">
+          <h1 className="text-foreground text-3xl font-bold">Community Interviews</h1>
+          <p className="text-muted-foreground mt-1">
             Browse publicly shared interview sessions from our community.
           </p>
         </div>
@@ -80,11 +76,11 @@ export default function PublicInterviewsPage() {
 
         {loading ? (
           <div className="flex items-center justify-center py-24">
-            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
           </div>
         ) : sessions.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-16 text-center">
-            <Mic className="mx-auto mb-4 h-10 w-10 text-muted-foreground/40" />
+          <div className="border-border bg-card rounded-xl border border-dashed p-16 text-center">
+            <Mic className="text-muted-foreground/40 mx-auto mb-4 h-10 w-10" />
             <p className="text-muted-foreground">No public interview sessions yet.</p>
           </div>
         ) : (
@@ -96,12 +92,12 @@ export default function PublicInterviewsPage() {
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.04 }}
-                  className="rounded-xl border border-border bg-card p-5 shadow-sm hover:shadow-md transition-shadow"
+                  className="border-border bg-card rounded-xl border p-5 shadow-sm transition-shadow hover:shadow-md"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-foreground truncate">{session.topicName}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-foreground truncate font-semibold">{session.topicName}</p>
+                      <p className="text-muted-foreground mt-0.5 text-xs">
                         {new Date(session.endedAt).toLocaleDateString(undefined, {
                           year: 'numeric',
                           month: 'short',
@@ -118,7 +114,7 @@ export default function PublicInterviewsPage() {
                   </div>
 
                   {session.summary && (
-                    <p className="mt-3 text-sm text-muted-foreground line-clamp-3">
+                    <p className="text-muted-foreground mt-3 line-clamp-3 text-sm">
                       {session.summary}
                     </p>
                   )}
@@ -132,17 +128,17 @@ export default function PublicInterviewsPage() {
                 <button
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page <= 1}
-                  className="flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground hover:bg-accent disabled:opacity-40 transition"
+                  className="border-border text-muted-foreground hover:bg-accent flex items-center gap-1 rounded-lg border px-3 py-2 text-sm transition disabled:opacity-40"
                 >
                   <ChevronLeft className="h-4 w-4" /> Prev
                 </button>
-                <span className="text-sm text-muted-foreground">
+                <span className="text-muted-foreground text-sm">
                   {page} / {pagination.totalPages}
                 </span>
                 <button
                   onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
                   disabled={page >= pagination.totalPages}
-                  className="flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground hover:bg-accent disabled:opacity-40 transition"
+                  className="border-border text-muted-foreground hover:bg-accent flex items-center gap-1 rounded-lg border px-3 py-2 text-sm transition disabled:opacity-40"
                 >
                   Next <ChevronRight className="h-4 w-4" />
                 </button>

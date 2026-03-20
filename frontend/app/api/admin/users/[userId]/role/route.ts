@@ -19,7 +19,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ user
       },
       body,
     });
-    const responseBody = await response.json().catch(() => ({ error: 'Bad response from backend' }));
+    const responseBody = await response
+      .json()
+      .catch(() => ({ error: 'Bad response from backend' }));
     return NextResponse.json(responseBody, { status: response.status });
   } catch (error) {
     console.error('[Admin user role proxy error]', error);

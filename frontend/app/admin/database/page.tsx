@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Database, RefreshCw, Server, Layers, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Database, Layers, RefreshCw, Server } from 'lucide-react';
 
 interface CollectionStat {
   name: string;
@@ -60,15 +60,15 @@ export default function DatabasePage() {
     <div className="mx-auto max-w-7xl px-6 py-10">
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Database Overview</h1>
-          <p className="mt-1 text-muted-foreground">
+          <h1 className="text-foreground text-3xl font-bold">Database Overview</h1>
+          <p className="text-muted-foreground mt-1">
             Real-time statistics across all connected databases.
           </p>
         </div>
         <button
           onClick={fetchOverview}
           disabled={loading}
-          className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+          className="border-border bg-card text-foreground hover:bg-accent flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           Refresh
@@ -83,7 +83,7 @@ export default function DatabasePage() {
       )}
 
       {loading && !overview && (
-        <div className="flex items-center justify-center py-20 text-muted-foreground">
+        <div className="text-muted-foreground flex items-center justify-center py-20">
           <RefreshCw className="mr-2 h-5 w-5 animate-spin" />
           Loading database statistics…
         </div>
@@ -92,14 +92,14 @@ export default function DatabasePage() {
       {overview && (
         <div className="space-y-6">
           {/* MongoDB */}
-          <section className="rounded-xl border border-border bg-card p-6">
+          <section className="border-border bg-card rounded-xl border p-6">
             <div className="mb-4 flex items-center gap-3">
               <div className="rounded-lg bg-emerald-500/10 p-2">
                 <Database className="h-5 w-5 text-emerald-500" />
               </div>
               <div>
-                <h2 className="text-lg font-semibold text-foreground">MongoDB</h2>
-                <p className="text-xs text-muted-foreground">
+                <h2 className="text-foreground text-lg font-semibold">MongoDB</h2>
+                <p className="text-muted-foreground text-xs">
                   {totalMongoDocs.toLocaleString()} total documents
                 </p>
               </div>
@@ -110,30 +110,30 @@ export default function DatabasePage() {
                 {overview.mongodb.collections.map((col) => (
                   <div
                     key={col.name}
-                    className="rounded-lg border border-border bg-background px-4 py-3"
+                    className="border-border bg-background rounded-lg border px-4 py-3"
                   >
-                    <p className="truncate text-sm font-medium text-foreground">{col.name}</p>
+                    <p className="text-foreground truncate text-sm font-medium">{col.name}</p>
                     <p className="mt-0.5 text-xl font-bold text-emerald-500">
                       {col.count.toLocaleString()}
                     </p>
-                    <p className="text-xs text-muted-foreground">documents</p>
+                    <p className="text-muted-foreground text-xs">documents</p>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">MongoDB is not connected.</p>
+              <p className="text-muted-foreground text-sm">MongoDB is not connected.</p>
             )}
           </section>
 
           {/* Neo4j */}
-          <section className="rounded-xl border border-border bg-card p-6">
+          <section className="border-border bg-card rounded-xl border p-6">
             <div className="mb-4 flex items-center gap-3">
               <div className="rounded-lg bg-blue-500/10 p-2">
                 <Layers className="h-5 w-5 text-blue-500" />
               </div>
               <div>
-                <h2 className="text-lg font-semibold text-foreground">Neo4j Graph DB</h2>
-                <p className="text-xs text-muted-foreground">
+                <h2 className="text-foreground text-lg font-semibold">Neo4j Graph DB</h2>
+                <p className="text-muted-foreground text-xs">
                   {totalNeo4jNodes.toLocaleString()} total nodes
                 </p>
               </div>
@@ -145,55 +145,52 @@ export default function DatabasePage() {
                   {overview.neo4j.nodeCounts.map((n) => (
                     <div
                       key={n.label}
-                      className="rounded-lg border border-border bg-background px-4 py-3"
+                      className="border-border bg-background rounded-lg border px-4 py-3"
                     >
-                      <p className="truncate text-sm font-medium text-foreground">{n.label}</p>
+                      <p className="text-foreground truncate text-sm font-medium">{n.label}</p>
                       <p className="mt-0.5 text-xl font-bold text-blue-500">
                         {n.count.toLocaleString()}
                       </p>
-                      <p className="text-xs text-muted-foreground">nodes</p>
+                      <p className="text-muted-foreground text-xs">nodes</p>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">No nodes found in graph.</p>
+                <p className="text-muted-foreground text-sm">No nodes found in graph.</p>
               )
             ) : (
-              <p className="text-sm text-muted-foreground">Neo4j is not connected.</p>
+              <p className="text-muted-foreground text-sm">Neo4j is not connected.</p>
             )}
           </section>
 
           {/* Qdrant */}
-          <section className="rounded-xl border border-border bg-card p-6">
+          <section className="border-border bg-card rounded-xl border p-6">
             <div className="mb-2 flex items-center gap-3">
               <div className="rounded-lg bg-violet-500/10 p-2">
                 <Server className="h-5 w-5 text-violet-500" />
               </div>
               <div>
-                <h2 className="text-lg font-semibold text-foreground">Qdrant Vector DB</h2>
-                <p className="text-xs text-muted-foreground">{overview.qdrant.info}</p>
+                <h2 className="text-foreground text-lg font-semibold">Qdrant Vector DB</h2>
+                <p className="text-muted-foreground text-xs">{overview.qdrant.info}</p>
               </div>
               <StatusBadge available={overview.qdrant.available} />
             </div>
           </section>
 
           {/* LiveKit */}
-          <section className="rounded-xl border border-border bg-card p-6">
+          <section className="border-border bg-card rounded-xl border p-6">
             <div className="flex items-center gap-3">
               <div className="rounded-lg bg-amber-500/10 p-2">
                 <Server className="h-5 w-5 text-amber-500" />
               </div>
               <div>
-                <h2 className="text-lg font-semibold text-foreground">LiveKit</h2>
-                <p className="text-xs text-muted-foreground font-mono">{overview.livekit.url}</p>
+                <h2 className="text-foreground text-lg font-semibold">LiveKit</h2>
+                <p className="text-muted-foreground font-mono text-xs">{overview.livekit.url}</p>
               </div>
               <StatusBadge available={true} />
             </div>
             <div className="mt-3">
-              <a
-                href="/admin/rooms"
-                className="text-sm text-primary hover:underline"
-              >
+              <a href="/admin/rooms" className="text-primary text-sm hover:underline">
                 Manage active rooms →
               </a>
             </div>
@@ -213,11 +210,7 @@ function StatusBadge({ available }: { available: boolean }) {
           : 'bg-red-500/10 text-red-600 dark:text-red-400'
       }`}
     >
-      {available ? (
-        <CheckCircle2 className="h-3 w-3" />
-      ) : (
-        <AlertCircle className="h-3 w-3" />
-      )}
+      {available ? <CheckCircle2 className="h-3 w-3" /> : <AlertCircle className="h-3 w-3" />}
       {available ? 'Connected' : 'Unavailable'}
     </span>
   );

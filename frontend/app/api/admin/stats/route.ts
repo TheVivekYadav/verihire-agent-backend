@@ -9,7 +9,6 @@ export async function GET() {
   if (!token) return new NextResponse('Unauthorized', { status: 401 });
 
   try {
-
     console.log('--- ADMIN STATS FETCHING FROM:', `${BACKEND_URL}/api/admin/stats`);
     const response = await fetch(`${BACKEND_URL}/api/admin/stats`, {
       headers: { Authorization: `Bearer ${token}` },

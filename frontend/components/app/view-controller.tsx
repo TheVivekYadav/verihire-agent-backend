@@ -4,8 +4,8 @@ import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useRoomContext } from '@livekit/components-react';
 import type { AppConfig } from '@/app-config';
-import { useSession } from '@/components/app/session-provider';
 import { DSASessionView } from '@/components/app/dsa-session-view';
+import { useSession } from '@/components/app/session-provider';
 import { SessionView } from '@/components/app/session-view';
 import { WelcomeView } from '@/components/app/welcome-view';
 

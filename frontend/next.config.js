@@ -7,8 +7,8 @@ const nextConfig = {
 
 module.exports = withSentryConfig(nextConfig, {
   silent: true,
-  org: "verihire-internal", // Prevent local environment prompts
-  project: "frontend-app",
+  org: 'verihire-internal', // Prevent local environment prompts
+  project: 'frontend-app',
   widenClientFileUpload: true,
   hideSourceMaps: true,
   disableLogger: true,

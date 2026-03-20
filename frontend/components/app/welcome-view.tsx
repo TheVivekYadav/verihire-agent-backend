@@ -63,7 +63,7 @@ function AnalysisResults({
               AI Analysis: {owner}/{repo}
             </p>
             {analysis.projectSummary && (
-              <p className="mt-0.5 text-xs text-violet-600 dark:text-violet-400 line-clamp-2">
+              <p className="mt-0.5 line-clamp-2 text-xs text-violet-600 dark:text-violet-400">
                 {analysis.projectSummary}
               </p>
             )}
@@ -85,7 +85,10 @@ function AnalysisResults({
               <p className="mb-1 font-semibold">Tech Stack</p>
               <div className="flex flex-wrap gap-1">
                 {analysis.techStack!.map((t) => (
-                  <span key={t} className="rounded-full bg-violet-200/60 px-2 py-0.5 dark:bg-violet-800/60">
+                  <span
+                    key={t}
+                    className="rounded-full bg-violet-200/60 px-2 py-0.5 dark:bg-violet-800/60"
+                  >
                     {t}
                   </span>
                 ))}
@@ -99,7 +102,10 @@ function AnalysisResults({
               <p className="mb-1 font-semibold">Languages detected</p>
               <div className="flex flex-wrap gap-1">
                 {languages.map((l) => (
-                  <span key={l} className="rounded-full bg-violet-200/60 px-2 py-0.5 dark:bg-violet-800/60">
+                  <span
+                    key={l}
+                    className="rounded-full bg-violet-200/60 px-2 py-0.5 dark:bg-violet-800/60"
+                  >
                     {l}
                   </span>
                 ))}
@@ -133,7 +139,10 @@ function AnalysisResults({
               <p className="mb-1 font-semibold">Suggested Interview Topics</p>
               <div className="flex flex-wrap gap-1">
                 {analysis.suggestedInterviewTopics!.map((t) => (
-                  <span key={t} className="rounded-full bg-emerald-200/60 px-2 py-0.5 dark:bg-emerald-800/60 text-emerald-700 dark:text-emerald-300">
+                  <span
+                    key={t}
+                    className="rounded-full bg-emerald-200/60 px-2 py-0.5 text-emerald-700 dark:bg-emerald-800/60 dark:text-emerald-300"
+                  >
                     {t}
                   </span>
                 ))}
@@ -150,7 +159,7 @@ function AnalysisResults({
                   <li key={i} className="rounded bg-violet-100/60 p-2 dark:bg-violet-900/40">
                     <p className="font-medium">{q.question}</p>
                     {q.expectedAnswer && (
-                      <p className="mt-0.5 text-violet-500 dark:text-violet-400 italic">
+                      <p className="mt-0.5 text-violet-500 italic dark:text-violet-400">
                         Hint: {q.expectedAnswer}
                       </p>
                     )}
@@ -163,7 +172,7 @@ function AnalysisResults({
           {/* Meta */}
           <div className="flex flex-wrap gap-3 pt-1">
             {analysis.difficultyLevel && (
-              <span className="rounded bg-amber-100/60 px-2 py-0.5 font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 capitalize">
+              <span className="rounded bg-amber-100/60 px-2 py-0.5 font-medium text-amber-700 capitalize dark:bg-amber-900/40 dark:text-amber-300">
                 {analysis.difficultyLevel} level
               </span>
             )}
@@ -333,8 +342,13 @@ function ProjectAttachment({
                 { label: 'Generating interview topics', delay: '[animation-delay:600ms]' },
                 { label: 'Preparing sample questions', delay: '[animation-delay:900ms]' },
               ].map(({ label, delay }) => (
-                <div key={label} className="flex items-center gap-2 text-xs text-violet-600 dark:text-violet-400">
-                  <div className={`h-1.5 w-1.5 rounded-full bg-violet-400 dark:bg-violet-600 animate-pulse ${delay}`} />
+                <div
+                  key={label}
+                  className="flex items-center gap-2 text-xs text-violet-600 dark:text-violet-400"
+                >
+                  <div
+                    className={`h-1.5 w-1.5 animate-pulse rounded-full bg-violet-400 dark:bg-violet-600 ${delay}`}
+                  />
                   {label}
                 </div>
               ))}
@@ -362,7 +376,7 @@ function ProjectAttachment({
       {!open ? (
         <button
           onClick={() => setOpen(true)}
-          className="flex items-center gap-2 rounded-lg border border-dashed border-border px-4 py-2.5 text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+          className="border-border text-muted-foreground hover:border-primary/50 hover:text-foreground flex items-center gap-2 rounded-lg border border-dashed px-4 py-2.5 text-sm transition-colors"
         >
           <Github className="h-4 w-4" />
           Attach a GitHub project (optional)
@@ -370,16 +384,16 @@ function ProjectAttachment({
       ) : (
         <form
           onSubmit={handleAttach}
-          className="rounded-lg border border-border bg-card p-4 text-left"
+          className="border-border bg-card rounded-lg border p-4 text-left"
         >
-          <p className="mb-2 text-sm font-medium text-foreground">Attach GitHub Project</p>
-          <p className="mb-3 text-xs text-muted-foreground">
-            Share a project repository so the AI interviewer can ask project-specific questions.
-            You can also run an AI analysis for tailored interview prep.
+          <p className="text-foreground mb-2 text-sm font-medium">Attach GitHub Project</p>
+          <p className="text-muted-foreground mb-3 text-xs">
+            Share a project repository so the AI interviewer can ask project-specific questions. You
+            can also run an AI analysis for tailored interview prep.
           </p>
           <div className="flex gap-2">
             <input
-              className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary flex-1 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://github.com/owner/repo"
@@ -388,7 +402,7 @@ function ProjectAttachment({
             <button
               type="submit"
               disabled={attaching}
-              className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-60"
             >
               {attaching ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Attach'}
             </button>
@@ -398,14 +412,12 @@ function ProjectAttachment({
                 setOpen(false);
                 setAttachError(null);
               }}
-              className="rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground hover:bg-accent"
+              className="border-border text-muted-foreground hover:bg-accent rounded-lg border px-3 py-2 text-sm"
             >
               Cancel
             </button>
           </div>
-          {attachError && (
-            <p className="mt-2 text-xs text-red-500">{attachError}</p>
-          )}
+          {attachError && <p className="mt-2 text-xs text-red-500">{attachError}</p>}
         </form>
       )}
     </div>

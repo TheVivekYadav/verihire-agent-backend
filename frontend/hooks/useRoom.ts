@@ -61,9 +61,14 @@ export function useRoom(appConfig: AppConfig) {
           });
           if (!res.ok) {
             const errorText = await res.text().catch(() => res.statusText);
-            
-            if (res.status === 403 && (errorText.includes('Subscription') || errorText.includes('subscription'))) {
-              throw new Error('PAYMENT_REQUIRED: This feature requires a paid subscription. Please upgrade to continue.');
+
+            if (
+              res.status === 403 &&
+              (errorText.includes('Subscription') || errorText.includes('subscription'))
+            ) {
+              throw new Error(
+                'PAYMENT_REQUIRED: This feature requires a paid subscription. Please upgrade to continue.'
+              );
             }
 
             throw new Error(`Failed to fetch connection details: ${res.status} ${errorText}`);

@@ -14,17 +14,14 @@ export async function PUT(
   try {
     const { sessionId } = await params;
     const body = await req.text();
-    const response = await fetch(
-      `${BACKEND_URL}/api/admin/interviews/${sessionId}/visibility`,
-      {
-        method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body,
-      }
-    );
+    const response = await fetch(`${BACKEND_URL}/api/admin/interviews/${sessionId}/visibility`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body,
+    });
     const data = await response.json().catch(() => ({ error: 'Bad response from backend' }));
     return NextResponse.json(data, { status: response.status });
   } catch (error) {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { RefreshCw, Users, Video, Copy, Check, AlertCircle, Link as LinkIcon } from 'lucide-react';
+import { AlertCircle, Check, Copy, Link as LinkIcon, RefreshCw, Users, Video } from 'lucide-react';
 
 interface RoomInfo {
   name: string;
@@ -86,15 +86,15 @@ export default function RoomsPage() {
     <div className="mx-auto max-w-7xl px-6 py-10">
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Active Rooms</h1>
-          <p className="mt-1 text-muted-foreground">
+          <h1 className="text-foreground text-3xl font-bold">Active Rooms</h1>
+          <p className="text-muted-foreground mt-1">
             View live interview rooms and generate invite tokens for observers or agents.
           </p>
         </div>
         <button
           onClick={fetchRooms}
           disabled={loading}
-          className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+          className="border-border bg-card text-foreground hover:bg-accent flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           Refresh
@@ -109,42 +109,42 @@ export default function RoomsPage() {
       )}
 
       {/* Invite form */}
-      <div className="mb-6 rounded-xl border border-border bg-card p-6">
-        <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
-          <LinkIcon className="h-5 w-5 text-primary" />
+      <div className="border-border bg-card mb-6 rounded-xl border p-6">
+        <h2 className="text-foreground mb-4 flex items-center gap-2 text-lg font-semibold">
+          <LinkIcon className="text-primary h-5 w-5" />
           Generate Room Invite Token
         </h2>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1">
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            <label className="text-muted-foreground mb-1 block text-xs font-medium">
               Participant Identity *
             </label>
             <input
               value={participantIdentity}
               onChange={(e) => setParticipantIdentity(e.target.value)}
               placeholder="e.g. admin-observer"
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
             />
           </div>
           <div className="flex-1">
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            <label className="text-muted-foreground mb-1 block text-xs font-medium">
               Display Name (optional)
             </label>
             <input
               value={participantName}
               onChange={(e) => setParticipantName(e.target.value)}
               placeholder="e.g. Admin Observer"
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
             />
           </div>
           <div className="flex-1">
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            <label className="text-muted-foreground mb-1 block text-xs font-medium">
               Select Room
             </label>
             <select
               value={selectedRoom ?? ''}
               onChange={(e) => setSelectedRoom(e.target.value || null)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className="border-border bg-background text-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
             >
               <option value="">Choose a room…</option>
               {rooms.map((r) => (
@@ -157,7 +157,7 @@ export default function RoomsPage() {
           <button
             onClick={() => selectedRoom && generateInvite(selectedRoom)}
             disabled={!selectedRoom || !participantIdentity.trim() || inviteLoading !== null}
-            className="shrink-0 rounded-lg bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 shrink-0 rounded-lg px-5 py-2 text-sm font-medium transition-colors disabled:opacity-50"
           >
             {inviteLoading ? 'Generating…' : 'Generate Token'}
           </button>
@@ -169,18 +169,22 @@ export default function RoomsPage() {
               Token generated! Expires in {inviteResult.expiresIn}. Room: {inviteResult.roomName}
             </p>
             <div className="flex items-center gap-2">
-              <code className="flex-1 truncate rounded bg-background px-3 py-2 text-xs font-mono text-foreground border border-border">
+              <code className="bg-background text-foreground border-border flex-1 truncate rounded border px-3 py-2 font-mono text-xs">
                 {inviteResult.token}
               </code>
               <button
                 onClick={copyToken}
-                className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+                className="border-border bg-background text-foreground hover:bg-accent flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors"
               >
-                {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-500" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
                 {copied ? 'Copied' : 'Copy'}
               </button>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="text-muted-foreground mt-2 text-xs">
               LiveKit Server: <span className="font-mono">{inviteResult.serverUrl}</span>
             </p>
           </div>
@@ -189,31 +193,28 @@ export default function RoomsPage() {
 
       {/* Rooms list */}
       {loading && rooms.length === 0 ? (
-        <div className="flex items-center justify-center py-20 text-muted-foreground">
+        <div className="text-muted-foreground flex items-center justify-center py-20">
           <RefreshCw className="mr-2 h-5 w-5 animate-spin" />
           Loading rooms…
         </div>
       ) : rooms.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card p-12 text-center">
-          <Video className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" />
-          <p className="text-sm text-muted-foreground">No active rooms at the moment.</p>
-          <p className="mt-1 text-xs text-muted-foreground">
+        <div className="border-border bg-card rounded-xl border p-12 text-center">
+          <Video className="text-muted-foreground/40 mx-auto mb-3 h-10 w-10" />
+          <p className="text-muted-foreground text-sm">No active rooms at the moment.</p>
+          <p className="text-muted-foreground mt-1 text-xs">
             Rooms appear here when users start interview sessions.
           </p>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {rooms.map((room) => (
-            <div
-              key={room.name}
-              className="rounded-xl border border-border bg-card p-5"
-            >
+            <div key={room.name} className="border-border bg-card rounded-xl border p-5">
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate font-semibold text-foreground" title={room.name}>
+                  <p className="text-foreground truncate font-semibold" title={room.name}>
                     {room.name}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-muted-foreground text-xs">
                     Created {new Date(room.creationTime).toLocaleString()}
                   </p>
                 </div>
@@ -221,19 +222,19 @@ export default function RoomsPage() {
                   Live
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <div className="text-muted-foreground flex items-center gap-2 text-sm">
                 <Users className="h-4 w-4" />
                 {room.numParticipants} participant{room.numParticipants !== 1 ? 's' : ''}
               </div>
               {room.metadata && (
-                <p className="mt-2 truncate text-xs text-muted-foreground">{room.metadata}</p>
+                <p className="text-muted-foreground mt-2 truncate text-xs">{room.metadata}</p>
               )}
               <button
                 onClick={() => {
                   setSelectedRoom(room.name);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="mt-3 w-full rounded-lg border border-border py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent"
+                className="border-border text-muted-foreground hover:bg-accent mt-3 w-full rounded-lg border py-1.5 text-xs font-medium transition-colors"
               >
                 Select for invite
               </button>

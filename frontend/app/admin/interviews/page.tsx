@@ -50,19 +50,14 @@ export default function AdminInterviewsPage() {
   const toggleVisibility = async (session: InterviewSession) => {
     setTogglingId(session.sessionId);
     try {
-      const res = await fetch(
-        `/api/admin/interviews/${session.sessionId}/visibility`,
-        {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ isPublic: !session.isPublic }),
-        }
-      );
+      const res = await fetch(`/api/admin/interviews/${session.sessionId}/visibility`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isPublic: !session.isPublic }),
+      });
       if (res.ok) {
         setSessions((prev) =>
-          prev.map((s) =>
-            s.sessionId === session.sessionId ? { ...s, isPublic: !s.isPublic } : s
-          )
+          prev.map((s) => (s.sessionId === session.sessionId ? { ...s, isPublic: !s.isPublic } : s))
         );
       } else {
         setError('Failed to update visibility');
@@ -77,8 +72,8 @@ export default function AdminInterviewsPage() {
   return (
     <div className="mx-auto max-w-5xl px-6 py-10">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold text-foreground">Interview Sessions</h1>
-        <p className="mt-1 text-muted-foreground">
+        <h1 className="text-foreground text-3xl font-bold">Interview Sessions</h1>
+        <p className="text-muted-foreground mt-1">
           Control which interview sessions are publicly visible on the platform.
         </p>
       </div>
@@ -90,24 +85,24 @@ export default function AdminInterviewsPage() {
       )}
 
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           {loading ? 'Loading…' : `${pagination?.total ?? 0} total sessions`}
         </p>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="text-muted-foreground flex items-center gap-2 text-sm">
           <span>
             Page {page} of {totalPages}
           </span>
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="rounded p-1 hover:bg-accent disabled:opacity-40"
+            className="hover:bg-accent rounded p-1 disabled:opacity-40"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page >= totalPages}
-            className="rounded p-1 hover:bg-accent disabled:opacity-40"
+            className="hover:bg-accent rounded p-1 disabled:opacity-40"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -116,37 +111,37 @@ export default function AdminInterviewsPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
         </div>
       ) : sessions.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card p-12 text-center">
+        <div className="border-border bg-card rounded-xl border border-dashed p-12 text-center">
           <p className="text-muted-foreground">No interview sessions found.</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="border-border bg-card overflow-hidden rounded-xl border">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border bg-muted/40 text-left">
-                <th className="px-4 py-3 font-medium text-muted-foreground">Topic</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">User ID</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Score</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Date</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Visibility</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Action</th>
+              <tr className="border-border bg-muted/40 border-b text-left">
+                <th className="text-muted-foreground px-4 py-3 font-medium">Topic</th>
+                <th className="text-muted-foreground px-4 py-3 font-medium">User ID</th>
+                <th className="text-muted-foreground px-4 py-3 font-medium">Score</th>
+                <th className="text-muted-foreground px-4 py-3 font-medium">Date</th>
+                <th className="text-muted-foreground px-4 py-3 font-medium">Visibility</th>
+                <th className="text-muted-foreground px-4 py-3 font-medium">Action</th>
               </tr>
             </thead>
             <tbody>
               {sessions.map((s, i) => (
                 <tr
                   key={s.sessionId}
-                  className={`border-b border-border last:border-0 ${
+                  className={`border-border border-b last:border-0 ${
                     i % 2 === 0 ? '' : 'bg-muted/20'
                   }`}
                 >
-                  <td className="px-4 py-3 font-medium text-foreground max-w-[160px] truncate">
+                  <td className="text-foreground max-w-[160px] truncate px-4 py-3 font-medium">
                     {s.topicName}
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground font-mono text-xs max-w-[120px] truncate">
+                  <td className="text-muted-foreground max-w-[120px] truncate px-4 py-3 font-mono text-xs">
                     {s.userId}
                   </td>
                   <td className="px-4 py-3">
@@ -162,7 +157,7 @@ export default function AdminInterviewsPage() {
                       {s.score}%
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground text-xs">
+                  <td className="text-muted-foreground px-4 py-3 text-xs">
                     {new Date(s.endedAt).toLocaleDateString()}
                   </td>
                   <td className="px-4 py-3">

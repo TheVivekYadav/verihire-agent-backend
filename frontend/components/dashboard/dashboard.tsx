@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useUser } from '@clerk/nextjs';
 import { BarChart3, FileText, Github, Mic, TrendingUp, Trophy } from 'lucide-react';
-import { ResumeSection } from './resume-section';
+import { useUser } from '@clerk/nextjs';
 import { GitHubSection } from './github-section';
+import { ResumeSection } from './resume-section';
 
 interface DashboardStats {
   totalInterviews: number;
@@ -49,16 +49,14 @@ export function Dashboard() {
   const firstName = user?.firstName ?? user?.username ?? 'there';
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="bg-background min-h-screen">
       {/* Hero greeting */}
-      <div className="border-b border-border bg-card px-6 py-8">
+      <div className="border-border bg-card border-b px-6 py-8">
         <div className="mx-auto max-w-6xl">
           <div className="flex flex-col gap-1">
-            <p className="text-sm font-medium text-muted-foreground">Welcome back,</p>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">
-              {firstName} 👋
-            </h1>
-            <p className="mt-1 text-muted-foreground">
+            <p className="text-muted-foreground text-sm font-medium">Welcome back,</p>
+            <h1 className="text-foreground text-3xl font-bold tracking-tight">{firstName} 👋</h1>
+            <p className="text-muted-foreground mt-1">
               Prepare smarter. Interview better. Track your progress.
             </p>
           </div>
@@ -89,7 +87,7 @@ export function Dashboard() {
         </div>
 
         {/* Tab navigation */}
-        <div className="mb-6 flex gap-1 rounded-xl border border-border bg-muted p-1">
+        <div className="border-border bg-muted mb-6 flex gap-1 rounded-xl border p-1">
           {(
             [
               { key: 'overview', label: 'Overview', icon: <BarChart3 className="h-4 w-4" /> },
@@ -135,27 +133,21 @@ function StatCard({
   bg: string;
 }) {
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 shadow-sm">
+    <div className="border-border bg-card flex items-center gap-4 rounded-xl border p-5 shadow-sm">
       <div className={`flex h-11 w-11 items-center justify-center rounded-lg ${bg}`}>{icon}</div>
       <div>
-        <p className="text-xs font-medium text-muted-foreground">{label}</p>
-        <p className="text-2xl font-bold text-foreground">{value}</p>
+        <p className="text-muted-foreground text-xs font-medium">{label}</p>
+        <p className="text-foreground text-2xl font-bold">{value}</p>
       </div>
     </div>
   );
 }
 
-function OverviewPanel({
-  stats,
-  loading,
-}: {
-  stats: DashboardStats | null;
-  loading: boolean;
-}) {
+function OverviewPanel({ stats, loading }: { stats: DashboardStats | null; loading: boolean }) {
   if (loading) {
     return (
       <div className="flex h-48 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <div className="border-primary h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" />
       </div>
     );
   }
@@ -163,8 +155,8 @@ function OverviewPanel({
   return (
     <div className="grid gap-6 md:grid-cols-2">
       {/* Recent interviews */}
-      <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-        <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+      <div className="border-border bg-card rounded-xl border p-6 shadow-sm">
+        <h2 className="text-foreground mb-4 flex items-center gap-2 text-lg font-semibold">
           <Mic className="h-5 w-5 text-blue-500" />
           Recent Interviews
         </h2>
@@ -173,13 +165,13 @@ function OverviewPanel({
             {stats.recentInterviews.map((interview, i) => (
               <li
                 key={i}
-                className="flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3"
+                className="bg-muted/50 flex items-center justify-between rounded-lg px-4 py-3"
               >
                 <div>
-                  <p className="text-sm font-medium text-foreground capitalize">
+                  <p className="text-foreground text-sm font-medium capitalize">
                     {interview.topic ?? 'General'}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-muted-foreground text-xs">
                     {interview.createdAt
                       ? new Date(interview.createdAt).toLocaleDateString()
                       : 'Unknown date'}
@@ -190,8 +182,8 @@ function OverviewPanel({
                     (interview.score ?? 0) >= 70
                       ? 'bg-emerald-500/15 text-emerald-600'
                       : (interview.score ?? 0) >= 50
-                      ? 'bg-amber-500/15 text-amber-600'
-                      : 'bg-red-500/15 text-red-600'
+                        ? 'bg-amber-500/15 text-amber-600'
+                        : 'bg-red-500/15 text-red-600'
                   }`}
                 >
                   {interview.score ?? 0}%
@@ -205,8 +197,8 @@ function OverviewPanel({
       </div>
 
       {/* Domain proficiency */}
-      <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-        <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+      <div className="border-border bg-card rounded-xl border p-6 shadow-sm">
+        <h2 className="text-foreground mb-4 flex items-center gap-2 text-lg font-semibold">
           <BarChart3 className="h-5 w-5 text-purple-500" />
           Domain Proficiency
         </h2>
@@ -215,12 +207,12 @@ function OverviewPanel({
             {stats.proficiency.map((item, i) => (
               <li key={i}>
                 <div className="mb-1 flex items-center justify-between">
-                  <span className="text-sm font-medium text-foreground capitalize">
+                  <span className="text-foreground text-sm font-medium capitalize">
                     {item.domain}
                   </span>
-                  <span className="text-xs text-muted-foreground">{item.score}%</span>
+                  <span className="text-muted-foreground text-xs">{item.score}%</span>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-muted">
+                <div className="bg-muted h-2 overflow-hidden rounded-full">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-700"
                     style={{ width: `${Math.min(item.score, 100)}%` }}
@@ -235,14 +227,14 @@ function OverviewPanel({
       </div>
 
       {/* Quick start card */}
-      <div className="rounded-xl border border-primary/30 bg-gradient-to-br from-primary/5 to-primary/10 p-6 shadow-sm md:col-span-2">
-        <h2 className="mb-2 text-lg font-semibold text-foreground">Ready to practice?</h2>
-        <p className="mb-4 text-sm text-muted-foreground">
+      <div className="border-primary/30 from-primary/5 to-primary/10 rounded-xl border bg-gradient-to-br p-6 shadow-sm md:col-span-2">
+        <h2 className="text-foreground mb-2 text-lg font-semibold">Ready to practice?</h2>
+        <p className="text-muted-foreground mb-4 text-sm">
           Jump into a live AI-powered interview session and get real-time feedback.
         </p>
         <a
           href="/interview"
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+          className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90"
         >
           <Mic className="h-4 w-4" />
           Start Interview
@@ -254,8 +246,8 @@ function OverviewPanel({
 
 function EmptyState({ message }: { message: string }) {
   return (
-    <div className="flex h-24 items-center justify-center rounded-lg bg-muted/40">
-      <p className="text-sm text-muted-foreground">{message}</p>
+    <div className="bg-muted/40 flex h-24 items-center justify-center rounded-lg">
+      <p className="text-muted-foreground text-sm">{message}</p>
     </div>
   );
 }

@@ -12,7 +12,12 @@ interface InterviewType {
   createdAt: string;
 }
 
-const EMPTY_FORM: { name: string; description: string; category: 'core' | 'dev' | 'custom'; subtopics: string } = {
+const EMPTY_FORM: {
+  name: string;
+  description: string;
+  category: 'core' | 'dev' | 'custom';
+  subtopics: string;
+} = {
   name: '',
   description: '',
   category: 'custom',
@@ -70,9 +75,7 @@ export default function InterviewTypesPage() {
           .filter(Boolean),
       };
 
-      const url = editId
-        ? `/api/admin/interview-types/${editId}`
-        : '/api/admin/interview-types';
+      const url = editId ? `/api/admin/interview-types/${editId}` : '/api/admin/interview-types';
       const method = editId ? 'PUT' : 'POST';
 
       const r = await fetch(url, {
@@ -103,14 +106,14 @@ export default function InterviewTypesPage() {
     <div className="mx-auto max-w-5xl px-6 py-10">
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Interview Types</h1>
-          <p className="mt-1 text-muted-foreground">
+          <h1 className="text-foreground text-3xl font-bold">Interview Types</h1>
+          <p className="text-muted-foreground mt-1">
             Create custom interview categories with dedicated knowledge bases.
           </p>
         </div>
         <button
           onClick={openCreate}
-          className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium"
         >
           <Plus className="h-4 w-4" />
           New Type
@@ -125,15 +128,15 @@ export default function InterviewTypesPage() {
 
       {/* Create / Edit form */}
       {showForm && (
-        <div className="mb-6 rounded-xl border border-border bg-card p-6">
-          <h2 className="mb-4 text-lg font-semibold text-foreground">
+        <div className="border-border bg-card mb-6 rounded-xl border p-6">
+          <h2 className="text-foreground mb-4 text-lg font-semibold">
             {editId ? 'Edit Interview Type' : 'Create Interview Type'}
           </h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">Name *</label>
+              <label className="text-foreground mb-1 block text-sm font-medium">Name *</label>
               <input
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="e.g. Operating Systems"
@@ -141,11 +144,11 @@ export default function InterviewTypesPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">
+              <label className="text-foreground mb-1 block text-sm font-medium">
                 Description *
               </label>
               <textarea
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 rows={3}
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -154,9 +157,9 @@ export default function InterviewTypesPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">Category</label>
+              <label className="text-foreground mb-1 block text-sm font-medium">Category</label>
               <select
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                className="border-border bg-background text-foreground focus:ring-primary rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 value={form.category}
                 onChange={(e) =>
                   setForm({ ...form, category: e.target.value as 'core' | 'dev' | 'custom' })
@@ -168,12 +171,12 @@ export default function InterviewTypesPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">
+              <label className="text-foreground mb-1 block text-sm font-medium">
                 Subtopics{' '}
-                <span className="font-normal text-muted-foreground">(comma-separated)</span>
+                <span className="text-muted-foreground font-normal">(comma-separated)</span>
               </label>
               <input
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 value={form.subtopics}
                 onChange={(e) => setForm({ ...form, subtopics: e.target.value })}
                 placeholder="e.g. Process Management, Memory Management, File Systems"
@@ -183,14 +186,14 @@ export default function InterviewTypesPage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60"
               >
                 {saving ? 'Saving…' : editId ? 'Update' : 'Create'}
               </button>
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-accent"
+                className="border-border text-foreground hover:bg-accent rounded-lg border px-4 py-2 text-sm font-medium"
               >
                 Cancel
               </button>
@@ -203,19 +206,21 @@ export default function InterviewTypesPage() {
       {loading ? (
         <p className="text-muted-foreground">Loading…</p>
       ) : types.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card p-12 text-center">
-          <p className="text-muted-foreground">No interview types yet. Create one to get started.</p>
+        <div className="border-border bg-card rounded-xl border border-dashed p-12 text-center">
+          <p className="text-muted-foreground">
+            No interview types yet. Create one to get started.
+          </p>
         </div>
       ) : (
         <div className="space-y-3">
           {types.map((t) => (
             <div
               key={t.id}
-              className="flex items-start justify-between rounded-xl border border-border bg-card p-5"
+              className="border-border bg-card flex items-start justify-between rounded-xl border p-5"
             >
               <div>
                 <div className="flex items-center gap-2">
-                  <p className="font-semibold text-foreground">{t.name}</p>
+                  <p className="text-foreground font-semibold">{t.name}</p>
                   <span
                     className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                       t.category === 'core'
@@ -228,13 +233,13 @@ export default function InterviewTypesPage() {
                     {t.category}
                   </span>
                 </div>
-                <p className="mt-1 text-sm text-muted-foreground">{t.description}</p>
+                <p className="text-muted-foreground mt-1 text-sm">{t.description}</p>
                 {t.subtopics.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1">
                     {t.subtopics.map((s) => (
                       <span
                         key={s}
-                        className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+                        className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs"
                       >
                         {s}
                       </span>
@@ -245,14 +250,14 @@ export default function InterviewTypesPage() {
               <div className="flex items-center gap-2 pl-4">
                 <button
                   onClick={() => openEdit(t)}
-                  className="rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+                  className="text-muted-foreground hover:bg-accent hover:text-foreground rounded-lg p-2"
                   title="Edit"
                 >
                   <Pencil className="h-4 w-4" />
                 </button>
                 <button
                   onClick={() => handleDelete(t.id)}
-                  className="rounded-lg p-2 text-muted-foreground hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
+                  className="text-muted-foreground rounded-lg p-2 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
                   title="Delete"
                 >
                   <Trash2 className="h-4 w-4" />

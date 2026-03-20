@@ -1,7 +1,7 @@
-import Link from 'next/link';
 import { headers } from 'next/headers';
-import { currentUser } from '@clerk/nextjs/server';
+import Link from 'next/link';
 import { UserButton } from '@clerk/nextjs';
+import { currentUser } from '@clerk/nextjs/server';
 import { getAppConfig } from '@/lib/utils';
 
 interface LayoutProps {
@@ -55,10 +55,9 @@ function NavLink({ href, children }: { href: string; children: React.ReactNode }
   return (
     <Link
       href={href}
-      className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+      className="text-muted-foreground hover:bg-accent hover:text-accent-foreground rounded-md px-3 py-1.5 text-sm font-medium transition-colors"
     >
       {children}
     </Link>
   );
 }
-

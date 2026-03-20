@@ -1,6 +1,7 @@
-import { ClerkProvider } from '@clerk/nextjs';
+import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import { headers } from 'next/headers';
+import { ClerkProvider } from '@clerk/nextjs';
 import '@fontsource/public-sans/300.css';
 import '@fontsource/public-sans/400-italic.css';
 import '@fontsource/public-sans/400.css';
@@ -10,7 +11,6 @@ import '@fontsource/public-sans/700-italic.css';
 import '@fontsource/public-sans/700.css';
 import { ApplyThemeScript, ThemeToggle } from '@/components/app/theme-toggle';
 import { cn, getAppConfig, getStyles } from '@/lib/utils';
-import type { Metadata } from 'next';
 import '@/styles/globals.css';
 
 export const metadata: Metadata = {

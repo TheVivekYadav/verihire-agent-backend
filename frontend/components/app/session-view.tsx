@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   BarVisualizer,
   useLocalParticipant,
   useRemoteParticipants,
   useVoiceAssistant,
 } from '@livekit/components-react';
-import { AnimatePresence, motion } from 'motion/react';
 import type { AppConfig } from '@/app-config';
 import { PreConnectMessage } from '@/components/app/preconnect-message';
 import {
@@ -82,7 +82,10 @@ export const SessionView = ({
   };
 
   return (
-    <section className="bg-background relative z-10 flex h-full w-full flex-col overflow-hidden" {...props}>
+    <section
+      className="bg-background relative z-10 flex h-full w-full flex-col overflow-hidden"
+      {...props}
+    >
       {/* Agent-joined toast */}
       <AnimatePresence>
         {showJoinedNotice && (
@@ -131,7 +134,7 @@ export const SessionView = ({
             {/* Mic status badge */}
             <div
               className={cn(
-                'absolute -right-1 -bottom-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-background text-base shadow',
+                'border-background absolute -right-1 -bottom-1 flex h-8 w-8 items-center justify-center rounded-full border-2 text-base shadow',
                 isMicrophoneEnabled ? 'bg-green-500' : 'bg-red-500'
               )}
             >

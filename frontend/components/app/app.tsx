@@ -20,7 +20,7 @@ export function App({ appConfig }: AppProps) {
       <div className="pointer-events-none fixed inset-0 z-[200] flex items-center justify-center">
         <StartAudio
           label="🔊 Click to Enable Audio"
-          className="pointer-events-auto animate-pulse rounded-2xl bg-primary px-8 py-4 font-bold text-white shadow-2xl hover:animate-none hover:bg-primary/90 focus:outline-none"
+          className="bg-primary hover:bg-primary/90 pointer-events-auto animate-pulse rounded-2xl px-8 py-4 font-bold text-white shadow-2xl hover:animate-none focus:outline-none"
         />
       </div>
       <RoomAudioRenderer />

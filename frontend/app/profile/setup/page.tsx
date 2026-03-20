@@ -8,15 +8,15 @@ import {
   ChevronLeft,
   ChevronRight,
   Code,
+  Github,
   GraduationCap,
   Loader2,
   Plus,
   Sparkles,
   Trash2,
   User,
-  Github,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -55,10 +55,33 @@ const STEPS = [
 type StepId = (typeof STEPS)[number]['id'];
 
 const SKILL_SUGGESTIONS = [
-  'JavaScript', 'TypeScript', 'Python', 'React', 'Node.js', 'Next.js',
-  'Go', 'Rust', 'Java', 'C++', 'SQL', 'PostgreSQL', 'MongoDB', 'Redis',
-  'Docker', 'Kubernetes', 'AWS', 'GCP', 'Azure', 'GraphQL', 'REST APIs',
-  'Machine Learning', 'TensorFlow', 'PyTorch', 'DevOps', 'CI/CD', 'Git',
+  'JavaScript',
+  'TypeScript',
+  'Python',
+  'React',
+  'Node.js',
+  'Next.js',
+  'Go',
+  'Rust',
+  'Java',
+  'C++',
+  'SQL',
+  'PostgreSQL',
+  'MongoDB',
+  'Redis',
+  'Docker',
+  'Kubernetes',
+  'AWS',
+  'GCP',
+  'Azure',
+  'GraphQL',
+  'REST APIs',
+  'Machine Learning',
+  'TensorFlow',
+  'PyTorch',
+  'DevOps',
+  'CI/CD',
+  'Git',
 ];
 
 const slideVariants = {
@@ -77,7 +100,7 @@ const slideVariants = {
 
 function StepIndicator({ currentStep }: { currentStep: number }) {
   return (
-    <div className="flex items-center gap-1 justify-center flex-wrap">
+    <div className="flex flex-wrap items-center justify-center gap-1">
       {STEPS.map((step, i) => {
         const Icon = step.icon;
         const done = i < currentStep;
@@ -119,7 +142,7 @@ function StepIndicator({ currentStep }: { currentStep: number }) {
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <label className="text-sm font-medium text-foreground">{label}</label>
+      <label className="text-foreground text-sm font-medium">{label}</label>
       {children}
     </div>
   );
@@ -201,7 +224,7 @@ function SkillsStep({
           <button
             type="button"
             onClick={() => addSkill(input)}
-            className="flex items-center gap-1 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1 rounded-lg px-4 py-2 text-sm font-medium transition"
           >
             <Plus className="h-4 w-4" /> Add
           </button>
@@ -218,13 +241,13 @@ function SkillsStep({
                 initial={{ scale: 0.8, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.8, opacity: 0 }}
-                className="flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary"
+                className="bg-primary/10 text-primary flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium"
               >
                 {skill}
                 <button
                   type="button"
                   onClick={() => removeSkill(skill)}
-                  className="ml-1 hover:text-red-500 transition-colors"
+                  className="ml-1 transition-colors hover:text-red-500"
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -237,14 +260,14 @@ function SkillsStep({
       {/* Suggestions */}
       {suggestions.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">Suggestions</p>
+          <p className="text-muted-foreground text-xs">Suggestions</p>
           <div className="flex flex-wrap gap-2">
             {suggestions.map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => addSkill(s)}
-                className="rounded-full border border-dashed border-border px-3 py-1 text-xs text-muted-foreground hover:border-primary hover:text-primary transition"
+                className="border-border text-muted-foreground hover:border-primary hover:text-primary rounded-full border border-dashed px-3 py-1 text-xs transition"
               >
                 + {s}
               </button>
@@ -274,8 +297,8 @@ function ExperienceStep({
   return (
     <div className="space-y-5">
       {/* Form to add new entry */}
-      <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
-        <p className="text-sm font-medium text-foreground">Add experience</p>
+      <div className="border-border bg-muted/30 space-y-3 rounded-xl border p-4">
+        <p className="text-foreground text-sm font-medium">Add experience</p>
         <FieldRow label="Job Title *">
           <input
             className={inputCls}
@@ -304,7 +327,7 @@ function ExperienceStep({
           type="button"
           onClick={addEntry}
           disabled={!form.title || !form.company}
-          className="flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition"
+          className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50"
         >
           <Plus className="h-4 w-4" /> Add Entry
         </button>
@@ -318,19 +341,19 @@ function ExperienceStep({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, height: 0 }}
-            className="flex items-start justify-between rounded-xl border border-border bg-card p-4"
+            className="border-border bg-card flex items-start justify-between rounded-xl border p-4"
           >
             <div>
-              <p className="font-semibold text-foreground">{exp.title}</p>
-              <p className="text-sm text-muted-foreground">{exp.company}</p>
-              {exp.duration && <p className="text-xs text-muted-foreground/70">{exp.duration}</p>}
+              <p className="text-foreground font-semibold">{exp.title}</p>
+              <p className="text-muted-foreground text-sm">{exp.company}</p>
+              {exp.duration && <p className="text-muted-foreground/70 text-xs">{exp.duration}</p>}
             </div>
             <button
               type="button"
               onClick={() =>
                 onChange({ experience: draft.experience.filter((_, idx) => idx !== i) })
               }
-              className="ml-2 text-muted-foreground hover:text-red-500 transition-colors"
+              className="text-muted-foreground ml-2 transition-colors hover:text-red-500"
             >
               <Trash2 className="h-4 w-4" />
             </button>
@@ -339,7 +362,7 @@ function ExperienceStep({
       </AnimatePresence>
 
       {draft.experience.length === 0 && (
-        <p className="text-center text-sm text-muted-foreground py-4">
+        <p className="text-muted-foreground py-4 text-center text-sm">
           No experience added yet. Add your first role above.
         </p>
       )}
@@ -364,8 +387,8 @@ function EducationStep({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
-        <p className="text-sm font-medium text-foreground">Add education</p>
+      <div className="border-border bg-muted/30 space-y-3 rounded-xl border p-4">
+        <p className="text-foreground text-sm font-medium">Add education</p>
         <FieldRow label="Degree / Qualification *">
           <input
             className={inputCls}
@@ -394,7 +417,7 @@ function EducationStep({
           type="button"
           onClick={addEntry}
           disabled={!form.degree || !form.school}
-          className="flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition"
+          className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50"
         >
           <Plus className="h-4 w-4" /> Add Entry
         </button>
@@ -407,19 +430,17 @@ function EducationStep({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, height: 0 }}
-            className="flex items-start justify-between rounded-xl border border-border bg-card p-4"
+            className="border-border bg-card flex items-start justify-between rounded-xl border p-4"
           >
             <div>
-              <p className="font-semibold text-foreground">{edu.school}</p>
-              <p className="text-sm text-muted-foreground">{edu.degree}</p>
-              {edu.year && <p className="text-xs text-muted-foreground/70">{edu.year}</p>}
+              <p className="text-foreground font-semibold">{edu.school}</p>
+              <p className="text-muted-foreground text-sm">{edu.degree}</p>
+              {edu.year && <p className="text-muted-foreground/70 text-xs">{edu.year}</p>}
             </div>
             <button
               type="button"
-              onClick={() =>
-                onChange({ education: draft.education.filter((_, idx) => idx !== i) })
-              }
-              className="ml-2 text-muted-foreground hover:text-red-500 transition-colors"
+              onClick={() => onChange({ education: draft.education.filter((_, idx) => idx !== i) })}
+              className="text-muted-foreground ml-2 transition-colors hover:text-red-500"
             >
               <Trash2 className="h-4 w-4" />
             </button>
@@ -428,7 +449,7 @@ function EducationStep({
       </AnimatePresence>
 
       {draft.education.length === 0 && (
-        <p className="text-center text-sm text-muted-foreground py-4">
+        <p className="text-muted-foreground py-4 text-center text-sm">
           No education added yet. Add your first entry above.
         </p>
       )}
@@ -453,7 +474,7 @@ function GitHubStep({
           onChange={(e) => onChange({ githubUsername: e.target.value })}
         />
       </FieldRow>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-muted-foreground text-sm">
         Linking your GitHub lets the platform enrich your profile with your top languages,
         repositories, and topics automatically.
       </p>
@@ -470,13 +491,13 @@ function PreviewStep({ draft }: { draft: ProfileDraft }) {
           <User className="text-primary h-8 w-8" />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-foreground">{draft.name || '—'}</h2>
+          <h2 className="text-foreground text-xl font-bold">{draft.name || '—'}</h2>
           {draft.linkedinUrl && (
             <a
               href={draft.linkedinUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm text-primary underline"
+              className="text-primary text-sm underline"
             >
               LinkedIn
             </a>
@@ -486,12 +507,12 @@ function PreviewStep({ draft }: { draft: ProfileDraft }) {
 
       {draft.skills.length > 0 && (
         <div className="space-y-2">
-          <p className="text-sm font-semibold text-foreground">Skills ({draft.skills.length})</p>
+          <p className="text-foreground text-sm font-semibold">Skills ({draft.skills.length})</p>
           <div className="flex flex-wrap gap-2">
             {draft.skills.map((s) => (
               <span
                 key={s}
-                className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground"
+                className="bg-secondary text-secondary-foreground rounded-full px-3 py-1 text-xs font-medium"
               >
                 {s}
               </span>
@@ -502,14 +523,15 @@ function PreviewStep({ draft }: { draft: ProfileDraft }) {
 
       {draft.experience.length > 0 && (
         <div className="space-y-2">
-          <p className="text-sm font-semibold text-foreground">
+          <p className="text-foreground text-sm font-semibold">
             Experience ({draft.experience.length})
           </p>
           {draft.experience.map((e, i) => (
-            <div key={i} className="rounded-lg border border-border p-3">
-              <p className="font-medium text-foreground text-sm">{e.title}</p>
-              <p className="text-xs text-muted-foreground">
-                {e.company}{e.duration ? ` · ${e.duration}` : ''}
+            <div key={i} className="border-border rounded-lg border p-3">
+              <p className="text-foreground text-sm font-medium">{e.title}</p>
+              <p className="text-muted-foreground text-xs">
+                {e.company}
+                {e.duration ? ` · ${e.duration}` : ''}
               </p>
             </div>
           ))}
@@ -518,14 +540,15 @@ function PreviewStep({ draft }: { draft: ProfileDraft }) {
 
       {draft.education.length > 0 && (
         <div className="space-y-2">
-          <p className="text-sm font-semibold text-foreground">
+          <p className="text-foreground text-sm font-semibold">
             Education ({draft.education.length})
           </p>
           {draft.education.map((edu, i) => (
-            <div key={i} className="rounded-lg border border-border p-3">
-              <p className="font-medium text-foreground text-sm">{edu.school}</p>
-              <p className="text-xs text-muted-foreground">
-                {edu.degree}{edu.year ? ` · ${edu.year}` : ''}
+            <div key={i} className="border-border rounded-lg border p-3">
+              <p className="text-foreground text-sm font-medium">{edu.school}</p>
+              <p className="text-muted-foreground text-xs">
+                {edu.degree}
+                {edu.year ? ` · ${edu.year}` : ''}
               </p>
             </div>
           ))}
@@ -534,8 +557,8 @@ function PreviewStep({ draft }: { draft: ProfileDraft }) {
 
       {draft.githubUsername && (
         <div className="flex items-center gap-2">
-          <Github className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm text-foreground">@{draft.githubUsername}</span>
+          <Github className="text-muted-foreground h-4 w-4" />
+          <span className="text-foreground text-sm">@{draft.githubUsername}</span>
         </div>
       )}
     </div>
@@ -642,7 +665,7 @@ export default function ProfileSetupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center px-4 py-12">
+    <div className="bg-background flex min-h-screen flex-col items-center justify-center px-4 py-12">
       <motion.div
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
@@ -651,11 +674,11 @@ export default function ProfileSetupPage() {
       >
         {/* Header */}
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/80 to-primary shadow-lg">
+          <div className="from-primary/80 to-primary mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br shadow-lg">
             <Sparkles className="h-7 w-7 text-white" />
           </div>
-          <h1 className="text-3xl font-bold text-foreground">Build Your Profile</h1>
-          <p className="mt-1 text-muted-foreground">
+          <h1 className="text-foreground text-3xl font-bold">Build Your Profile</h1>
+          <p className="text-muted-foreground mt-1">
             {stepIdx < STEPS.length - 1
               ? 'Fill in your details step by step'
               : 'Review and save your profile'}
@@ -665,16 +688,16 @@ export default function ProfileSetupPage() {
         {/* Step indicator */}
         <div className="mb-8">
           <StepIndicator currentStep={stepIdx} />
-          <p className="mt-3 text-center text-sm font-medium text-muted-foreground">
+          <p className="text-muted-foreground mt-3 text-center text-sm font-medium">
             Step {stepIdx + 1} of {STEPS.length} — {STEPS[stepIdx].label}
           </p>
         </div>
 
         {/* Card */}
-        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        <div className="border-border bg-card overflow-hidden rounded-2xl border shadow-sm">
           {/* Step title bar */}
-          <div className="border-b border-border bg-muted/30 px-6 py-4">
-            <h2 className="font-semibold text-foreground">{STEPS[stepIdx].label}</h2>
+          <div className="border-border bg-muted/30 border-b px-6 py-4">
+            <h2 className="text-foreground font-semibold">{STEPS[stepIdx].label}</h2>
           </div>
 
           {/* Animated step content */}
@@ -702,12 +725,12 @@ export default function ProfileSetupPage() {
           )}
 
           {/* Navigation */}
-          <div className="flex items-center justify-between border-t border-border px-6 py-4">
+          <div className="border-border flex items-center justify-between border-t px-6 py-4">
             <button
               type="button"
               onClick={() => go(-1)}
               disabled={stepIdx === 0}
-              className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-30 transition"
+              className="text-muted-foreground hover:bg-accent hover:text-accent-foreground flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-30"
             >
               <ChevronLeft className="h-4 w-4" />
               Back
@@ -718,7 +741,7 @@ export default function ProfileSetupPage() {
                 type="button"
                 onClick={() => go(1)}
                 disabled={!canProceed()}
-                className="flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1.5 rounded-lg px-5 py-2 text-sm font-medium transition disabled:opacity-50"
               >
                 Next
                 <ChevronRight className="h-4 w-4" />
@@ -728,7 +751,7 @@ export default function ProfileSetupPage() {
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
-                className="flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1.5 rounded-lg px-5 py-2 text-sm font-medium transition disabled:opacity-50"
               >
                 {saving ? (
                   <>
@@ -747,7 +770,7 @@ export default function ProfileSetupPage() {
         </div>
 
         {/* Skip link */}
-        <p className="mt-4 text-center text-sm text-muted-foreground">
+        <p className="text-muted-foreground mt-4 text-center text-sm">
           Already have a profile?{' '}
           <button
             type="button"

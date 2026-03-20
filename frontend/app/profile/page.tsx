@@ -105,7 +105,7 @@ export default function ProfilePage() {
           <div className="flex gap-2">
             <Link
               href="/profile/setup"
-              className="flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1.5 rounded-md px-4 py-2 text-sm font-medium transition-colors"
             >
               <Pencil className="h-4 w-4" />
               Edit Profile
@@ -135,7 +135,7 @@ export default function ProfilePage() {
               </span>
             ))}
             {(profile.skills || []).length === 0 && (
-              <p className="text-sm text-muted-foreground">No skills added yet.</p>
+              <p className="text-muted-foreground text-sm">No skills added yet.</p>
             )}
           </div>
         </div>
@@ -155,7 +155,7 @@ export default function ProfilePage() {
               </div>
             ))}
             {(profile.experience || []).length === 0 && (
-              <p className="text-sm text-muted-foreground">No experience added yet.</p>
+              <p className="text-muted-foreground text-sm">No experience added yet.</p>
             )}
           </div>
         </div>
@@ -174,7 +174,7 @@ export default function ProfilePage() {
               </div>
             ))}
             {(profile.education || []).length === 0 && (
-              <p className="text-sm text-muted-foreground">No education added yet.</p>
+              <p className="text-muted-foreground text-sm">No education added yet.</p>
             )}
           </div>
         </div>
@@ -182,4 +182,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-

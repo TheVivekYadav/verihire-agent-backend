@@ -14,7 +14,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
-    const responseBody = await response.json().catch(() => ({ error: 'Bad response from backend' }));
+    const responseBody = await response
+      .json()
+      .catch(() => ({ error: 'Bad response from backend' }));
     return NextResponse.json(responseBody, { status: response.status });
   } catch (error) {
     console.error('[Admin knowledge-base entry proxy error]', error);

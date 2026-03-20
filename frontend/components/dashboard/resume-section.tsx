@@ -2,18 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Briefcase,
   CheckCircle,
+  Code,
   FileText,
+  GraduationCap,
+  Link as LinkIcon,
   Loader2,
+  Mail,
+  Phone,
   Trash2,
   Upload,
   User,
-  Briefcase,
-  GraduationCap,
-  Code,
-  Mail,
-  Phone,
-  Link as LinkIcon,
 } from 'lucide-react';
 
 interface ParsedResume {
@@ -76,8 +76,11 @@ export function ResumeSection() {
   }, [fetchResume]);
 
   const handleFile = async (file: File) => {
-    const allowed = ['application/pdf', 'text/plain',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    const allowed = [
+      'application/pdf',
+      'text/plain',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ];
     if (!allowed.includes(file.type)) {
       setUploadError('Only PDF, DOCX, and TXT files are accepted.');
       return;
@@ -133,7 +136,7 @@ export function ResumeSection() {
   if (loading) {
     return (
       <div className="flex h-48 items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <Loader2 className="text-primary h-8 w-8 animate-spin" />
       </div>
     );
   }
@@ -141,19 +144,22 @@ export function ResumeSection() {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       {/* Upload card */}
-      <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-        <h2 className="mb-1 flex items-center gap-2 text-lg font-semibold text-foreground">
+      <div className="border-border bg-card rounded-xl border p-6 shadow-sm">
+        <h2 className="text-foreground mb-1 flex items-center gap-2 text-lg font-semibold">
           <FileText className="h-5 w-5 text-blue-500" />
           Resume Upload
         </h2>
-        <p className="mb-5 text-sm text-muted-foreground">
+        <p className="text-muted-foreground mb-5 text-sm">
           Upload your resume (PDF, DOCX, or TXT). We&apos;ll parse it and index it so the AI can
           personalise your interview questions.
         </p>
 
         {/* Drop zone */}
         <div
-          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
@@ -165,8 +171,8 @@ export function ResumeSection() {
         >
           {uploadState === 'uploading' ? (
             <>
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              <p className="text-sm font-medium text-muted-foreground">Uploading &amp; parsing…</p>
+              <Loader2 className="text-primary h-8 w-8 animate-spin" />
+              <p className="text-muted-foreground text-sm font-medium">Uploading &amp; parsing…</p>
             </>
           ) : uploadState === 'success' ? (
             <>
@@ -175,12 +181,12 @@ export function ResumeSection() {
             </>
           ) : (
             <>
-              <Upload className="h-8 w-8 text-muted-foreground" />
+              <Upload className="text-muted-foreground h-8 w-8" />
               <div className="text-center">
-                <p className="text-sm font-medium text-foreground">
+                <p className="text-foreground text-sm font-medium">
                   Drop your resume here, or click to browse
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">PDF, DOCX, TXT · max 5 MB</p>
+                <p className="text-muted-foreground mt-1 text-xs">PDF, DOCX, TXT · max 5 MB</p>
               </div>
             </>
           )}
@@ -201,17 +207,17 @@ export function ResumeSection() {
         )}
 
         {resume && (
-          <div className="mt-4 flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3">
+          <div className="bg-muted/50 mt-4 flex items-center justify-between rounded-lg px-4 py-3">
             <div className="flex items-center gap-2">
               <CheckCircle className="h-4 w-4 text-emerald-500" />
-              <span className="text-sm font-medium text-foreground">Resume on file</span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-foreground text-sm font-medium">Resume on file</span>
+              <span className="text-muted-foreground text-xs">
                 · Uploaded {new Date(resume.uploadedAt).toLocaleDateString()}
               </span>
             </div>
             <button
               onClick={handleDelete}
-              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600"
+              className="text-muted-foreground rounded-md p-1.5 transition-colors hover:bg-red-500/10 hover:text-red-600"
               title="Delete resume"
             >
               <Trash2 className="h-4 w-4" />
@@ -221,25 +227,25 @@ export function ResumeSection() {
       </div>
 
       {/* Parsed data card */}
-      <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-        <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+      <div className="border-border bg-card rounded-xl border p-6 shadow-sm">
+        <h2 className="text-foreground mb-4 flex items-center gap-2 text-lg font-semibold">
           <User className="h-5 w-5 text-purple-500" />
           Parsed Profile
         </h2>
 
         {!resume ? (
-          <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-lg bg-muted/40">
-            <FileText className="h-8 w-8 text-muted-foreground/50" />
-            <p className="text-sm text-muted-foreground">Upload a resume to see the parsed data</p>
+          <div className="bg-muted/40 flex h-48 flex-col items-center justify-center gap-2 rounded-lg">
+            <FileText className="text-muted-foreground/50 h-8 w-8" />
+            <p className="text-muted-foreground text-sm">Upload a resume to see the parsed data</p>
           </div>
         ) : (
           <div className="space-y-5 overflow-y-auto">
             {/* Basic info */}
             <div className="space-y-1.5">
               {resume.parsedData.name && (
-                <h3 className="text-xl font-bold text-foreground">{resume.parsedData.name}</h3>
+                <h3 className="text-foreground text-xl font-bold">{resume.parsedData.name}</h3>
               )}
-              <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
+              <div className="text-muted-foreground flex flex-wrap gap-3 text-sm">
                 {resume.parsedData.email && (
                   <span className="flex items-center gap-1">
                     <Mail className="h-3.5 w-3.5" />
@@ -257,7 +263,7 @@ export function ResumeSection() {
                     href={resume.parsedData.githubUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center gap-1 hover:text-foreground"
+                    className="hover:text-foreground flex items-center gap-1"
                   >
                     <LinkIcon className="h-3.5 w-3.5" />
                     GitHub
@@ -265,14 +271,14 @@ export function ResumeSection() {
                 )}
               </div>
               {resume.parsedData.summary && (
-                <p className="text-sm text-muted-foreground">{resume.parsedData.summary}</p>
+                <p className="text-muted-foreground text-sm">{resume.parsedData.summary}</p>
               )}
             </div>
 
             {/* Skills */}
             {resume.parsedData.skills.length > 0 && (
               <div>
-                <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                <h4 className="text-foreground mb-2 flex items-center gap-1.5 text-sm font-semibold">
                   <Code className="h-4 w-4 text-blue-500" />
                   Skills
                 </h4>
@@ -280,7 +286,7 @@ export function ResumeSection() {
                   {resume.parsedData.skills.map((skill, i) => (
                     <span
                       key={i}
-                      className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground"
+                      className="bg-secondary text-secondary-foreground rounded-full px-2.5 py-0.5 text-xs font-medium"
                     >
                       {skill}
                     </span>
@@ -292,17 +298,17 @@ export function ResumeSection() {
             {/* Experience */}
             {resume.parsedData.experience.length > 0 && (
               <div>
-                <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                <h4 className="text-foreground mb-2 flex items-center gap-1.5 text-sm font-semibold">
                   <Briefcase className="h-4 w-4 text-emerald-500" />
                   Experience
                 </h4>
                 <ul className="space-y-2">
                   {resume.parsedData.experience.map((exp, i) => (
-                    <li key={i} className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
-                      <p className="font-medium text-foreground">{exp.role}</p>
+                    <li key={i} className="bg-muted/50 rounded-lg px-3 py-2 text-sm">
+                      <p className="text-foreground font-medium">{exp.role}</p>
                       <p className="text-muted-foreground">{exp.company}</p>
                       {exp.duration && (
-                        <p className="text-xs text-muted-foreground/70">{exp.duration}</p>
+                        <p className="text-muted-foreground/70 text-xs">{exp.duration}</p>
                       )}
                     </li>
                   ))}
@@ -313,18 +319,18 @@ export function ResumeSection() {
             {/* Education */}
             {resume.parsedData.education.length > 0 && (
               <div>
-                <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                <h4 className="text-foreground mb-2 flex items-center gap-1.5 text-sm font-semibold">
                   <GraduationCap className="h-4 w-4 text-amber-500" />
                   Education
                 </h4>
                 <ul className="space-y-2">
                   {resume.parsedData.education.map((edu, i) => (
-                    <li key={i} className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
-                      <p className="font-medium text-foreground">{edu.degree} in {edu.field}</p>
+                    <li key={i} className="bg-muted/50 rounded-lg px-3 py-2 text-sm">
+                      <p className="text-foreground font-medium">
+                        {edu.degree} in {edu.field}
+                      </p>
                       <p className="text-muted-foreground">{edu.institution}</p>
-                      {edu.year && (
-                        <p className="text-xs text-muted-foreground/70">{edu.year}</p>
-                      )}
+                      {edu.year && <p className="text-muted-foreground/70 text-xs">{edu.year}</p>}
                     </li>
                   ))}
                 </ul>

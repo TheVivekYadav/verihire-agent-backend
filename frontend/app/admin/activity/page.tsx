@@ -101,8 +101,8 @@ export default function AdminActivityPage() {
   return (
     <div className="mx-auto max-w-7xl px-6 py-10">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold text-foreground">Activity Logs</h1>
-        <p className="mt-1 text-muted-foreground">
+        <h1 className="text-foreground text-3xl font-bold">Activity Logs</h1>
+        <p className="text-muted-foreground mt-1">
           Track user and admin actions across the platform, including errors and failures.
         </p>
       </div>
@@ -110,7 +110,7 @@ export default function AdminActivityPage() {
       {/* Filters */}
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="space-y-1">
-          <label className="text-xs font-medium text-muted-foreground">User ID</label>
+          <label className="text-muted-foreground text-xs font-medium">User ID</label>
           <input
             className={inputCls}
             placeholder="Filter by user…"
@@ -120,7 +120,7 @@ export default function AdminActivityPage() {
           />
         </div>
         <div className="space-y-1">
-          <label className="text-xs font-medium text-muted-foreground">Event type</label>
+          <label className="text-muted-foreground text-xs font-medium">Event type</label>
           <input
             className={inputCls}
             placeholder="e.g. profile_update"
@@ -131,14 +131,14 @@ export default function AdminActivityPage() {
         </div>
         <button
           onClick={applyFilters}
-          className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition"
+          className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition"
         >
           <Search className="h-4 w-4" /> Apply
         </button>
         {(appliedUserId || appliedEvent) && (
           <button
             onClick={clearFilters}
-            className="flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent transition"
+            className="border-border text-muted-foreground hover:bg-accent flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm transition"
           >
             <X className="h-4 w-4" /> Clear
           </button>
@@ -153,24 +153,24 @@ export default function AdminActivityPage() {
 
       {/* Pagination header */}
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           {loading ? 'Loading…' : `${pagination?.total ?? 0} log entries`}
         </p>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="text-muted-foreground flex items-center gap-2 text-sm">
           <span>
             Page {page} of {totalPages}
           </span>
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="rounded p-1 hover:bg-accent disabled:opacity-40"
+            className="hover:bg-accent rounded p-1 disabled:opacity-40"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page >= totalPages}
-            className="rounded p-1 hover:bg-accent disabled:opacity-40"
+            className="hover:bg-accent rounded p-1 disabled:opacity-40"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -179,35 +179,35 @@ export default function AdminActivityPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-24">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
         </div>
       ) : logs.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card p-12 text-center">
+        <div className="border-border bg-card rounded-xl border border-dashed p-12 text-center">
           <p className="text-muted-foreground">No activity logs found.</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <div className="border-border bg-card overflow-x-auto rounded-xl border">
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-b border-border bg-muted/40 text-left">
-                <th className="px-3 py-3 font-medium text-muted-foreground">Timestamp</th>
-                <th className="px-3 py-3 font-medium text-muted-foreground">Event</th>
-                <th className="px-3 py-3 font-medium text-muted-foreground">Method</th>
-                <th className="px-3 py-3 font-medium text-muted-foreground">Path</th>
-                <th className="px-3 py-3 font-medium text-muted-foreground">Status</th>
-                <th className="px-3 py-3 font-medium text-muted-foreground">User</th>
-                <th className="px-3 py-3 font-medium text-muted-foreground">Error</th>
+              <tr className="border-border bg-muted/40 border-b text-left">
+                <th className="text-muted-foreground px-3 py-3 font-medium">Timestamp</th>
+                <th className="text-muted-foreground px-3 py-3 font-medium">Event</th>
+                <th className="text-muted-foreground px-3 py-3 font-medium">Method</th>
+                <th className="text-muted-foreground px-3 py-3 font-medium">Path</th>
+                <th className="text-muted-foreground px-3 py-3 font-medium">Status</th>
+                <th className="text-muted-foreground px-3 py-3 font-medium">User</th>
+                <th className="text-muted-foreground px-3 py-3 font-medium">Error</th>
               </tr>
             </thead>
             <tbody>
               {logs.map((log, i) => (
                 <tr
                   key={i}
-                  className={`border-b border-border last:border-0 ${
+                  className={`border-border border-b last:border-0 ${
                     log.error ? 'bg-red-50/40 dark:bg-red-950/20' : i % 2 === 0 ? '' : 'bg-muted/10'
                   }`}
                 >
-                  <td className="px-3 py-2.5 font-mono text-muted-foreground whitespace-nowrap">
+                  <td className="text-muted-foreground px-3 py-2.5 font-mono whitespace-nowrap">
                     {new Date(log.timestamp).toLocaleString(undefined, {
                       month: 'short',
                       day: 'numeric',
@@ -217,21 +217,23 @@ export default function AdminActivityPage() {
                     })}
                   </td>
                   <td className="px-3 py-2.5">
-                    <span className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-secondary-foreground">
+                    <span className="bg-secondary text-secondary-foreground rounded-md px-1.5 py-0.5 font-mono">
                       {log.event}
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-muted-foreground">{log.method}</td>
-                  <td className="px-3 py-2.5 font-mono text-muted-foreground max-w-[200px] truncate">
+                  <td className="text-muted-foreground px-3 py-2.5 font-mono">{log.method}</td>
+                  <td className="text-muted-foreground max-w-[200px] truncate px-3 py-2.5 font-mono">
                     {log.path}
                   </td>
-                  <td className={`px-3 py-2.5 font-mono font-semibold ${statusColor(log.statusCode)}`}>
+                  <td
+                    className={`px-3 py-2.5 font-mono font-semibold ${statusColor(log.statusCode)}`}
+                  >
                     {log.statusCode ?? '—'}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-muted-foreground max-w-[100px] truncate">
+                  <td className="text-muted-foreground max-w-[100px] truncate px-3 py-2.5 font-mono">
                     {log.userId}
                   </td>
-                  <td className="px-3 py-2.5 text-red-500 max-w-[180px] truncate">
+                  <td className="max-w-[180px] truncate px-3 py-2.5 text-red-500">
                     {log.error || ''}
                   </td>
                 </tr>

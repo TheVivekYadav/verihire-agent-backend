@@ -100,7 +100,7 @@ export default function KnowledgeBasePage() {
 
   const contentTypeIcon = (ct: KnowledgeBaseEntry['contentType']) => {
     if (ct === 'youtube_transcript') return <Youtube className="h-4 w-4 text-red-500" />;
-    if (ct === 'github_repo') return <Github className="h-4 w-4 text-foreground" />;
+    if (ct === 'github_repo') return <Github className="text-foreground h-4 w-4" />;
     if (ct === 'book') return <BookOpen className="h-4 w-4 text-amber-500" />;
     return <BookOpen className="h-4 w-4 text-blue-500" />;
   };
@@ -109,11 +109,11 @@ export default function KnowledgeBasePage() {
     <div className="mx-auto max-w-5xl px-6 py-10">
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Knowledge Base</h1>
-          <p className="mt-1 text-muted-foreground">
-            Add YouTube transcripts, book excerpts, text articles, and GitHub repo content.
-            Entries are indexed into the vector store so the AI interviewer can retrieve
-            relevant context during sessions.
+          <h1 className="text-foreground text-3xl font-bold">Knowledge Base</h1>
+          <p className="text-muted-foreground mt-1">
+            Add YouTube transcripts, book excerpts, text articles, and GitHub repo content. Entries
+            are indexed into the vector store so the AI interviewer can retrieve relevant context
+            during sessions.
           </p>
         </div>
         <button
@@ -121,7 +121,7 @@ export default function KnowledgeBasePage() {
             setForm(EMPTY_FORM);
             setShowForm(true);
           }}
-          className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium"
         >
           <Plus className="h-4 w-4" />
           Add Entry
@@ -136,15 +136,15 @@ export default function KnowledgeBasePage() {
 
       {/* Add entry form */}
       {showForm && (
-        <div className="mb-6 rounded-xl border border-border bg-card p-6">
-          <h2 className="mb-4 text-lg font-semibold text-foreground">Add Knowledge Base Entry</h2>
+        <div className="border-border bg-card mb-6 rounded-xl border p-6">
+          <h2 className="text-foreground mb-4 text-lg font-semibold">Add Knowledge Base Entry</h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">
+              <label className="text-foreground mb-1 block text-sm font-medium">
                 Interview Type *
               </label>
               <select
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                className="border-border bg-background text-foreground focus:ring-primary w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 value={form.interviewTypeId}
                 onChange={(e) => setForm({ ...form, interviewTypeId: e.target.value })}
                 required
@@ -157,7 +157,7 @@ export default function KnowledgeBasePage() {
                 ))}
               </select>
               {types.length === 0 && (
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="text-muted-foreground mt-1 text-xs">
                   No interview types found.{' '}
                   <a href="/admin/interview-types" className="underline">
                     Create one first.
@@ -166,11 +166,11 @@ export default function KnowledgeBasePage() {
               )}
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">
+              <label className="text-foreground mb-1 block text-sm font-medium">
                 Content Type *
               </label>
               <select
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                className="border-border bg-background text-foreground focus:ring-primary rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 value={form.contentType}
                 onChange={(e) =>
                   setForm({
@@ -187,9 +187,9 @@ export default function KnowledgeBasePage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">Title *</label>
+              <label className="text-foreground mb-1 block text-sm font-medium">Title *</label>
               <input
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
                 placeholder={
@@ -203,12 +203,11 @@ export default function KnowledgeBasePage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">
-                Source URL{' '}
-                <span className="font-normal text-muted-foreground">(optional)</span>
+              <label className="text-foreground mb-1 block text-sm font-medium">
+                Source URL <span className="text-muted-foreground font-normal">(optional)</span>
               </label>
               <input
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 value={form.sourceUrl}
                 onChange={(e) => setForm({ ...form, sourceUrl: e.target.value })}
                 placeholder={
@@ -221,8 +220,8 @@ export default function KnowledgeBasePage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">Content *</label>
-              <p className="mb-1 text-xs text-muted-foreground">
+              <label className="text-foreground mb-1 block text-sm font-medium">Content *</label>
+              <p className="text-muted-foreground mb-1 text-xs">
                 {form.contentType === 'youtube_transcript'
                   ? 'Paste the full transcript text here.'
                   : form.contentType === 'github_repo'
@@ -232,7 +231,7 @@ export default function KnowledgeBasePage() {
                       : 'Paste the article or reference text here.'}
               </p>
               <textarea
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 rows={8}
                 value={form.content}
                 onChange={(e) => setForm({ ...form, content: e.target.value })}
@@ -244,14 +243,14 @@ export default function KnowledgeBasePage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60"
               >
                 {saving ? 'Indexing…' : 'Add to Knowledge Base'}
               </button>
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-accent"
+                className="border-border text-foreground hover:bg-accent rounded-lg border px-4 py-2 text-sm font-medium"
               >
                 Cancel
               </button>
@@ -262,9 +261,9 @@ export default function KnowledgeBasePage() {
 
       {/* Filter */}
       <div className="mb-4 flex items-center gap-3">
-        <label className="text-sm font-medium text-foreground">Filter by type:</label>
+        <label className="text-foreground text-sm font-medium">Filter by type:</label>
         <select
-          className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+          className="border-border bg-background text-foreground focus:ring-primary rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
           value={filterTypeId}
           onChange={(e) => setFilterTypeId(e.target.value)}
         >
@@ -281,7 +280,7 @@ export default function KnowledgeBasePage() {
       {loading ? (
         <p className="text-muted-foreground">Loading…</p>
       ) : entries.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card p-12 text-center">
+        <div className="border-border bg-card rounded-xl border border-dashed p-12 text-center">
           <p className="text-muted-foreground">
             No knowledge base entries yet. Add one to get started.
           </p>
@@ -291,13 +290,13 @@ export default function KnowledgeBasePage() {
           {entries.map((e) => (
             <div
               key={e.id}
-              className="flex items-start justify-between rounded-xl border border-border bg-card p-5"
+              className="border-border bg-card flex items-start justify-between rounded-xl border p-5"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   {contentTypeIcon(e.contentType)}
-                  <p className="truncate font-semibold text-foreground">{e.title}</p>
-                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                  <p className="text-foreground truncate font-semibold">{e.title}</p>
+                  <span className="bg-muted text-muted-foreground shrink-0 rounded-full px-2 py-0.5 text-xs">
                     {CONTENT_TYPE_LABELS[e.contentType]}
                   </span>
                 </div>
@@ -311,18 +310,18 @@ export default function KnowledgeBasePage() {
                     {e.sourceUrl}
                   </a>
                 )}
-                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                <p className="text-muted-foreground mt-1 line-clamp-2 text-sm">
                   {e.content.slice(0, 200)}
                   {e.content.length > 200 ? '…' : ''}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="text-muted-foreground mt-1 text-xs">
                   {types.find((t) => t.id === e.interviewTypeId)?.name ?? e.interviewTypeId} · Added{' '}
                   {new Date(e.createdAt).toLocaleDateString()}
                 </p>
               </div>
               <button
                 onClick={() => handleDelete(e.id)}
-                className="ml-4 shrink-0 rounded-lg p-2 text-muted-foreground hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
+                className="text-muted-foreground ml-4 shrink-0 rounded-lg p-2 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
                 title="Delete"
               >
                 <Trash2 className="h-4 w-4" />

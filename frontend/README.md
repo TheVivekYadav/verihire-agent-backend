@@ -122,15 +122,15 @@ This runs `next build` followed by `next start` inside the container — identic
 
 ### Useful commands
 
-| Task | Command |
-|---|---|
-| Start dev server | `docker compose up --build` |
-| Start dev server (detached) | `docker compose up --build -d` |
-| View logs | `docker compose logs -f` |
-| Stop and remove containers | `docker compose down` |
-| Remove containers **and** volumes | `docker compose down -v` |
-| Test production build | `docker compose -f docker-compose.prod.yml up --build` |
-| Rebuild image (deps changed) | `docker compose build --no-cache` |
+| Task                              | Command                                                |
+| --------------------------------- | ------------------------------------------------------ |
+| Start dev server                  | `docker compose up --build`                            |
+| Start dev server (detached)       | `docker compose up --build -d`                         |
+| View logs                         | `docker compose logs -f`                               |
+| Stop and remove containers        | `docker compose down`                                  |
+| Remove containers **and** volumes | `docker compose down -v`                               |
+| Test production build             | `docker compose -f docker-compose.prod.yml up --build` |
+| Rebuild image (deps changed)      | `docker compose build --no-cache`                      |
 
 > [!NOTE]
 > If you change `package.json` or `pnpm-lock.yaml`, run

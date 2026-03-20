@@ -2,15 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  BarChart3,
-  BookOpen,
-  Database,
-  FolderOpen,
-  Mic,
-  Users,
-  Video,
-} from 'lucide-react';
+import { BarChart3, BookOpen, Bot, Database, FolderOpen, Mic, Users, Video } from 'lucide-react';
 
 interface AdminStats {
   totalUsers: number;
@@ -44,8 +36,8 @@ export default function AdminPage() {
   return (
     <div className="mx-auto max-w-7xl px-6 py-10">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-foreground">Admin Dashboard</h1>
-        <p className="mt-1 text-muted-foreground">
+        <h1 className="text-foreground text-3xl font-bold">Admin Dashboard</h1>
+        <p className="text-muted-foreground mt-1">
           Manage interview types, knowledge base, and users from one place.
         </p>
       </div>
@@ -99,6 +91,12 @@ export default function AdminPage() {
           description="Upload YouTube transcripts, book excerpts, and GitHub project content for agent context."
         />
         <QuickLink
+          href="/admin/agents"
+          icon={<Bot className="h-6 w-6 text-teal-500" />}
+          title="Voice Agents"
+          description="Create and manage voice agent configurations with custom behavior and model settings."
+        />
+        <QuickLink
           href="/admin/users"
           icon={<Users className="h-6 w-6 text-blue-500" />}
           title="Users"
@@ -132,17 +130,17 @@ export default function AdminPage() {
 
       {/* Recent activity */}
       {!loading && (stats?.recentInterviews?.length ?? 0) > 0 && (
-        <div className="rounded-xl border border-border bg-card p-6">
-          <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
-            <BarChart3 className="h-5 w-5 text-muted-foreground" />
+        <div className="border-border bg-card rounded-xl border p-6">
+          <h2 className="text-foreground mb-4 flex items-center gap-2 text-lg font-semibold">
+            <BarChart3 className="text-muted-foreground h-5 w-5" />
             Recent Interviews
           </h2>
-          <div className="divide-y divide-border">
+          <div className="divide-border divide-y">
             {stats!.recentInterviews.map((item, i) => (
               <div key={i} className="flex items-center justify-between py-3">
                 <div>
-                  <p className="text-sm font-medium text-foreground">{item.topicName}</p>
-                  <p className="text-xs text-muted-foreground">User: {item.userId}</p>
+                  <p className="text-foreground text-sm font-medium">{item.topicName}</p>
+                  <p className="text-muted-foreground text-xs">User: {item.userId}</p>
                 </div>
                 <div className="text-right">
                   <span
@@ -156,7 +154,7 @@ export default function AdminPage() {
                   >
                     {item.score}%
                   </span>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-muted-foreground text-xs">
                     {new Date(item.endedAt).toLocaleDateString()}
                   </p>
                 </div>
@@ -181,10 +179,10 @@ function StatCard({
   bg: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-5">
+    <div className="border-border bg-card rounded-xl border p-5">
       <div className={`mb-3 inline-flex rounded-lg p-2 ${bg}`}>{icon}</div>
-      <p className="text-2xl font-bold text-foreground">{value}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{label}</p>
+      <p className="text-foreground text-2xl font-bold">{value}</p>
+      <p className="text-muted-foreground mt-1 text-sm">{label}</p>
     </div>
   );
 }
@@ -203,12 +201,12 @@ function QuickLink({
   return (
     <Link
       href={href}
-      className="group flex flex-col gap-3 rounded-xl border border-border bg-card p-6 transition-colors hover:border-primary/50 hover:bg-accent"
+      className="group border-border bg-card hover:border-primary/50 hover:bg-accent flex flex-col gap-3 rounded-xl border p-6 transition-colors"
     >
       <div>{icon}</div>
       <div>
-        <p className="font-semibold text-foreground group-hover:text-primary">{title}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+        <p className="text-foreground group-hover:text-primary font-semibold">{title}</p>
+        <p className="text-muted-foreground mt-1 text-sm">{description}</p>
       </div>
     </Link>
   );

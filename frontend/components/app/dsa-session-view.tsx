@@ -309,8 +309,7 @@ export const DSASessionView = ({
                 </div>
               </div>
 
-              <ScrollArea ref={scrollAreaRef} className="flex-1 p-6 font-mono text-sm">
-              </ScrollArea>
+              <ScrollArea ref={scrollAreaRef} className="flex-1 p-6 font-mono text-sm"></ScrollArea>
             </motion.div>
           )}
         </AnimatePresence>
@@ -348,4 +347,3 @@ export const DSASessionView = ({
     </section>
   );
 };
-

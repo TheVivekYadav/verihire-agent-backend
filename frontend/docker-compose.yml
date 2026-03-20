@@ -13,7 +13,7 @@ services:
       context: .
       target: dev
     ports:
-      - "3000:3000"
+      - '3000:3000'
     volumes:
       # Bind-mount the source so edits on the host trigger hot reload
       - .:/app
