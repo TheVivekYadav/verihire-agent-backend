@@ -2,19 +2,30 @@
 
 Centralises room-name parsing, model defaults, and session creation so
 that ``main.py`` stays thin and each concern can be tested independently.
+
+Room name convention (set by the frontend connection-details API):
+    ``<userId>-interview-<topic>[-<timestamp>]``
+
+Where ``<topic>`` can be:
+  * A built-in topic key  (e.g. ``python``, ``system_design``, ``dsa``)
+  * A custom interview-type ID starting with ``custom_``
+    (e.g. ``custom_1718000000_ab3c9d``)
+
+Any room whose name does not match the pattern is dispatched to an
+informational agent that politely tells the user to start a session from
+the dashboard.
 """
 from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Tuple
+from typing import Any, Optional, Tuple
 
-from livekit.agents import AgentSession
+from livekit.agents import Agent, AgentSession
 from livekit.plugins import deepgram, openai
 
-from profile_agent import ProfileBuilderAgent, ProfileData
 from interview_agent import InterviewAgent, InterviewData
 
 logger = logging.getLogger("verihire.pipeline")
@@ -34,8 +45,8 @@ TTS_VOICE: str = "alloy"
 
 class RoomKind(str, Enum):
     """Type of agent session to start based on the LiveKit room name."""
-    PROFILE = "profile"
     INTERVIEW = "interview"
+    UNKNOWN = "unknown"
 
 
 @dataclass(frozen=True)
@@ -45,15 +56,19 @@ class RoomInfo:
     kind: RoomKind
     user_id: str
     topic: str = "general"
+    # Set when topic is a custom interview-type ID (starts with "custom_").
+    # The InterviewAgent uses this to fetch knowledge-base context from the
+    # backend before the first greeting.
+    interview_type_id: Optional[str] = field(default=None)
 
 
-# <userId>-interview-<topic>[-<timestamp>]
+# ``<userId>-interview-<topic>[-<timestamp>]``
+# Topic may include underscores but NOT hyphens (use underscores for multi-
+# word topics, e.g. ``system_design``).  An optional pure-digit suffix is
+# treated as a timestamp and ignored.
 _INTERVIEW_RE = re.compile(
-    r"^(?P<user_id>.+?)-interview-(?P<topic>[^-]+)(?:-\d+)?$"
+    r"^(?P<user_id>.+?)-interview-(?P<topic>[^-]+(?:_[^-]+)*)(?:-\d+)?$"
 )
-
-# <userId>-profile
-_PROFILE_RE = re.compile(r"^(?P<user_id>.+)-profile$")
 
 
 def parse_room_name(room_name: str) -> RoomInfo:
@@ -61,37 +76,34 @@ def parse_room_name(room_name: str) -> RoomInfo:
 
     Supported formats
     -----------------
-    * ``<userId>-interview-<topic>[-<timestamp>]``  → :attr:`RoomKind.INTERVIEW`
-    * ``<userId>-profile``                          → :attr:`RoomKind.PROFILE`
-    * Anything else is treated as a profile session; the user ID is taken
-      from the text before the first ``-`` character (or the whole name).
+    * ``<userId>-interview-<topic>[-<ts>]``   → :attr:`RoomKind.INTERVIEW`
+    * Anything else                           → :attr:`RoomKind.UNKNOWN`
+
+    Custom interview-type IDs start with ``custom_``.  When detected, the
+    full topic string is also stored in :attr:`RoomInfo.interview_type_id`
+    so the agent can fetch the associated knowledge base.
     """
     m = _INTERVIEW_RE.match(room_name)
     if m:
+        topic = m.group("topic")
+        interview_type_id: Optional[str] = topic if topic.startswith("custom_") else None
         return RoomInfo(
             room_name=room_name,
             kind=RoomKind.INTERVIEW,
             user_id=m.group("user_id"),
-            topic=m.group("topic"),
+            topic=topic,
+            interview_type_id=interview_type_id,
         )
 
-    m = _PROFILE_RE.match(room_name)
-    if m:
-        return RoomInfo(
-            room_name=room_name,
-            kind=RoomKind.PROFILE,
-            user_id=m.group("user_id"),
-        )
-
-    # Fallback: anything before the first '-' is used as the user ID
+    # Fallback – unrecognised format
     user_id = room_name.split("-")[0] if "-" in room_name else room_name
     logger.warning(
-        "Unrecognised room name format '%s'; defaulting to PROFILE agent",
+        "Unrecognised room name format '%s'; dispatching informational agent",
         room_name,
     )
     return RoomInfo(
         room_name=room_name,
-        kind=RoomKind.PROFILE,
+        kind=RoomKind.UNKNOWN,
         user_id=user_id,
     )
 
@@ -100,16 +112,31 @@ def parse_room_name(room_name: str) -> RoomInfo:
 # Session factory
 # ---------------------------------------------------------------------------
 
+class _InformationalAgent(Agent):
+    """Minimal agent used when the room name cannot be parsed."""
+
+    async def on_enter(self) -> None:
+        await self.session.generate_reply(
+            instructions=(
+                "Politely inform the user that this session type is not recognised. "
+                "Ask them to return to the VeriHire dashboard and start a new interview "
+                "from there. Keep the message short and friendly, then say goodbye."
+            ),
+            allow_interruptions=False,
+        )
+
+
 def build_session(room_info: RoomInfo, vad: Any) -> Tuple[AgentSession, object]:
     """Build the ``(session, agent)`` pair for the given room.
 
-    The caller is responsible for calling ``session.start()``.
+    The caller is responsible for starting the returned session.
     """
     if room_info.kind == RoomKind.INTERVIEW:
         logger.info(
-            "Creating InterviewAgent for user=%s topic=%s",
+            "Creating InterviewAgent for user=%s topic=%s interview_type_id=%s",
             room_info.user_id,
             room_info.topic,
+            room_info.interview_type_id,
         )
         session: AgentSession = AgentSession[InterviewData](
             vad=vad,
@@ -118,19 +145,22 @@ def build_session(room_info: RoomInfo, vad: Any) -> Tuple[AgentSession, object]:
             tts=openai.TTS(voice=TTS_VOICE),
             userdata=InterviewData(topic=room_info.topic),
         )
-        agent = InterviewAgent(user_id=room_info.user_id, topic=room_info.topic)
-    else:
-        logger.info(
-            "Creating ProfileBuilderAgent for user=%s",
-            room_info.user_id,
+        agent = InterviewAgent(
+            user_id=room_info.user_id,
+            topic=room_info.topic,
+            interview_type_id=room_info.interview_type_id,
         )
-        session = AgentSession[ProfileData](
+    else:
+        logger.warning(
+            "Unknown room kind for room '%s'; starting informational agent",
+            room_info.room_name,
+        )
+        session = AgentSession(
             vad=vad,
             llm=openai.LLM(model=LLM_MODEL),
             stt=deepgram.STT(model=STT_MODEL),
             tts=openai.TTS(voice=TTS_VOICE),
-            userdata=ProfileData(),
         )
-        agent = ProfileBuilderAgent(user_id=room_info.user_id)
+        agent = _InformationalAgent(instructions="You are a helpful assistant.")
 
     return session, agent

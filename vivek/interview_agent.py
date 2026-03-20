@@ -99,35 +99,46 @@ class InterviewData:
 class InterviewAgent(Agent):
     """AI agent that conducts technical interviews"""
     
-    def __init__(self, user_id: str, topic: str) -> None:
+    def __init__(self, user_id: str, topic: str, interview_type_id: Optional[str] = None) -> None:
         super().__init__(instructions=_build_instructions(topic))
         self.user_id = user_id
         self.topic = topic
-        logger.info(f"InterviewAgent initialized for user: {user_id}, topic: {topic}")
+        self.interview_type_id = interview_type_id
+        logger.info(
+            "InterviewAgent initialized for user: %s, topic: %s, interview_type_id: %s",
+            user_id, topic, interview_type_id,
+        )
 
     async def on_enter(self):
         """Called when agent enters the session"""
         logger.info("Interview Agent entering session")
         
-        # Fetch user profile, past vector context, and mem0 memories in parallel.
+        # Fetch user profile, past vector context, mem0 memories, and (for
+        # custom interview types) the knowledge-base context in parallel.
         # Cap total wait time so a slow/unreachable backend doesn't delay the
         # first greeting.
+        kb_coro = (
+            self._fetch_knowledge_base_context(self.interview_type_id, self.topic)
+            if self.interview_type_id
+            else _empty_list()
+        )
         try:
-            profile, past_context, memories = await asyncio.wait_for(
+            profile, past_context, memories, kb_context = await asyncio.wait_for(
                 asyncio.gather(
                     self._fetch_profile(),
                     self._fetch_relevant_context(self.topic),
                     memory_service.search(self.user_id, self.topic, limit=5),
+                    kb_coro,
                 ),
                 timeout=10.0,
             )
         except asyncio.TimeoutError:
             logger.warning(
-                "Timed out fetching profile/context/memories for user %s; "
+                "Timed out fetching profile/context/memories/kb for user %s; "
                 "proceeding with default instructions",
                 self.user_id,
             )
-            profile, past_context, memories = None, [], []
+            profile, past_context, memories, kb_context = None, [], [], []
         
         # Update instructions with profile context
         profile_context = ""
