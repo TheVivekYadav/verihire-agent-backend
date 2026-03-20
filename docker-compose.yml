@@ -1,4 +1,15 @@
 services:
+  # ─── Qdrant Vector Database (optional) ────────────────────────────────────
+  qdrant:
+    image: qdrant/qdrant:v1.13.4
+    restart: unless-stopped
+    profiles:
+      - qdrant
+    volumes:
+      - qdrant_data:/qdrant/storage
+    ports:
+      - "6333:6333"  # HTTP / gRPC
+
   # ─── Neo4j Database ────────────────────────────────────────────────────────
   neo4j:
     image: neo4j:5
@@ -49,6 +60,9 @@ services:
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?LIVEKIT_API_KEY is required}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET is required}
       AGENT_SECRET: ${AGENT_SECRET:?AGENT_SECRET is required}
+      QDRANT_URL: ${QDRANT_URL:-}
+    ports:
+      - "${PORT:-8000}:${PORT:-8000}"
     healthcheck:
       test:
         [
@@ -79,6 +93,8 @@ services:
       DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:?DEEPGRAM_API_KEY is required}
       BACKEND_URL: http://core:${PORT:-8000}
       AGENT_SECRET: ${AGENT_SECRET:?AGENT_SECRET is required}
+      QDRANT_URL: ${QDRANT_URL:-}
+      MEM0_API_KEY: ${MEM0_API_KEY:-}
 
   # ─── Next.js Frontend ─────────────────────────────────────────────────────
   frontend:
@@ -158,5 +174,6 @@ services:
 
 volumes:
   neo4j_data:
+  qdrant_data:
   caddy_data:
   caddy_config:

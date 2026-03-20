@@ -318,7 +318,7 @@ class InterviewAgent(Agent):
         )
 
     async def _save_interview_result(self, data: InterviewData, score: int, summary: str):
-        """Save interview results to the core backend API"""
+        """Save interview results to the core backend API and persist a mem0 memory."""
         try:
             payload = {
                 "userId": self.user_id,
@@ -349,4 +349,13 @@ class InterviewAgent(Agent):
                     
         except Exception as e:
             logger.error(f"Error saving interview to backend: {e}")
+
+        # Persist a long-term memory so future sessions can benefit from this
+        # interview's outcomes (fire-and-forget; failures are swallowed inside
+        # memory_service.add so they never disrupt the session close).
+        memory_text = (
+            f"Completed a {self.topic} interview with a score of {score}%. "
+            f"Summary: {summary}"
+        )
+        await memory_service.add(self.user_id, memory_text)
 
