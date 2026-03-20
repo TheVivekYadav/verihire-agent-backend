@@ -110,7 +110,7 @@ export default function ProfilePage() {
             <h2 className="text-xl font-semibold">Skills</h2>
           </div>
           <div className="flex flex-wrap gap-2">
-            {profile.skills.map((skill, i) => (
+            {(profile.skills || []).map((skill, i) => (
               <span
                 key={i}
                 className="bg-secondary text-secondary-foreground rounded-full px-3 py-1 text-sm font-medium"
@@ -128,7 +128,7 @@ export default function ProfilePage() {
             <h2 className="text-xl font-semibold">Experience</h2>
           </div>
           <div className="grid gap-4">
-            {profile.experience.map((exp, i) => (
+            {(profile.experience || []).map((exp, i) => (
               <div key={i} className="border-input bg-card rounded-lg border p-4 shadow-sm">
                 <h3 className="font-semibold">{exp.title}</h3>
                 <p className="text-muted-foreground">{exp.company}</p>
@@ -145,7 +145,7 @@ export default function ProfilePage() {
             <h2 className="text-xl font-semibold">Education</h2>
           </div>
           <div className="grid gap-4">
-            {profile.education.map((edu, i) => (
+            {(profile.education || []).map((edu, i) => (
               <div key={i} className="border-input bg-card rounded-lg border p-4 shadow-sm">
                 <h3 className="font-semibold">{edu.school}</h3>
                 <p className="text-muted-foreground">{edu.degree}</p>
