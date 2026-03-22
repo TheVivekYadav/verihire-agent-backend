@@ -257,7 +257,7 @@ export default function AgentsPage() {
   const interviewAgents = agents.filter((a) => a.agentType === 'interview');
   const profileAgents = agents.filter((a) => a.agentType === 'profile');
 
-  function AgentChannel({ agent }: { agent: VoiceAgent }) {
+  function renderAgentChannel(agent: VoiceAgent) {
     const isSelected = selectedAgent?.id === agent.id;
     return (
       <button
@@ -282,13 +282,10 @@ export default function AgentsPage() {
     );
   }
 
-  function SidebarSection({
-    label,
-    items,
-  }: {
-    label: string;
-    items: VoiceAgent[];
-  }) {
+  function renderSidebarSection(
+    label: string,
+    items: VoiceAgent[]
+  ) {
     if (items.length === 0) return null;
     return (
       <div className="mb-2">
@@ -298,7 +295,7 @@ export default function AgentsPage() {
           </span>
         </div>
         {items.map((a) => (
-          <AgentChannel key={a.id} agent={a} />
+          <div key={a.id}>{renderAgentChannel(a)}</div>
         ))}
       </div>
     );
@@ -306,7 +303,7 @@ export default function AgentsPage() {
 
   // ── Detail / Edit panel ───────────────────────────────────────────────────
 
-  function AgentDetail({ agent }: { agent: VoiceAgent }) {
+  function renderAgentDetail(agent: VoiceAgent) {
     return (
       <div className="flex h-full flex-col">
         {/* Channel header */}
@@ -420,7 +417,7 @@ export default function AgentsPage() {
 
   // ── Create / Edit form panel ──────────────────────────────────────────────
 
-  function AgentForm() {
+  function renderAgentForm() {
     const isEdit = Boolean(editingAgent);
     return (
       <div className="flex h-full flex-col">
@@ -574,7 +571,7 @@ export default function AgentsPage() {
 
   // ── Empty / loading states ────────────────────────────────────────────────
 
-  function EmptyMain() {
+  function renderEmptyMain() {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
         <Bot className="text-muted-foreground/40 h-16 w-16" />
@@ -644,8 +641,8 @@ export default function AgentsPage() {
 
               {categoryOpen && (
                 <>
-                  <SidebarSection label="Interview" items={interviewAgents} />
-                  <SidebarSection label="Profile" items={profileAgents} />
+                  {renderSidebarSection('Interview', interviewAgents)}
+                  {renderSidebarSection('Profile', profileAgents)}
                 </>
               )}
             </>
@@ -697,11 +694,11 @@ export default function AgentsPage() {
         {/* Panel content */}
         <div className="min-h-0 flex-1">
           {showCreateForm ? (
-            <AgentForm />
+            renderAgentForm()
           ) : selectedAgent ? (
-            <AgentDetail agent={selectedAgent} />
+            renderAgentDetail(selectedAgent)
           ) : (
-            <EmptyMain />
+            renderEmptyMain()
           )}
         </div>
       </div>
