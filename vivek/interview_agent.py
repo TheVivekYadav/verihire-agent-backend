@@ -364,4 +364,3 @@ class InterviewAgent(Agent):
             f"Summary: {summary}"
         )
         await memory_service.add(self.user_id, memory_text)
-
