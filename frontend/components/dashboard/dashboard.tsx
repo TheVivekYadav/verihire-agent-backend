@@ -23,11 +23,21 @@ interface DashboardStats {
 
 type ActiveTab = 'overview' | 'resume' | 'github';
 
+interface InterviewType {
+  id: string;
+  name: string;
+  description: string;
+  category: 'core' | 'dev' | 'custom';
+  subtopics: string[];
+}
+
 export function Dashboard() {
   const { user } = useUser();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [interviewTypes, setInterviewTypes] = useState<InterviewType[]>([]);
+  const [loadingTypes, setLoadingTypes] = useState(true);
 
   useEffect(() => {
     async function fetchStats() {
@@ -43,7 +53,23 @@ export function Dashboard() {
         setLoadingStats(false);
       }
     }
+
+    async function fetchInterviewTypes() {
+      try {
+        const res = await fetch('/api/interview-types');
+        if (res.ok) {
+          const data = await res.json();
+          setInterviewTypes(data.interviewTypes || []);
+        }
+      } catch (err) {
+        console.error('Failed to load interview types', err);
+      } finally {
+        setLoadingTypes(false);
+      }
+    }
+
     fetchStats();
+    fetchInterviewTypes();
   }, []);
 
   const firstName = user?.firstName ?? user?.username ?? 'there';
@@ -111,7 +137,14 @@ export function Dashboard() {
         </div>
 
         {/* Tab panels */}
-        {activeTab === 'overview' && <OverviewPanel stats={stats} loading={loadingStats} />}
+        {activeTab === 'overview' && (
+          <OverviewPanel 
+            stats={stats} 
+            loading={loadingStats} 
+            interviewTypes={interviewTypes} 
+            loadingTypes={loadingTypes} 
+          />
+        )}
         {activeTab === 'resume' && <ResumeSection />}
         {activeTab === 'github' && <GitHubSection />}
       </div>
@@ -143,7 +176,17 @@ function StatCard({
   );
 }
 
-function OverviewPanel({ stats, loading }: { stats: DashboardStats | null; loading: boolean }) {
+function OverviewPanel({ 
+  stats, 
+  loading, 
+  interviewTypes, 
+  loadingTypes 
+}: { 
+  stats: DashboardStats | null; 
+  loading: boolean;
+  interviewTypes: InterviewType[];
+  loadingTypes: boolean;
+}) {
   if (loading) {
     return (
       <div className="flex h-48 items-center justify-center">
@@ -226,19 +269,91 @@ function OverviewPanel({ stats, loading }: { stats: DashboardStats | null; loadi
         )}
       </div>
 
-      {/* Quick start card */}
-      <div className="border-primary/30 from-primary/5 to-primary/10 rounded-xl border bg-gradient-to-br p-6 shadow-sm md:col-span-2">
-        <h2 className="text-foreground mb-2 text-lg font-semibold">Ready to practice?</h2>
-        <p className="text-muted-foreground mb-4 text-sm">
-          Jump into a live AI-powered interview session and get real-time feedback.
-        </p>
-        <a
-          href="/interview"
-          className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90"
-        >
-          <Mic className="h-4 w-4" />
-          Start Interview
-        </a>
+      {/* Quick start section */}
+      <div className="md:col-span-2 mt-2">
+        <h2 className="text-foreground mb-4 text-xl font-bold flex items-center gap-2">
+          <Mic className="h-5 w-5 text-primary" />
+          Ready to practice? Select an Interview Type
+        </h2>
+        
+        {loadingTypes ? (
+          <div className="flex h-32 items-center justify-center border-border bg-card rounded-xl border border-dashed">
+             <div className="border-primary h-6 w-6 animate-spin rounded-full border-2 border-t-transparent" />
+          </div>
+        ) : interviewTypes.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {interviewTypes.map((type) => (
+              <div 
+                key={type.id} 
+                className="border-primary/20 from-primary/5 to-transparent rounded-xl border bg-gradient-to-br p-5 shadow-sm transition-all hover:shadow-md hover:border-primary/50 group flex flex-col h-full"
+              >
+                <div className="mb-2 flex items-center gap-2">
+                  <div className="bg-primary/10 rounded-md p-1.5">
+                    <FileText className="h-4 w-4 text-primary" />
+                  </div>
+                  <h3 className="text-foreground font-semibold">{type.name}</h3>
+                </div>
+                <p className="text-muted-foreground text-sm flex-grow mb-4 line-clamp-2">
+                  {type.description}
+                </p>
+                
+                {type.subtopics && type.subtopics.length > 0 && (
+                   <div className="flex flex-wrap gap-1 mb-4">
+                     {type.subtopics.slice(0, 3).map((topic, i) => (
+                       <span key={i} className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">
+                         {topic}
+                       </span>
+                     ))}
+                     {type.subtopics.length > 3 && (
+                       <span className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">
+                         +{type.subtopics.length - 3}
+                       </span>
+                     )}
+                   </div>
+                )}
+                
+                <a
+                  href={`/interview?topic=${encodeURIComponent(type.name)}`}
+                  className="bg-primary text-primary-foreground inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 w-full mt-auto"
+                >
+                  <Mic className="h-4 w-4" />
+                  Start Interview
+                </a>
+              </div>
+            ))}
+            
+            {/* General fallback option just in case */}
+            <div className="border-border bg-card rounded-xl border border-dashed p-5 flex flex-col items-center justify-center text-center gap-3">
+               <div className="bg-muted rounded-full p-3">
+                 <Mic className="h-6 w-6 text-muted-foreground" />
+               </div>
+               <div>
+                  <h3 className="text-foreground font-bold">General Interview</h3>
+                  <p className="text-muted-foreground text-sm">Practice standard software engineering questions</p>
+               </div>
+               <a
+                  href="/interview?topic=general"
+                  className="bg-secondary text-secondary-foreground mt-2 inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm hover:bg-secondary/80"
+                >
+                  Start General
+                </a>
+            </div>
+          </div>
+        ) : (
+          <div className="border-primary/30 from-primary/5 to-primary/10 rounded-xl border bg-gradient-to-br p-8 shadow-sm text-center">
+            <h3 className="text-foreground mb-2 text-lg font-semibold">No custom interview types found</h3>
+            <p className="text-muted-foreground mb-6 text-sm">
+              Your admins haven't created any custom interview types yet, but you can still do a general practice run.
+            </p>
+            <a
+              href="/interview?topic=general"
+              className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90"
+            >
+              <Mic className="h-4 w-4" />
+              Start General Interview
+            </a>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -20,10 +20,15 @@ const SessionContext = createContext<{
 interface SessionProviderProps {
   appConfig: AppConfig;
   children: React.ReactNode;
+  options?: {
+    existingToken?: string;
+    existingUrl?: string;
+    topic?: string;
+  };
 }
 
-export const SessionProvider = ({ appConfig, children }: SessionProviderProps) => {
-  const { room, isSessionActive, startSession, endSession } = useRoom(appConfig);
+export const SessionProvider = ({ appConfig, children, options }: SessionProviderProps) => {
+  const { room, isSessionActive, startSession, endSession } = useRoom(appConfig, options);
   const contextValue = useMemo(
     () => ({ appConfig, isSessionActive, startSession, endSession }),
     [appConfig, isSessionActive, startSession, endSession]

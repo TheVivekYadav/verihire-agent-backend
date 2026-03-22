@@ -38,6 +38,21 @@ router.get('/public', async (req, res) => {
 });
 
 /**
+ * GET /api/interview/types
+ * Returns all available custom interview types (no admin requirement, but needs auth).
+ * Uses adminService underneath to fetch the data.
+ */
+router.get('/types', requireAuth, async (_req, res) => {
+    try {
+        const types = await adminService.getInterviewTypes();
+        res.json({ interviewTypes: types });
+    } catch (error) {
+        console.error('Error fetching interview types:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
  * POST /api/interview/save
  * Save interview results – called by the voice agent after a session ends.
  * Requires: Agent authentication via X-Agent-Secret header

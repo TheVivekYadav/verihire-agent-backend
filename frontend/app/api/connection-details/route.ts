@@ -32,11 +32,20 @@ export async function POST(req: Request) {
     // Parse agent configuration from request body
     const body = await req.json();
     const agentName: string = body?.room_config?.agents?.[0]?.agent_name;
+    const topic: string = body?.topic || 'general'; // Default topic if not provided
 
     // Generate participant token
+    // In Next.js App Router we need to import auth dynamically or at top-level
+    const { auth } = await import('@clerk/nextjs/server');
+    const { userId } = await auth();
+
     const participantName = 'user';
-    const participantIdentity = `voice_assistant_user_${Math.floor(Math.random() * 10_000)}`;
-    const roomName = `voice_assistant_room_${Math.floor(Math.random() * 10_000)}`;
+    const participantIdentity = userId || `voice_assistant_user_${Math.floor(Math.random() * 10_000)}`;
+    
+    // Core fix: Format room name to match Python pipeline.py regex
+    // <userId>-interview-<topic>[-<timestamp>]
+    const safeTopic = topic.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
+    const roomName = `${participantIdentity}-interview-${safeTopic}-${Date.now()}`;
 
     const participantToken = await createParticipantToken(
       { identity: participantIdentity, name: participantName },
