@@ -14,8 +14,7 @@ from typing import Any, Optional, Tuple
 from livekit.agents import AgentSession
 from livekit.plugins import deepgram, openai
 
-from profile_agent import ProfileBuilderAgent, ProfileData
-from interview_agent import InterviewAgent, InterviewData
+from generic_agent import GenericAgent
 
 logger = logging.getLogger("verihire.pipeline")
 
@@ -125,39 +124,31 @@ def build_session(
     stt_model: str = (agent_config or {}).get("sttModel", STT_MODEL)
     tts_voice: str = (agent_config or {}).get("ttsVoice", TTS_VOICE)
     custom_instructions: Optional[str] = (agent_config or {}).get("customInstructions")
+    tools_config: list = (agent_config or {}).get("tools", [])
+    on_enter_webhook: Optional[str] = (agent_config or {}).get("onEnterWebhook")
 
-    if room_info.kind == RoomKind.INTERVIEW:
-        logger.info(
-            "Creating InterviewAgent for user=%s topic=%s llm=%s",
-            room_info.user_id,
-            room_info.topic,
-            llm_model,
-        )
-        session: AgentSession = AgentSession[InterviewData](
-            vad=vad,
-            llm=openai.LLM(model=llm_model),
-            stt=deepgram.STT(model=stt_model),
-            tts=openai.TTS(voice=tts_voice),
-            userdata=InterviewData(topic=room_info.topic),
-        )
-        agent = InterviewAgent(
-            user_id=room_info.user_id,
-            topic=room_info.topic,
-            custom_instructions=custom_instructions,
-        )
-    else:
-        logger.info(
-            "Creating ProfileBuilderAgent for user=%s llm=%s",
-            room_info.user_id,
-            llm_model,
-        )
-        session = AgentSession[ProfileData](
-            vad=vad,
-            llm=openai.LLM(model=llm_model),
-            stt=deepgram.STT(model=stt_model),
-            tts=openai.TTS(voice=tts_voice),
-            userdata=ProfileData(),
-        )
-        agent = ProfileBuilderAgent(user_id=room_info.user_id)
+    logger.info(
+        "Creating GenericAgent for user=%s topic=%s llm=%s",
+        room_info.user_id,
+        room_info.topic,
+        llm_model,
+    )
+
+    session = AgentSession[dict](
+        vad=vad,
+        llm=openai.LLM(model=llm_model),
+        stt=deepgram.STT(model=stt_model),
+        tts=openai.TTS(voice=tts_voice),
+        userdata={},
+    )
+    
+    agent = GenericAgent(
+        user_id=room_info.user_id,
+        session_id=str(id(session)),
+        topic=room_info.topic,
+        base_instructions=custom_instructions,
+        tools_config=tools_config,
+        on_enter_webhook=on_enter_webhook,
+    )
 
     return session, agent

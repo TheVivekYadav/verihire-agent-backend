@@ -76,6 +76,9 @@ services:
       AGENT_SECRET: ${AGENT_SECRET:?AGENT_SECRET is required}
       QDRANT_URL: ${QDRANT_URL:-}
       MEM0_API_KEY: ${MEM0_API_KEY:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-https://cloud.langfuse.com}
 
   # ─── Frontend ─────────────────────────────────────────────────────────────
   frontend:

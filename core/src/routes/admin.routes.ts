@@ -517,6 +517,8 @@ router.post('/agents', async (req, res) => {
             ttsVoice,
             customInstructions,
             isActive,
+            tools,
+            onEnterWebhook,
         } = req.body as {
             name?: string;
             description?: string;
@@ -526,6 +528,8 @@ router.post('/agents', async (req, res) => {
             ttsVoice?: string;
             customInstructions?: string;
             isActive?: boolean;
+            tools?: import('../services/mongodb.service').VoiceAgentTool[];
+            onEnterWebhook?: string;
         };
 
         if (!name || !agentType) {
@@ -552,6 +556,8 @@ router.post('/agents', async (req, res) => {
             sttModel: sttModel ?? 'nova-3',
             ttsVoice: ttsVoice ?? 'alloy',
             customInstructions,
+            tools,
+            onEnterWebhook,
             isActive: isActive !== false,
             createdBy: adminUserId,
             createdAt: now,
@@ -600,6 +606,8 @@ router.put('/agents/:id', async (req, res) => {
             ttsVoice,
             customInstructions,
             isActive,
+            tools,
+            onEnterWebhook,
         } = req.body as {
             name?: string;
             description?: string;
@@ -609,6 +617,8 @@ router.put('/agents/:id', async (req, res) => {
             ttsVoice?: string;
             customInstructions?: string;
             isActive?: boolean;
+            tools?: import('../services/mongodb.service').VoiceAgentTool[];
+            onEnterWebhook?: string;
         };
 
         if (agentType !== undefined && agentType !== 'interview' && agentType !== 'profile') {
@@ -623,6 +633,8 @@ router.put('/agents/:id', async (req, res) => {
             ...(sttModel !== undefined && { sttModel }),
             ...(ttsVoice !== undefined && { ttsVoice }),
             ...(customInstructions !== undefined && { customInstructions }),
+            ...(tools !== undefined && { tools }),
+            ...(onEnterWebhook !== undefined && { onEnterWebhook }),
             ...(isActive !== undefined && { isActive }),
         });
 

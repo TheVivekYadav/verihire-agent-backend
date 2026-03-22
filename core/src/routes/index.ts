@@ -10,6 +10,7 @@ import topicsRoutes from './topics.routes';
 import githubRoutes from './github.routes';
 import adminRoutes from './admin.routes';
 import agentsRoutes from './agents.routes';
+import webhookRoutes from './webhook.routes';
 
 const router = Router();
 
@@ -25,6 +26,7 @@ router.use('/topics', topicsRoutes);
 router.use('/github', githubRoutes);
 router.use('/admin', adminRoutes);
 router.use('/agents', agentsRoutes);
+router.use('/webhooks', webhookRoutes);
 
 // Health check endpoint
 router.get('/health', (req, res) => {
@@ -53,6 +55,7 @@ router.get('/', (req, res) => {
             github: '/api/github',
             admin: '/api/admin',
             agents: '/api/agents',
+            webhooks: '/api/webhooks',
         }
     });
 });

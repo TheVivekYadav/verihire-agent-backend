@@ -27,6 +27,40 @@ BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
 AGENT_SECRET = os.getenv("AGENT_SECRET", "")
 
 
+def setup_langfuse():
+    """Initializes OpenTelemetry export to Langfuse using LiveKit's built-in traces."""
+    langfuse_public = os.getenv("LANGFUSE_PUBLIC_KEY")
+    langfuse_secret = os.getenv("LANGFUSE_SECRET_KEY")
+    langfuse_host = os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com")
+    
+    if not langfuse_public or not langfuse_secret:
+        logger.info("Langfuse public/secret keys not found in .env, skipping observability export.")
+        return
+        
+    try:
+        from opentelemetry import trace
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor
+        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+        import base64
+        
+        provider = TracerProvider()
+        auth = base64.b64encode(f"{langfuse_public}:{langfuse_secret}".encode("utf-8")).decode("utf-8")
+        
+        otlp_exporter = OTLPSpanExporter(
+            endpoint=f"{langfuse_host.rstrip('/')}/api/public/otlp/trace/v1/traces",
+            headers={"Authorization": f"Basic {auth}"}
+        )
+        
+        processor = BatchSpanProcessor(otlp_exporter)
+        provider.add_span_processor(processor)
+        
+        trace.set_tracer_provider(provider)
+        logger.info("Langfuse OpenTelemetry trace export initialized!")
+    except ImportError as e:
+        logger.warning(f"Failed to initialize Langfuse OpenTelemetry: {e}")
+
+
 def prewarm(proc: JobProcess):
     """Prewarm function to load models before agent starts."""
     proc.userdata["vad"] = silero.VAD.load()
@@ -131,6 +165,8 @@ async def entrypoint(ctx: JobContext):
 
 
 if __name__ == "__main__":
+    setup_langfuse()
+    
     cli.run_app(
         WorkerOptions(
             entrypoint_fnc=entrypoint,

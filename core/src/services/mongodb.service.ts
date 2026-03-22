@@ -29,6 +29,13 @@ export interface InterviewSession {
     isPublic?: boolean;
 }
 
+export interface VoiceAgentTool {
+    name: string;
+    description: string;
+    parameters: any; // JSON schema for parameters
+    webhookUrl: string;
+}
+
 /** Configuration for a managed voice agent that can be assigned to interviews. */
 export interface VoiceAgentConfig {
     id: string;
@@ -46,6 +53,12 @@ export interface VoiceAgentConfig {
     /** Optional system-prompt override. When set the agent ignores the default
      *  topic-based instructions and uses this text instead. */
     customInstructions?: string;
+    
+    /** Optional array of dynamic tools that the agent can call. */
+    tools?: VoiceAgentTool[];
+    /** Optional webhook URL called when the agent enters the session to fetch dynamic context. */
+    onEnterWebhook?: string;
+    
     isActive: boolean;
     createdBy: string;
     createdAt: Date;
