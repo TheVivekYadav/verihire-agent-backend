@@ -121,11 +121,13 @@ router.post('/interview-types', async (req, res) => {
         const adminUserId = req.user?.id;
         if (!adminUserId) return res.status(401).json({ error: 'Unauthorized' });
 
-        const { name, description, category, subtopics } = req.body as {
+        const { name, description, category, subtopics, agentConfigId, agentConfigName } = req.body as {
             name?: string;
             description?: string;
             category?: string;
             subtopics?: string[];
+            agentConfigId?: string;
+            agentConfigName?: string;
         };
 
         if (!name || !description) {
@@ -142,6 +144,8 @@ router.post('/interview-types', async (req, res) => {
             description,
             category: resolvedCategory,
             subtopics: Array.isArray(subtopics) ? subtopics : [],
+            agentConfigId,
+            agentConfigName,
         });
 
         res.status(201).json({ interviewType });
@@ -175,11 +179,13 @@ router.get('/interview-types/:id', async (req, res) => {
 router.put('/interview-types/:id', async (req, res) => {
     try {
         const { id } = req.params;
-        const { name, description, category, subtopics } = req.body as {
+        const { name, description, category, subtopics, agentConfigId, agentConfigName } = req.body as {
             name?: string;
             description?: string;
             category?: string;
             subtopics?: string[];
+            agentConfigId?: string;
+            agentConfigName?: string;
         };
 
         const updated = await adminService.updateInterviewType(id, {
@@ -187,6 +193,8 @@ router.put('/interview-types/:id', async (req, res) => {
             ...(description !== undefined && { description }),
             ...(category !== undefined && { category: category as 'core' | 'dev' | 'custom' }),
             ...(subtopics !== undefined && { subtopics }),
+            ...(agentConfigId !== undefined && { agentConfigId: agentConfigId || undefined }),
+            ...(agentConfigName !== undefined && { agentConfigName: agentConfigName || undefined }),
         });
 
         if (!updated) return res.status(404).json({ error: 'Interview type not found' });
@@ -657,6 +665,127 @@ router.delete('/agents/:id', async (req, res) => {
         res.json({ success: true });
     } catch (error) {
         console.error('[Admin] Error deleting voice agent:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// ── Agent Tools Library ───────────────────────────────────────────────────────
+
+/**
+ * GET /api/admin/tools
+ * List all agent tools in the shared tools library.
+ */
+router.get('/tools', async (_req, res) => {
+    try {
+        const tools = await mongoDBService.getAgentTools();
+        res.json({ tools });
+    } catch (error) {
+        console.error('[Admin] Error listing agent tools:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/admin/tools
+ * Create a new reusable agent tool.
+ * Body: { name, description, webhookUrl, parameters? }
+ */
+router.post('/tools', async (req, res) => {
+    try {
+        const adminUserId = req.user?.id;
+        if (!adminUserId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const { name, description, webhookUrl, parameters } = req.body as {
+            name?: string;
+            description?: string;
+            webhookUrl?: string;
+            parameters?: unknown;
+        };
+
+        if (!name || !description || !webhookUrl) {
+            return res.status(400).json({ error: 'name, description, and webhookUrl are required' });
+        }
+
+        const now = new Date();
+        const tool: import('../services/mongodb.service').AgentTool = {
+            id: `tool_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+            name,
+            description,
+            webhookUrl,
+            parameters: parameters ?? { type: 'object', properties: {} },
+            isBuiltIn: false,
+            createdBy: adminUserId,
+            createdAt: now,
+            updatedAt: now,
+        };
+
+        const savedId = await mongoDBService.saveAgentTool(tool);
+        if (savedId === null) {
+            return res.status(503).json({ error: 'Database not available – tool could not be saved' });
+        }
+
+        res.status(201).json({ tool });
+    } catch (error) {
+        console.error('[Admin] Error creating agent tool:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/tools/:id
+ * Get a single agent tool by ID.
+ */
+router.get('/tools/:id', async (req, res) => {
+    try {
+        const tool = await mongoDBService.getAgentToolById(req.params.id);
+        if (!tool) return res.status(404).json({ error: 'Tool not found' });
+        res.json({ tool });
+    } catch (error) {
+        console.error('[Admin] Error fetching agent tool:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * PUT /api/admin/tools/:id
+ * Update an existing agent tool.
+ */
+router.put('/tools/:id', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { name, description, webhookUrl, parameters } = req.body as {
+            name?: string;
+            description?: string;
+            webhookUrl?: string;
+            parameters?: unknown;
+        };
+
+        const updated = await mongoDBService.updateAgentTool(id, {
+            ...(name !== undefined && { name }),
+            ...(description !== undefined && { description }),
+            ...(webhookUrl !== undefined && { webhookUrl }),
+            ...(parameters !== undefined && { parameters }),
+        });
+
+        if (!updated) return res.status(404).json({ error: 'Tool not found' });
+        res.json({ tool: updated });
+    } catch (error) {
+        console.error('[Admin] Error updating agent tool:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * DELETE /api/admin/tools/:id
+ * Delete an agent tool from the library.
+ */
+router.delete('/tools/:id', async (req, res) => {
+    try {
+        const deleted = await mongoDBService.deleteAgentTool(req.params.id);
+        if (!deleted) return res.status(404).json({ error: 'Tool not found' });
+        res.json({ success: true });
+    } catch (error) {
+        console.error('[Admin] Error deleting agent tool:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });

@@ -36,6 +36,23 @@ export interface VoiceAgentTool {
     webhookUrl: string;
 }
 
+/** A reusable tool definition stored in the agent_tools library. */
+export interface AgentTool {
+    id: string;
+    /** Function name used by the LLM (e.g. "evaluate_answer"). No spaces. */
+    name: string;
+    description: string;
+    /** JSON schema for the tool parameters. */
+    parameters: any;
+    /** Backend endpoint to POST to when the tool is invoked. */
+    webhookUrl: string;
+    /** Whether this is a built-in system tool vs. an admin-created one. */
+    isBuiltIn: boolean;
+    createdBy?: string;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
 /** Configuration for a managed voice agent that can be assigned to interviews. */
 export interface VoiceAgentConfig {
     id: string;
@@ -344,6 +361,51 @@ export class MongoDBService {
         } catch (err) {
             console.error('[MongoDBService] Failed to insert activity log:', err);
         }
+    }
+
+    // ────────────────────────────────────────────
+    // Agent Tools Library
+    // ────────────────────────────────────────────
+
+    async saveAgentTool(tool: AgentTool): Promise<string | null> {
+        if (!this.db) return null;
+        await this.db.collection<AgentTool>('agent_tools').insertOne(tool);
+        return tool.id;
+    }
+
+    async getAgentTools(): Promise<AgentTool[]> {
+        if (!this.db) return [];
+        return this.db
+            .collection<AgentTool>('agent_tools')
+            .find({})
+            .sort({ createdAt: -1 })
+            .toArray();
+    }
+
+    async getAgentToolById(id: string): Promise<AgentTool | null> {
+        if (!this.db) return null;
+        return (await this.db.collection<AgentTool>('agent_tools').findOne({ id })) ?? null;
+    }
+
+    async updateAgentTool(
+        id: string,
+        data: Partial<Omit<AgentTool, 'id' | 'createdBy' | 'createdAt' | 'isBuiltIn'>>
+    ): Promise<AgentTool | null> {
+        if (!this.db) return null;
+        const result = await this.db
+            .collection<AgentTool>('agent_tools')
+            .findOneAndUpdate(
+                { id },
+                { $set: { ...data, updatedAt: new Date() } },
+                { returnDocument: 'after' }
+            );
+        return result ?? null;
+    }
+
+    async deleteAgentTool(id: string): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db.collection('agent_tools').deleteOne({ id });
+        return result.deletedCount > 0;
     }
 
     async getActivityLogs(options: {

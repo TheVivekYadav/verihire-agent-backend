@@ -7,6 +7,8 @@ export function useRoom(appConfig: AppConfig, options?: { existingToken?: string
   const aborted = useRef(false);
   const room = useMemo(() => new Room(), []);
   const [isSessionActive, setIsSessionActive] = useState(false);
+  // Holds the agentConfigId for the next session start – updated via startSession()
+  const agentConfigIdRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     function onDisconnected() {
@@ -53,6 +55,7 @@ export function useRoom(appConfig: AppConfig, options?: { existingToken?: string
             },
             body: JSON.stringify({
               topic: options?.topic,
+              agentConfigId: agentConfigIdRef.current,
               room_config: appConfig.agentName
                 ? {
                     agents: [{ agent_name: appConfig.agentName }],
@@ -73,7 +76,8 @@ export function useRoom(appConfig: AppConfig, options?: { existingToken?: string
     [appConfig]
   );
 
-  const startSession = useCallback(() => {
+  const startSession = useCallback((agentConfigId?: string) => {
+    agentConfigIdRef.current = agentConfigId;
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
       toastAlert({
         title: 'Microphone access is not available',

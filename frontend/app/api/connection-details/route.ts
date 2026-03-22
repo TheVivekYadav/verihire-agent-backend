@@ -33,6 +33,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const agentName: string = body?.room_config?.agents?.[0]?.agent_name;
     const topic: string = body?.topic || 'general'; // Default topic if not provided
+    const agentConfigId: string | undefined = body?.agentConfigId;
 
     // Generate participant token
     // In Next.js App Router we need to import auth dynamically or at top-level
@@ -50,7 +51,8 @@ export async function POST(req: Request) {
     const participantToken = await createParticipantToken(
       { identity: participantIdentity, name: participantName },
       roomName,
-      agentName
+      agentName,
+      agentConfigId
     );
 
     // Return connection details
@@ -75,7 +77,8 @@ export async function POST(req: Request) {
 function createParticipantToken(
   userInfo: AccessTokenOptions,
   roomName: string,
-  agentName?: string
+  agentName?: string,
+  agentConfigId?: string
 ): Promise<string> {
   const at = new AccessToken(API_KEY, API_SECRET, {
     ...userInfo,
@@ -90,9 +93,10 @@ function createParticipantToken(
   };
   at.addGrant(grant);
 
-  if (agentName) {
+  if (agentName || agentConfigId) {
     at.roomConfig = new RoomConfiguration({
-      agents: [{ agentName }],
+      ...(agentName ? { agents: [{ agentName }] } : {}),
+      ...(agentConfigId ? { metadata: JSON.stringify({ agentConfigId }) } : {}),
     });
   }
 
