@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertCircle, Check, Plus, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react';
+import { AlertCircle, Check, Pencil, Plus, ToggleLeft, ToggleRight, Trash2, X } from 'lucide-react';
 
 interface VoiceAgent {
   id: string;
@@ -18,23 +18,36 @@ interface VoiceAgent {
   updatedAt?: string;
 }
 
+type AgentFormData = {
+  name: string;
+  description: string;
+  agentType: 'interview' | 'profile';
+  llmModel: string;
+  sttModel: string;
+  ttsVoice: string;
+  customInstructions: string;
+};
+
+const BLANK_FORM: AgentFormData = {
+  name: '',
+  description: '',
+  agentType: 'interview',
+  llmModel: 'gpt-4o-mini',
+  sttModel: 'nova-3',
+  ttsVoice: 'alloy',
+  customInstructions: '',
+};
+
 export default function AgentsPage() {
   const [agents, setAgents] = useState<VoiceAgent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [editingAgent, setEditingAgent] = useState<VoiceAgent | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    agentType: 'interview' as 'interview' | 'profile',
-    llmModel: 'gpt-4o-mini',
-    sttModel: 'nova-3',
-    ttsVoice: 'alloy',
-    customInstructions: '',
-  });
+  const [formData, setFormData] = useState<AgentFormData>(BLANK_FORM);
 
   const loadAgents = async () => {
     setLoading(true);
@@ -59,6 +72,33 @@ export default function AgentsPage() {
     loadAgents();
   }, []);
 
+  const openCreateForm = () => {
+    setEditingAgent(null);
+    setFormData(BLANK_FORM);
+    setShowForm(true);
+  };
+
+  const openEditForm = (agent: VoiceAgent) => {
+    setEditingAgent(agent);
+    setFormData({
+      name: agent.name,
+      description: agent.description ?? '',
+      agentType: agent.agentType,
+      llmModel: agent.llmModel,
+      sttModel: agent.sttModel,
+      ttsVoice: agent.ttsVoice,
+      customInstructions: agent.customInstructions ?? '',
+    });
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingAgent(null);
+    setFormData(BLANK_FORM);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name.trim()) {
@@ -69,32 +109,33 @@ export default function AgentsPage() {
     setSubmitting(true);
     setError(null);
     try {
-      const response = await fetch('/api/admin/agents', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
-      });
+      let response: Response;
+
+      if (editingAgent) {
+        response = await fetch(`/api/admin/agents/${editingAgent.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(formData),
+        });
+      } else {
+        response = await fetch('/api/admin/agents', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(formData),
+        });
+      }
 
       const data = await response.json();
       if (!response.ok) {
-        setError(data.error || 'Failed to create agent');
+        setError(data.error || `Failed to ${editingAgent ? 'update' : 'create'} agent`);
       } else {
-        setSuccess('Agent created successfully!');
-        setFormData({
-          name: '',
-          description: '',
-          agentType: 'interview',
-          llmModel: 'gpt-4o-mini',
-          sttModel: 'nova-3',
-          ttsVoice: 'alloy',
-          customInstructions: '',
-        });
-        setShowForm(false);
+        setSuccess(`Agent ${editingAgent ? 'updated' : 'created'} successfully!`);
+        closeForm();
         await loadAgents();
         setTimeout(() => setSuccess(null), 3000);
       }
     } catch (err) {
-      setError('Failed to create agent');
+      setError(`Failed to ${editingAgent ? 'update' : 'create'} agent`);
       console.error(err);
     } finally {
       setSubmitting(false);
@@ -153,11 +194,12 @@ export default function AgentsPage() {
         <div>
           <h1 className="text-foreground text-3xl font-bold">Voice Agents</h1>
           <p className="text-muted-foreground mt-1">
-            Create and manage voice agent configurations for interviews and profile building.
+            Create and manage voice agent configurations. Admins define every aspect of agent
+            behaviour — model, voice, instructions — and the worker picks up the config at runtime.
           </p>
         </div>
         <button
-          onClick={() => setShowForm(!showForm)}
+          onClick={openCreateForm}
           className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
         >
           <Plus className="h-4 w-4" />
@@ -173,7 +215,7 @@ export default function AgentsPage() {
             onClick={() => setError(null)}
             className="ml-auto text-red-500 hover:text-red-700"
           >
-            ×
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
@@ -186,14 +228,21 @@ export default function AgentsPage() {
             onClick={() => setSuccess(null)}
             className="ml-auto text-green-500 hover:text-green-700"
           >
-            ×
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
       {showForm && (
         <div className="border-border bg-card mb-8 rounded-lg border p-6">
-          <h2 className="text-foreground mb-4 text-lg font-semibold">Create New Voice Agent</h2>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-foreground text-lg font-semibold">
+              {editingAgent ? `Edit Agent: ${editingAgent.name}` : 'Create New Voice Agent'}
+            </h2>
+            <button onClick={closeForm} className="text-muted-foreground hover:text-foreground">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
@@ -237,35 +286,53 @@ export default function AgentsPage() {
 
               <div>
                 <label className="text-foreground block text-sm font-medium">LLM Model</label>
-                <input
-                  type="text"
+                <select
                   value={formData.llmModel}
                   onChange={(e) => setFormData({ ...formData, llmModel: e.target.value })}
-                  placeholder="e.g., gpt-4o-mini"
-                  className="border-border bg-background text-foreground placeholder-muted-foreground mt-1 w-full rounded-lg border px-3 py-2 focus:border-blue-500 focus:outline-none"
-                />
+                  className="border-border bg-background text-foreground mt-1 w-full rounded-lg border px-3 py-2 focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="gpt-4o-mini">gpt-4o-mini</option>
+                  <option value="gpt-4o">gpt-4o</option>
+                  <option value="gpt-4.1">gpt-4.1</option>
+                  <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+                  <option value="gpt-4.1-nano">gpt-4.1-nano</option>
+                </select>
               </div>
 
               <div>
                 <label className="text-foreground block text-sm font-medium">STT Model</label>
-                <input
-                  type="text"
+                <select
                   value={formData.sttModel}
                   onChange={(e) => setFormData({ ...formData, sttModel: e.target.value })}
-                  placeholder="e.g., nova-3"
-                  className="border-border bg-background text-foreground placeholder-muted-foreground mt-1 w-full rounded-lg border px-3 py-2 focus:border-blue-500 focus:outline-none"
-                />
+                  className="border-border bg-background text-foreground mt-1 w-full rounded-lg border px-3 py-2 focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="nova-3">nova-3</option>
+                  <option value="nova-2">nova-2</option>
+                  <option value="nova-2-general">nova-2-general</option>
+                  <option value="enhanced">enhanced</option>
+                  <option value="base">base</option>
+                </select>
               </div>
 
               <div>
                 <label className="text-foreground block text-sm font-medium">TTS Voice</label>
-                <input
-                  type="text"
+                <select
                   value={formData.ttsVoice}
                   onChange={(e) => setFormData({ ...formData, ttsVoice: e.target.value })}
-                  placeholder="e.g., alloy"
-                  className="border-border bg-background text-foreground placeholder-muted-foreground mt-1 w-full rounded-lg border px-3 py-2 focus:border-blue-500 focus:outline-none"
-                />
+                  className="border-border bg-background text-foreground mt-1 w-full rounded-lg border px-3 py-2 focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="alloy">alloy</option>
+                  <option value="ash">ash</option>
+                  <option value="ballad">ballad</option>
+                  <option value="coral">coral</option>
+                  <option value="echo">echo</option>
+                  <option value="fable">fable</option>
+                  <option value="nova">nova</option>
+                  <option value="onyx">onyx</option>
+                  <option value="sage">sage</option>
+                  <option value="shimmer">shimmer</option>
+                  <option value="verse">verse</option>
+                </select>
               </div>
             </div>
 
@@ -273,11 +340,15 @@ export default function AgentsPage() {
               <label className="text-foreground block text-sm font-medium">
                 Custom Instructions
               </label>
+              <p className="text-muted-foreground mt-0.5 text-xs">
+                Override the default topic-based instructions. Leave empty to use the built-in
+                behaviour for the selected agent type.
+              </p>
               <textarea
                 value={formData.customInstructions}
                 onChange={(e) => setFormData({ ...formData, customInstructions: e.target.value })}
-                placeholder="Optional: Custom system prompt for this agent. If not provided, default instructions will be used."
-                rows={4}
+                placeholder="e.g. You are a senior system design interviewer at Google. Your goal is to assess the candidate's ability to design large-scale distributed systems…"
+                rows={5}
                 className="border-border bg-background text-foreground placeholder-muted-foreground mt-1 w-full rounded-lg border px-3 py-2 focus:border-blue-500 focus:outline-none"
               />
             </div>
@@ -288,11 +359,17 @@ export default function AgentsPage() {
                 disabled={submitting}
                 className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
               >
-                {submitting ? 'Creating...' : 'Create Agent'}
+                {submitting
+                  ? editingAgent
+                    ? 'Saving…'
+                    : 'Creating…'
+                  : editingAgent
+                    ? 'Save Changes'
+                    : 'Create Agent'}
               </button>
               <button
                 type="button"
-                onClick={() => setShowForm(false)}
+                onClick={closeForm}
                 className="border-border bg-card text-foreground hover:bg-accent rounded-lg border px-4 py-2 text-sm font-medium transition-colors"
               >
                 Cancel
@@ -304,7 +381,7 @@ export default function AgentsPage() {
 
       {loading ? (
         <div className="border-border bg-card rounded-lg border p-8 text-center">
-          <p className="text-muted-foreground">Loading agents...</p>
+          <p className="text-muted-foreground">Loading agents…</p>
         </div>
       ) : agents.length === 0 ? (
         <div className="border-border bg-card rounded-lg border border-dashed p-8 text-center">
@@ -318,43 +395,66 @@ export default function AgentsPage() {
               className="border-border bg-card hover:bg-accent/50 flex items-start justify-between rounded-lg border p-6 transition-colors"
             >
               <div className="flex-1">
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-foreground text-lg font-semibold">{agent.name}</h3>
-                  <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                  <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-900 dark:text-blue-300">
                     {agent.agentType}
                   </span>
-                  {agent.isActive && (
-                    <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700">
-                      Active
-                    </span>
-                  )}
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      agent.isActive
+                        ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
+                        : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
+                    }`}
+                  >
+                    {agent.isActive ? 'Active' : 'Inactive'}
+                  </span>
                 </div>
                 {agent.description && (
                   <p className="text-muted-foreground mt-1 text-sm">{agent.description}</p>
                 )}
-                <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
                   <div>
                     <span className="text-muted-foreground">LLM: </span>
-                    <span className="text-foreground">{agent.llmModel}</span>
+                    <span className="text-foreground font-mono text-xs">{agent.llmModel}</span>
                   </div>
                   <div>
                     <span className="text-muted-foreground">STT: </span>
-                    <span className="text-foreground">{agent.sttModel}</span>
+                    <span className="text-foreground font-mono text-xs">{agent.sttModel}</span>
                   </div>
                   <div>
                     <span className="text-muted-foreground">TTS: </span>
-                    <span className="text-foreground">{agent.ttsVoice}</span>
+                    <span className="text-foreground font-mono text-xs">{agent.ttsVoice}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">ID: </span>
+                    <span className="text-foreground font-mono text-xs">{agent.id}</span>
                   </div>
                   {agent.customInstructions && (
                     <div>
-                      <span className="text-muted-foreground">Custom Instructions: </span>
-                      <span className="text-foreground">Yes</span>
+                      <span className="text-muted-foreground">Instructions: </span>
+                      <span className="text-foreground text-xs">Custom ✓</span>
+                    </div>
+                  )}
+                  {agent.updatedAt && (
+                    <div>
+                      <span className="text-muted-foreground">Updated: </span>
+                      <span className="text-foreground text-xs">
+                        {new Date(agent.updatedAt).toLocaleDateString()}
+                      </span>
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="ml-4 flex gap-2">
+              <div className="ml-4 flex shrink-0 gap-2">
+                <button
+                  onClick={() => openEditForm(agent)}
+                  className="border-border bg-card text-foreground hover:bg-accent rounded-lg border p-2 transition-colors"
+                  title="Edit agent"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
                 <button
                   onClick={() => toggleActive(agent.id, agent.isActive)}
                   className="border-border bg-card text-foreground hover:bg-accent rounded-lg border p-2 transition-colors"
