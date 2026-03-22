@@ -11,6 +11,7 @@ import {
   Rocket,
   Users,
   Video,
+  X,
 } from 'lucide-react';
 
 interface RoomInfo {
@@ -199,8 +200,8 @@ export default function RoomsPage() {
         <div className="mb-6 flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span className="flex-1">{error}</span>
-          <button onClick={() => setError(null)} className="ml-auto shrink-0 text-red-500">
-            ✕
+          <button onClick={() => setError(null)} className="ml-auto shrink-0 text-red-500" aria-label="Dismiss error">
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
@@ -209,8 +210,8 @@ export default function RoomsPage() {
         <div className="mb-6 flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-800 dark:bg-green-950 dark:text-green-400">
           <Check className="h-4 w-4 shrink-0" />
           <span className="flex-1">{success}</span>
-          <button onClick={() => setSuccess(null)} className="ml-auto shrink-0 text-green-500">
-            ✕
+          <button onClick={() => setSuccess(null)} className="ml-auto shrink-0 text-green-500" aria-label="Dismiss success message">
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}

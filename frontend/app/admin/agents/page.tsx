@@ -214,6 +214,7 @@ export default function AgentsPage() {
           <button
             onClick={() => setError(null)}
             className="ml-auto text-red-500 hover:text-red-700"
+            aria-label="Dismiss error"
           >
             <X className="h-4 w-4" />
           </button>
@@ -227,6 +228,7 @@ export default function AgentsPage() {
           <button
             onClick={() => setSuccess(null)}
             className="ml-auto text-green-500 hover:text-green-700"
+            aria-label="Dismiss success"
           >
             <X className="h-4 w-4" />
           </button>
@@ -239,7 +241,7 @@ export default function AgentsPage() {
             <h2 className="text-foreground text-lg font-semibold">
               {editingAgent ? `Edit Agent: ${editingAgent.name}` : 'Create New Voice Agent'}
             </h2>
-            <button onClick={closeForm} className="text-muted-foreground hover:text-foreground">
+            <button onClick={closeForm} className="text-muted-foreground hover:text-foreground" aria-label="Close form">
               <X className="h-5 w-5" />
             </button>
           </div>
@@ -308,7 +310,6 @@ export default function AgentsPage() {
                 >
                   <option value="nova-3">nova-3</option>
                   <option value="nova-2">nova-2</option>
-                  <option value="nova-2-general">nova-2-general</option>
                   <option value="enhanced">enhanced</option>
                   <option value="base">base</option>
                 </select>
