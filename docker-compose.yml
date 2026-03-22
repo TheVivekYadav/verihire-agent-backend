@@ -102,34 +102,11 @@ services:
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       SENTRY_DSN: ${SENTRY_DSN:-}
       NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-${SENTRY_DSN:-}}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
     expose:
       - "3000"
-
-  # ─── Admin Frontend ───────────────────────────────────────────────────────
-  admin-frontend:
-    build:
-      context: ./admin-frontend
-      dockerfile: Dockerfile
-      target: production
-    restart: unless-stopped
-    depends_on:
-      - core
-    environment:
-      NODE_ENV: production
-      NEXT_TELEMETRY_DISABLED: "1"
-      BACKEND_URL: http://core:8000
-      LIVEKIT_URL: ${LIVEKIT_URL:?LIVEKIT_URL is required}
-      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?LIVEKIT_API_KEY is required}
-      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET is required}
-      AGENT_SECRET: ${AGENT_SECRET:?AGENT_SECRET is required}
-      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}
-      NEXT_PUBLIC_APP_URL: ${ADMIN_APP_URL:-http://localhost:3001}
-      SENTRY_DSN: ${SENTRY_DSN:-}
-      NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-${SENTRY_DSN:-}}
-      PORT: 3001
-    expose:
-      - "3001"
 
   # ─── Caddy (ONLY MAIN ENV) ────────────────────────────────────────────────
   caddy:
@@ -149,7 +126,6 @@ services:
       API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required}
     depends_on:
       - frontend
-      - admin-frontend
       - core
 
 volumes:
