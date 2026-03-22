@@ -62,16 +62,6 @@ export function useRoom(appConfig: AppConfig, options?: { existingToken?: string
           });
           if (!res.ok) {
             const errorText = await res.text().catch(() => res.statusText);
-
-            if (
-              res.status === 403 &&
-              (errorText.includes('Subscription') || errorText.includes('subscription'))
-            ) {
-              throw new Error(
-                'PAYMENT_REQUIRED: This feature requires a paid subscription. Please upgrade to continue.'
-              );
-            }
-
             throw new Error(`Failed to fetch connection details: ${res.status} ${errorText}`);
           }
           return await res.json();
@@ -120,17 +110,10 @@ export function useRoom(appConfig: AppConfig, options?: { existingToken?: string
 
         setIsSessionActive(false);
 
-        if (error.message.includes('PAYMENT_REQUIRED:')) {
-          toastAlert({
-            title: 'Subscription Required',
-            description: 'This feature requires a paid subscription. Please upgrade to continue.',
-          });
-        } else {
-          toastAlert({
-            title: 'There was an error connecting to the agent',
-            description: `${error.name}: ${error.message}`,
-          });
-        }
+        toastAlert({
+          title: 'There was an error connecting to the agent',
+          description: `${error.name}: ${error.message}`,
+        });
       });
     }
   }, [room, appConfig, tokenSource]);

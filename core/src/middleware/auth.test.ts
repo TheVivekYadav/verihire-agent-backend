@@ -11,7 +11,7 @@ jest.mock('@clerk/express', () => ({
 }));
 
 import { Request, Response, NextFunction } from 'express';
-import { requireAgentAuth, requirePaidUser } from '../middleware/auth';
+import { requireAgentAuth } from '../middleware/auth';
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -111,32 +111,5 @@ describe('requireAgentAuth middleware', () => {
 
         expect(next).toHaveBeenCalledTimes(1);
         expect((req as any).agentUserId).toBe('param_user');
-    });
-});
-
-// ── requirePaidUser ───────────────────────────────────────────────────────
-
-describe('requirePaidUser middleware', () => {
-    const mockGetUser = jest.fn();
-
-    beforeEach(() => {
-        jest.clearAllMocks();
-        delete process.env.CLERK_SECRET_KEY;
-
-        // Patch getClerkClient so the middleware gets our mock
-        jest.doMock('../config/clerk', () => ({
-            getClerkClient: jest.fn().mockReturnValue({
-                users: { getUser: mockGetUser },
-            }),
-        }));
-    });
-
-    it('returns 401 when req.auth.userId is missing', async () => {
-        const { res, status } = mockRes();
-        const req = { auth: {} } as unknown as Request;
-
-        await requirePaidUser(req, res, mockNext);
-
-        expect(status).toHaveBeenCalledWith(401);
     });
 });

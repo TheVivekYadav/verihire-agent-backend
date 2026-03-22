@@ -13,13 +13,6 @@ export class LiveKitController {
             // Get user info
             const userAccess = await authService.checkUserAccess(userId);
 
-            if (!userAccess.isPaid) {
-                return res.status(403).json({
-                    error: 'Subscription required',
-                    message: 'Please upgrade to access voice profile creation'
-                });
-            }
-
             // Extract parameters from request
             const { roomName, agentName, agentConfigId } = req.body;
 
