@@ -68,7 +68,7 @@ export default function RoomsPage() {
   const [dispatchLoading, setDispatchLoading] = useState(false);
   const [dispatchResult, setDispatchResult] = useState<DispatchResult | null>(null);
   const [selectedRoomDispatch, setSelectedRoomDispatch] = useState<string>('');
-  const [selectedAgentName, setSelectedAgentName] = useState<string>('');
+  const [selectedAgentConfigId, setSelectedAgentConfigId] = useState<string>('');
 
   const fetchRooms = () => {
     setLoading(true);
@@ -87,7 +87,7 @@ export default function RoomsPage() {
     fetch('/api/admin/agents')
       .then((r) => r.json())
       .then((data) => setAgents((data.agents ?? []).filter((a: VoiceAgent) => a.isActive)))
-      .catch(() => {});
+      .catch(() => { });
   };
 
   useEffect(() => {
@@ -124,13 +124,19 @@ export default function RoomsPage() {
         fetchRooms();
         // If an agent was selected, dispatch it into the new room
         if (newRoomAgent.trim()) {
+          const isSelectValidId = agents.some(a => a.id === newRoomAgent.trim());
+          const agentConfigId = isSelectValidId ? newRoomAgent.trim() : undefined;
+          
           await fetch('/api/admin/rooms/dispatch', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               roomName: name,
-              agentName: newRoomAgent.trim(),
-              metadata: JSON.stringify({ dispatchedByAdmin: true }),
+              agentName: 'verihire-voice-worker',
+              metadata: JSON.stringify({ 
+                dispatchedByAdmin: true,
+                ...(agentConfigId && { agentConfigId }) 
+              }),
             }),
           });
         }
@@ -175,7 +181,7 @@ export default function RoomsPage() {
   };
 
   const dispatchAgent = async () => {
-    if (!selectedRoomDispatch || !selectedAgentName) {
+    if (!selectedRoomDispatch || !selectedAgentConfigId) {
       setError('Select a room and an agent to dispatch');
       return;
     }
@@ -183,13 +189,17 @@ export default function RoomsPage() {
     setDispatchResult(null);
     setError(null);
     try {
+      const selectedDisplayName = agents.find((a) => a.id === selectedAgentConfigId)?.name || selectedAgentConfigId;
       const r = await fetch('/api/admin/rooms/dispatch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           roomName: selectedRoomDispatch,
-          agentName: selectedAgentName,
-          metadata: JSON.stringify({ dispatchedByAdmin: true }),
+          agentName: 'verihire-voice-worker',
+          metadata: JSON.stringify({ 
+            agentConfigId: selectedAgentConfigId, 
+            dispatchedByAdmin: true 
+          }),
         }),
       });
       const data = (await r.json()) as DispatchResult & { error?: string };
@@ -197,7 +207,7 @@ export default function RoomsPage() {
         setError(data.error);
       } else {
         setDispatchResult(data);
-        setSuccess(`Agent "${selectedAgentName}" dispatched to room "${selectedRoomDispatch}"!`);
+        setSuccess(`Agent "${selectedDisplayName}" dispatched to room "${selectedRoomDispatch}"!`);
         setTimeout(() => setSuccess(null), 5000);
       }
     } catch {
@@ -302,22 +312,16 @@ export default function RoomsPage() {
                   onChange={(e) => setNewRoomAgent(e.target.value)}
                   className="border-border bg-background text-foreground focus:ring-primary/50 flex-1 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 >
-                  <option value="">No agent</option>
+                  <option value="">No custom agent</option>
                   {agents.map((a) => (
-                    <option key={a.id} value={a.name}>
+                    <option key={a.id} value={a.id}>
                       {a.name} ({a.agentType})
                     </option>
                   ))}
                 </select>
-                <input
-                  value={newRoomAgent}
-                  onChange={(e) => setNewRoomAgent(e.target.value)}
-                  placeholder="or type name…"
-                  className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-32 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
-                />
               </div>
               <p className="text-muted-foreground mt-1 text-xs">
-                Agent is dispatched after room creation. Name must match the registered Python worker.
+                Selected agent configuration will determine the assistant's instructions and voice.
               </p>
             </div>
           </div>
@@ -499,13 +503,13 @@ export default function RoomsPage() {
               </label>
               <div className="flex gap-2">
                 <select
-                  value={selectedAgentName}
-                  onChange={(e) => setSelectedAgentName(e.target.value)}
+                  value={selectedAgentConfigId}
+                  onChange={(e) => setSelectedAgentConfigId(e.target.value)}
                   className="border-border bg-background text-foreground focus:ring-primary/50 flex-1 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 >
-                  <option value="">Choose an agent…</option>
+                  <option value="">Choose an agent config…</option>
                   {agents.map((a) => (
-                    <option key={a.id} value={a.name}>
+                    <option key={a.id} value={a.id}>
                       {a.name} ({a.agentType})
                     </option>
                   ))}
@@ -515,20 +519,14 @@ export default function RoomsPage() {
                     </option>
                   )}
                 </select>
-                <input
-                  value={selectedAgentName}
-                  onChange={(e) => setSelectedAgentName(e.target.value)}
-                  placeholder="or type worker name…"
-                  className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-36 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
-                />
               </div>
               <p className="text-muted-foreground mt-1 text-xs">
-                The name must match the <code>agent_name</code> registered by the Python worker.
+                The selected configuration is sent to the backend worker.
               </p>
             </div>
             <button
               onClick={dispatchAgent}
-              disabled={!selectedRoomDispatch || !selectedAgentName.trim() || dispatchLoading}
+              disabled={!selectedRoomDispatch || !selectedAgentConfigId.trim() || dispatchLoading}
               className="w-full rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-violet-700 disabled:opacity-50"
             >
               {dispatchLoading ? 'Dispatching…' : 'Dispatch Agent'}
