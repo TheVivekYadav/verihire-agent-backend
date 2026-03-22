@@ -426,6 +426,28 @@ export class AdminService {
         }));
     }
 
+    async createRoom(
+        roomName: string,
+        options?: { emptyTimeout?: number; metadata?: string }
+    ): Promise<RoomInfo> {
+        const client = new RoomServiceClient(
+            livekitConfig.url,
+            livekitConfig.apiKey,
+            livekitConfig.apiSecret
+        );
+        const room = await client.createRoom({
+            name: roomName,
+            emptyTimeout: options?.emptyTimeout ?? 300, // default 5 minutes
+            ...(options?.metadata ? { metadata: options.metadata } : {}),
+        });
+        return {
+            name: room.name,
+            numParticipants: room.numParticipants,
+            creationTime: new Date(Number(room.creationTime) * 1000).toISOString(),
+            metadata: room.metadata,
+        };
+    }
+
     async createRoomInviteLink(
         roomName: string,
         participantIdentity: string,

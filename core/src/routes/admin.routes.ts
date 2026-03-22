@@ -429,6 +429,31 @@ router.get('/rooms', async (_req, res) => {
 });
 
 /**
+ * POST /api/admin/rooms
+ * Create a new LiveKit room.
+ * Body: { name: string, emptyTimeout?: number, metadata?: string }
+ */
+router.post('/rooms', async (req, res) => {
+    try {
+        const { name, emptyTimeout, metadata } = req.body as {
+            name?: string;
+            emptyTimeout?: number;
+            metadata?: string;
+        };
+
+        if (!name || !name.trim()) {
+            return res.status(400).json({ error: 'Room name is required' });
+        }
+
+        const room = await adminService.createRoom(name.trim(), { emptyTimeout, metadata });
+        res.status(201).json({ room });
+    } catch (error) {
+        console.error('[Admin] Error creating room:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
  * POST /api/admin/rooms/:roomName/invite-link
  * Generate a 1-hour access token so an admin (or a guest) can join a live room.
  * Body: { participantIdentity: string, participantName?: string }

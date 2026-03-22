@@ -7,6 +7,7 @@ import {
   Check,
   Copy,
   Link as LinkIcon,
+  Plus,
   RefreshCw,
   Rocket,
   Users,
@@ -47,6 +48,12 @@ export default function RoomsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  // Create room state
+  const [createLoading, setCreateLoading] = useState(false);
+  const [newRoomName, setNewRoomName] = useState('');
+  const [newRoomAgent, setNewRoomAgent] = useState('');
+  const [newRoomEmptyTimeout, setNewRoomEmptyTimeout] = useState(300);
 
   // Invite state
   const [inviteLoading, setInviteLoading] = useState(false);
@@ -90,6 +97,51 @@ export default function RoomsPage() {
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const createRoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newRoomName.trim();
+    if (!name) {
+      setError('Room name is required');
+      return;
+    }
+    setCreateLoading(true);
+    setError(null);
+    try {
+      const r = await fetch('/api/admin/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, emptyTimeout: newRoomEmptyTimeout }),
+      });
+      const data = (await r.json()) as { room?: RoomInfo; error?: string };
+      if (data.error) {
+        setError(data.error);
+      } else {
+        setSuccess(`Room "${name}" created successfully!`);
+        setNewRoomName('');
+        setNewRoomAgent('');
+        setNewRoomEmptyTimeout(300);
+        fetchRooms();
+        // If an agent was selected, dispatch it into the new room
+        if (newRoomAgent.trim()) {
+          await fetch('/api/admin/rooms/dispatch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              roomName: name,
+              agentName: newRoomAgent.trim(),
+              metadata: JSON.stringify({ dispatchedByAdmin: true }),
+            }),
+          });
+        }
+        setTimeout(() => setSuccess(null), 5000);
+      }
+    } catch {
+      setError('Failed to create room');
+    } finally {
+      setCreateLoading(false);
+    }
+  };
 
   const generateInvite = async () => {
     const identity = participantIdentity.trim();
@@ -177,10 +229,10 @@ export default function RoomsPage() {
     <div className="mx-auto max-w-7xl px-6 py-10">
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-foreground text-3xl font-bold">Active Rooms</h1>
+          <h1 className="text-foreground text-3xl font-bold">Rooms</h1>
           <p className="text-muted-foreground mt-1">
-            View live interview rooms, generate invite links for friends/observers, and dispatch
-            additional agents into any room.
+            Create and manage interview rooms. Assign agents, generate invite links, and monitor
+            live sessions.
           </p>
         </div>
         <button
@@ -215,6 +267,86 @@ export default function RoomsPage() {
           </button>
         </div>
       )}
+
+      {/* ── Create Room Panel ─────────────────────────────────── */}
+      <div className="border-border bg-card mb-6 rounded-xl border p-6">
+        <h2 className="text-foreground mb-4 flex items-center gap-2 text-lg font-semibold">
+          <Plus className="text-primary h-5 w-5" />
+          Create Room
+        </h2>
+        <p className="text-muted-foreground mb-4 text-sm">
+          Create a new LiveKit room. Optionally assign a voice agent that will join automatically.
+          Share an invite link so users can join directly.
+        </p>
+        <form onSubmit={createRoom} className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="text-muted-foreground mb-1 block text-xs font-medium">
+                Room Name *
+              </label>
+              <input
+                value={newRoomName}
+                onChange={(e) => setNewRoomName(e.target.value)}
+                placeholder="e.g. interview-room-01"
+                required
+                className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-muted-foreground mb-1 block text-xs font-medium">
+                Assign Agent (optional)
+              </label>
+              <div className="flex gap-2">
+                <select
+                  value={newRoomAgent}
+                  onChange={(e) => setNewRoomAgent(e.target.value)}
+                  className="border-border bg-background text-foreground focus:ring-primary/50 flex-1 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                >
+                  <option value="">No agent</option>
+                  {agents.map((a) => (
+                    <option key={a.id} value={a.name}>
+                      {a.name} ({a.agentType})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  value={newRoomAgent}
+                  onChange={(e) => setNewRoomAgent(e.target.value)}
+                  placeholder="or type name…"
+                  className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-32 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                />
+              </div>
+              <p className="text-muted-foreground mt-1 text-xs">
+                Agent is dispatched after room creation. Name must match the registered Python worker.
+              </p>
+            </div>
+          </div>
+          <div className="sm:max-w-xs">
+            <label className="text-muted-foreground mb-1 block text-xs font-medium">
+              Empty Timeout (seconds)
+            </label>
+            <input
+              type="number"
+              min={60}
+              max={3600}
+              value={newRoomEmptyTimeout}
+              onChange={(e) => setNewRoomEmptyTimeout(Number(e.target.value))}
+              className="border-border bg-background text-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+            />
+            <p className="text-muted-foreground mt-1 text-xs">
+              Room is automatically closed this many seconds after the last participant leaves.
+            </p>
+          </div>
+          <button
+            type="submit"
+            disabled={!newRoomName.trim() || createLoading}
+            className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4" />
+            {createLoading ? 'Creating…' : 'Create Room'}
+          </button>
+        </form>
+      </div>
 
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
         {/* ── Invite Link Panel ─────────────────────────────── */}
