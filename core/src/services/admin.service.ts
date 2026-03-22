@@ -28,6 +28,10 @@ export interface InterviewType {
     description: string;
     category: 'core' | 'dev' | 'custom';
     subtopics: string[];
+    /** Optional ID of the VoiceAgentConfig assigned to this interview type. */
+    agentConfigId?: string;
+    /** Display name of the assigned agent (denormalised for quick reads). */
+    agentConfigName?: string;
     createdBy: string;   // admin userId
     createdAt: Date;
     updatedAt: Date;
@@ -100,7 +104,10 @@ export class AdminService {
 
     async createInterviewType(
         adminUserId: string,
-        data: Pick<InterviewType, 'name' | 'description' | 'category' | 'subtopics'>
+        data: Pick<InterviewType, 'name' | 'description' | 'category' | 'subtopics'> & {
+            agentConfigId?: string;
+            agentConfigName?: string;
+        }
     ): Promise<InterviewType> {
         const now = new Date();
         const entry: InterviewType = {
@@ -135,7 +142,7 @@ export class AdminService {
 
     async updateInterviewType(
         id: string,
-        data: Partial<Pick<InterviewType, 'name' | 'description' | 'category' | 'subtopics'>>
+        data: Partial<Pick<InterviewType, 'name' | 'description' | 'category' | 'subtopics' | 'agentConfigId' | 'agentConfigName'>>
     ): Promise<InterviewType | null> {
         if (!this.db) return null;
         const result = await this.db

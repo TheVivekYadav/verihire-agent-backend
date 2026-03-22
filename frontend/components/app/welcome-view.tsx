@@ -427,22 +427,25 @@ function ProjectAttachment({
 interface WelcomeViewProps {
   startButtonText: string;
   initialMode?: AppConfig['interviewMode'];
-  onStartCall: (mode: AppConfig['interviewMode']) => void;
+  initialAgentConfigId?: string;
+  onStartCall: (mode: AppConfig['interviewMode'], agentConfigId?: string) => void;
 }
 
 export const WelcomeView = ({
   startButtonText,
   initialMode = 'general',
+  initialAgentConfigId,
   onStartCall,
   ref,
 }: React.ComponentProps<'div'> & WelcomeViewProps) => {
   const [selectedMode, setSelectedMode] = useState<AppConfig['interviewMode']>(initialMode);
+  const [selectedAgentConfigId, setSelectedAgentConfigId] = useState<string | undefined>(initialAgentConfigId);
   const [connecting, setConnecting] = useState(false);
   const [attachedProject, setAttachedProject] = useState<AttachedProject | null>(null);
 
   const handleStart = () => {
     setConnecting(true);
-    onStartCall(selectedMode);
+    onStartCall(selectedMode, selectedAgentConfigId);
   };
 
   return (

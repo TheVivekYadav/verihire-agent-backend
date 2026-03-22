@@ -38,6 +38,7 @@ export function ViewController() {
   const [selectedMode, setSelectedMode] = useState<AppConfig['interviewMode']>(
     appConfig.interviewMode ?? 'general'
   );
+  const [selectedAgentConfigId, setSelectedAgentConfigId] = useState<string | undefined>(undefined);
 
   // animation handler holds a reference to stale isSessionActive value
   isSessionActiveRef.current = isSessionActive;
@@ -49,9 +50,10 @@ export function ViewController() {
     }
   };
 
-  const handleStartCall = (mode: AppConfig['interviewMode']) => {
+  const handleStartCall = (mode: AppConfig['interviewMode'], agentConfigId?: string) => {
     setSelectedMode(mode);
-    startSession();
+    setSelectedAgentConfigId(agentConfigId);
+    startSession(agentConfigId);
   };
 
   const activeConfig: AppConfig = { ...appConfig, interviewMode: selectedMode };
@@ -66,6 +68,7 @@ export function ViewController() {
           {...VIEW_MOTION_PROPS}
           startButtonText={appConfig.startButtonText}
           initialMode={selectedMode}
+          initialAgentConfigId={selectedAgentConfigId}
           onStartCall={handleStartCall}
         />
       )}
