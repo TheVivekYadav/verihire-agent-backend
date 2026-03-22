@@ -28,25 +28,38 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.text();
     const url = new URL(req.url);
-    // roomName is passed as a query param from the frontend proxy
+    // If roomName query param is present, proxy to the invite-link endpoint
     const roomName = url.searchParams.get('roomName');
-    if (!roomName) return NextResponse.json({ error: 'roomName is required' }, { status: 400 });
 
-    const response = await fetch(
-      `${BACKEND_URL}/api/admin/rooms/${encodeURIComponent(roomName)}/invite-link`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body,
-      }
-    );
+    if (roomName) {
+      const response = await fetch(
+        `${BACKEND_URL}/api/admin/rooms/${encodeURIComponent(roomName)}/invite-link`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body,
+        }
+      );
+      const resBody = await response.json().catch(() => ({ error: 'Bad response from backend' }));
+      return NextResponse.json(resBody, { status: response.status });
+    }
+
+    // Otherwise, create a new room
+    const response = await fetch(`${BACKEND_URL}/api/admin/rooms`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body,
+    });
     const resBody = await response.json().catch(() => ({ error: 'Bad response from backend' }));
     return NextResponse.json(resBody, { status: response.status });
   } catch (error) {
-    console.error('[Admin rooms invite proxy error]', error);
+    console.error('[Admin rooms proxy error]', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

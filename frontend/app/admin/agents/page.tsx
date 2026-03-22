@@ -56,7 +56,7 @@ const BLANK_FORM: AgentFormData = {
 
 function FieldLabel({ children, required }: { children: React.ReactNode; required?: boolean }) {
   return (
-    <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[#b5bac1]">
+    <label className="text-muted-foreground mb-1 block text-xs font-semibold uppercase tracking-wide">
       {children}
       {required && <span className="ml-0.5 text-red-400">*</span>}
     </label>
@@ -78,7 +78,7 @@ function TextInput({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="w-full rounded bg-[#1e1f22] px-3 py-2 text-sm text-[#dbdee1] placeholder-[#4e5058] outline-none focus:ring-2 focus:ring-[#5865f2]"
+      className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
     />
   );
 }
@@ -97,7 +97,7 @@ function SelectInput({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full appearance-none rounded bg-[#1e1f22] px-3 py-2 pr-8 text-sm text-[#dbdee1] outline-none focus:ring-2 focus:ring-[#5865f2]"
+        className="border-border bg-background text-foreground focus:ring-primary/50 w-full appearance-none rounded-lg border px-3 py-2 pr-8 text-sm focus:ring-2 focus:outline-none"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -105,7 +105,7 @@ function SelectInput({
           </option>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-[#b5bac1]" />
+      <ChevronDown className="text-muted-foreground pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2" />
     </div>
   );
 }
@@ -267,14 +267,14 @@ export default function AgentsPage() {
         }}
         className={`group flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-left transition-colors ${
           isSelected
-            ? 'bg-[#404249] text-[#f2f3f5]'
-            : 'text-[#949ba4] hover:bg-[#35373c] hover:text-[#dbdee1]'
+            ? 'bg-accent text-accent-foreground'
+            : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
         }`}
       >
         <Hash className="h-4 w-4 shrink-0 opacity-70" />
         <span className="flex-1 truncate text-sm">{agent.name}</span>
         {!agent.isActive && (
-          <span className="rounded bg-[#4e5058] px-1 py-0.5 text-[10px] font-semibold text-[#b5bac1]">
+          <span className="bg-muted text-muted-foreground rounded px-1 py-0.5 text-[10px] font-semibold">
             OFF
           </span>
         )}
@@ -293,7 +293,7 @@ export default function AgentsPage() {
     return (
       <div className="mb-2">
         <div className="mb-1 flex items-center gap-1 px-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#949ba4]">
+          <span className="text-muted-foreground text-[10px] font-bold uppercase tracking-wider">
             {label}
           </span>
         </div>
@@ -310,13 +310,13 @@ export default function AgentsPage() {
     return (
       <div className="flex h-full flex-col">
         {/* Channel header */}
-        <div className="flex items-center gap-2 border-b border-[#1e1f22] px-4 py-3 shadow-sm">
-          <Hash className="h-5 w-5 text-[#949ba4]" />
-          <span className="font-semibold text-[#f2f3f5]">{agent.name}</span>
+        <div className="border-border flex items-center gap-2 border-b px-4 py-3 shadow-sm">
+          <Hash className="text-muted-foreground h-5 w-5" />
+          <span className="text-foreground font-semibold">{agent.name}</span>
           {agent.description && (
             <>
-              <span className="text-[#4e5058]">|</span>
-              <span className="text-sm text-[#949ba4]">{agent.description}</span>
+              <span className="text-border">|</span>
+              <span className="text-muted-foreground text-sm">{agent.description}</span>
             </>
           )}
         </div>
@@ -328,8 +328,8 @@ export default function AgentsPage() {
             <span
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 agent.agentType === 'interview'
-                  ? 'bg-indigo-500/20 text-indigo-300'
-                  : 'bg-purple-500/20 text-purple-300'
+                  ? 'bg-indigo-500/20 text-indigo-600 dark:text-indigo-300'
+                  : 'bg-purple-500/20 text-purple-600 dark:text-purple-300'
               }`}
             >
               {agent.agentType === 'interview' ? '🎤 Interview' : '👤 Profile'}
@@ -337,8 +337,8 @@ export default function AgentsPage() {
             <span
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 agent.isActive
-                  ? 'bg-green-500/20 text-green-300'
-                  : 'bg-[#4e5058]/50 text-[#949ba4]'
+                  ? 'bg-green-500/20 text-green-600 dark:text-green-400'
+                  : 'bg-muted text-muted-foreground'
               }`}
             >
               {agent.isActive ? '● Active' : '○ Inactive'}
@@ -352,29 +352,29 @@ export default function AgentsPage() {
               { label: 'STT Model', value: agent.sttModel },
               { label: 'TTS Voice', value: agent.ttsVoice },
             ].map(({ label, value }) => (
-              <div key={label} className="rounded-lg bg-[#2b2d31] p-4">
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#949ba4]">
+              <div key={label} className="border-border bg-card rounded-lg border p-4">
+                <p className="text-muted-foreground mb-1 text-xs font-semibold uppercase tracking-wide">
                   {label}
                 </p>
-                <p className="font-mono text-sm text-[#dbdee1]">{value}</p>
+                <p className="text-foreground font-mono text-sm">{value}</p>
               </div>
             ))}
           </div>
 
           {/* Custom instructions */}
           {agent.customInstructions && (
-            <div className="mb-6 rounded-lg bg-[#2b2d31] p-4">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#949ba4]">
+            <div className="border-border bg-card mb-6 rounded-lg border p-4">
+              <p className="text-muted-foreground mb-2 text-xs font-semibold uppercase tracking-wide">
                 Custom Instructions
               </p>
-              <p className="whitespace-pre-wrap text-sm text-[#dbdee1]">
+              <p className="text-foreground whitespace-pre-wrap text-sm">
                 {agent.customInstructions}
               </p>
             </div>
           )}
 
           {/* Metadata */}
-          <div className="mb-6 text-xs text-[#6d6f78]">
+          <div className="text-muted-foreground mb-6 text-xs">
             <p>ID: <span className="font-mono">{agent.id}</span></p>
             {agent.updatedAt && (
               <p>Last updated: {new Date(agent.updatedAt).toLocaleString()}</p>
@@ -385,17 +385,17 @@ export default function AgentsPage() {
           <div className="flex flex-wrap gap-3">
             <button
               onClick={() => openEditForm(agent)}
-              className="flex items-center gap-2 rounded bg-[#5865f2] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#4752c4]"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
             >
               <Pencil className="h-4 w-4" />
               Edit Agent
             </button>
             <button
               onClick={() => toggleActive(agent.id, agent.isActive)}
-              className={`flex items-center gap-2 rounded px-4 py-2 text-sm font-medium transition-colors ${
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
                 agent.isActive
-                  ? 'bg-[#2b2d31] text-[#949ba4] hover:bg-[#35373c] hover:text-[#dbdee1]'
-                  : 'bg-green-600/20 text-green-400 hover:bg-green-600/30'
+                  ? 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground border'
+                  : 'bg-green-500/20 text-green-600 hover:bg-green-500/30 dark:text-green-400'
               }`}
             >
               {agent.isActive ? (
@@ -407,7 +407,7 @@ export default function AgentsPage() {
             </button>
             <button
               onClick={() => deleteAgent(agent.id, agent.name)}
-              className="flex items-center gap-2 rounded bg-red-500/10 px-4 py-2 text-sm font-medium text-red-400 transition-colors hover:bg-red-500/20"
+              className="flex items-center gap-2 rounded-lg bg-red-500/10 px-4 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-500/20 dark:text-red-400"
             >
               <Trash2 className="h-4 w-4" />
               Delete
@@ -425,14 +425,14 @@ export default function AgentsPage() {
     return (
       <div className="flex h-full flex-col">
         {/* Form header */}
-        <div className="flex items-center gap-2 border-b border-[#1e1f22] px-4 py-3 shadow-sm">
-          <Settings className="h-5 w-5 text-[#949ba4]" />
-          <span className="font-semibold text-[#f2f3f5]">
+        <div className="border-border flex items-center gap-2 border-b px-4 py-3 shadow-sm">
+          <Settings className="text-muted-foreground h-5 w-5" />
+          <span className="text-foreground font-semibold">
             {isEdit ? `Edit: ${editingAgent!.name}` : 'New Voice Agent'}
           </span>
           <button
             onClick={closeForm}
-            className="ml-auto rounded p-1 text-[#949ba4] transition-colors hover:bg-[#35373c] hover:text-[#dbdee1]"
+            className="text-muted-foreground hover:bg-accent hover:text-accent-foreground ml-auto rounded p-1 transition-colors"
             aria-label="Close form"
           >
             <X className="h-4 w-4" />
@@ -528,7 +528,7 @@ export default function AgentsPage() {
 
             <div>
               <FieldLabel>Custom Instructions</FieldLabel>
-              <p className="mb-1 text-xs text-[#6d6f78]">
+              <p className="text-muted-foreground mb-1 text-xs">
                 Override the default topic-based instructions. Leave empty to use built-in
                 behaviour.
               </p>
@@ -539,7 +539,7 @@ export default function AgentsPage() {
                 }
                 placeholder="e.g. You are a senior system design interviewer at Google…"
                 rows={6}
-                className="w-full resize-y rounded bg-[#1e1f22] px-3 py-2 text-sm text-[#dbdee1] placeholder-[#4e5058] outline-none focus:ring-2 focus:ring-[#5865f2]"
+                className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full resize-y rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
               />
             </div>
 
@@ -547,7 +547,7 @@ export default function AgentsPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex items-center gap-2 rounded bg-[#5865f2] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#4752c4] disabled:opacity-50"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 {submitting
@@ -561,7 +561,7 @@ export default function AgentsPage() {
               <button
                 type="button"
                 onClick={closeForm}
-                className="rounded bg-[#2b2d31] px-5 py-2 text-sm font-semibold text-[#dbdee1] transition-colors hover:bg-[#35373c]"
+                className="border-border bg-card text-foreground hover:bg-accent rounded-lg border px-5 py-2 text-sm font-semibold transition-colors"
               >
                 Cancel
               </button>
@@ -577,16 +577,16 @@ export default function AgentsPage() {
   function EmptyMain() {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-        <Bot className="h-16 w-16 text-[#4e5058]" />
+        <Bot className="text-muted-foreground/40 h-16 w-16" />
         <div>
-          <p className="text-lg font-semibold text-[#f2f3f5]">No agent selected</p>
-          <p className="mt-1 text-sm text-[#949ba4]">
+          <p className="text-foreground text-lg font-semibold">No agent selected</p>
+          <p className="text-muted-foreground mt-1 text-sm">
             Select an agent from the sidebar, or create a new one.
           </p>
         </div>
         <button
           onClick={openCreateForm}
-          className="mt-2 flex items-center gap-2 rounded bg-[#5865f2] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#4752c4]"
+          className="bg-primary text-primary-foreground hover:bg-primary/90 mt-2 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors"
         >
           <Plus className="h-4 w-4" />
           New Agent
@@ -598,15 +598,15 @@ export default function AgentsPage() {
   // ── Layout ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex h-[calc(100vh-56px)] overflow-hidden bg-[#313338]">
-      {/* ── Discord-style Sidebar ── */}
-      <aside className="flex w-60 shrink-0 flex-col border-r border-[#1e1f22] bg-[#2b2d31]">
-        {/* Server / section header */}
-        <div className="flex items-center justify-between border-b border-[#1e1f22] px-3 py-3 shadow-sm">
-          <span className="truncate text-sm font-bold text-[#f2f3f5]">Voice Agents</span>
+    <div className="bg-background flex h-[calc(100vh-56px)] overflow-hidden">
+      {/* ── Sidebar ── */}
+      <aside className="bg-card border-border flex w-60 shrink-0 flex-col border-r">
+        {/* Section header */}
+        <div className="border-border flex items-center justify-between border-b px-3 py-3 shadow-sm">
+          <span className="text-foreground truncate text-sm font-bold">Voice Agents</span>
           <button
             onClick={openCreateForm}
-            className="rounded p-1 text-[#949ba4] transition-colors hover:bg-[#35373c] hover:text-[#dbdee1]"
+            className="text-muted-foreground hover:bg-accent hover:text-accent-foreground rounded p-1 transition-colors"
             title="New Agent"
             aria-label="New Agent"
           >
@@ -618,11 +618,11 @@ export default function AgentsPage() {
         <div className="flex-1 overflow-y-auto px-2 py-3">
           {loading ? (
             <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-[#949ba4]" />
+              <Loader2 className="text-muted-foreground h-5 w-5 animate-spin" />
             </div>
           ) : agents.length === 0 ? (
-            <p className="px-2 text-xs text-[#6d6f78]">
-              No agents yet. Click <strong className="text-[#949ba4]">+</strong> to create one.
+            <p className="text-muted-foreground px-2 text-xs">
+              No agents yet. Click <strong>+</strong> to create one.
             </p>
           ) : (
             <>
@@ -633,11 +633,11 @@ export default function AgentsPage() {
                 aria-expanded={categoryOpen}
               >
                 <ChevronDown
-                  className={`h-3 w-3 text-[#949ba4] transition-transform ${
+                  className={`text-muted-foreground h-3 w-3 transition-transform ${
                     categoryOpen ? '' : '-rotate-90'
                   }`}
                 />
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#949ba4]">
+                <span className="text-muted-foreground text-[10px] font-bold uppercase tracking-wider">
                   Agents — {agents.length}
                 </span>
               </button>
@@ -653,8 +653,8 @@ export default function AgentsPage() {
         </div>
 
         {/* Bottom hint */}
-        <div className="border-t border-[#1e1f22] px-3 py-2">
-          <p className="text-[10px] text-[#6d6f78]">
+        <div className="border-border border-t px-3 py-2">
+          <p className="text-muted-foreground text-[10px]">
             {agents.length} agent{agents.length !== 1 ? 's' : ''} configured
           </p>
         </div>
@@ -666,26 +666,26 @@ export default function AgentsPage() {
         {(error || success) && (
           <div className="shrink-0 px-4 pt-3">
             {error && (
-              <div className="flex items-center gap-3 rounded bg-red-500/10 px-4 py-3 text-red-400 ring-1 ring-red-500/30">
+              <div className="mb-2 flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400">
                 <AlertCircle className="h-4 w-4 shrink-0" />
-                <p className="flex-1 text-sm">{error}</p>
+                <p className="flex-1">{error}</p>
                 <button
                   onClick={() => setError(null)}
                   aria-label="Dismiss error"
-                  className="text-red-400 hover:text-red-300"
+                  className="text-red-500 hover:text-red-400"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             )}
             {success && (
-              <div className="flex items-center gap-3 rounded bg-green-500/10 px-4 py-3 text-green-400 ring-1 ring-green-500/30">
+              <div className="mb-2 flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-800 dark:bg-green-950 dark:text-green-400">
                 <Check className="h-4 w-4 shrink-0" />
-                <p className="flex-1 text-sm">{success}</p>
+                <p className="flex-1">{success}</p>
                 <button
                   onClick={() => setSuccess(null)}
                   aria-label="Dismiss success"
-                  className="text-green-400 hover:text-green-300"
+                  className="text-green-500 hover:text-green-400"
                 >
                   <X className="h-4 w-4" />
                 </button>
