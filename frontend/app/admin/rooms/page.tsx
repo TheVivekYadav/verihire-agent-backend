@@ -1,13 +1,31 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertCircle, Check, Copy, Link as LinkIcon, RefreshCw, Users, Video } from 'lucide-react';
+import {
+  AlertCircle,
+  Bot,
+  Check,
+  Copy,
+  Link as LinkIcon,
+  RefreshCw,
+  Rocket,
+  Users,
+  Video,
+  X,
+} from 'lucide-react';
 
 interface RoomInfo {
   name: string;
   numParticipants: number;
   creationTime: string;
   metadata?: string;
+}
+
+interface VoiceAgent {
+  id: string;
+  name: string;
+  agentType: 'interview' | 'profile';
+  isActive: boolean;
 }
 
 interface InviteResult {
@@ -17,16 +35,33 @@ interface InviteResult {
   expiresIn: string;
 }
 
+interface DispatchResult {
+  dispatchId: string;
+  roomName: string;
+  agentName: string;
+}
+
 export default function RoomsPage() {
   const [rooms, setRooms] = useState<RoomInfo[]>([]);
+  const [agents, setAgents] = useState<VoiceAgent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [inviteLoading, setInviteLoading] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  // Invite state
+  const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteResult, setInviteResult] = useState<InviteResult | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedToken, setCopiedToken] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
   const [participantIdentity, setParticipantIdentity] = useState('');
   const [participantName, setParticipantName] = useState('');
-  const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
+  const [selectedRoomInvite, setSelectedRoomInvite] = useState<string>('');
+
+  // Dispatch state
+  const [dispatchLoading, setDispatchLoading] = useState(false);
+  const [dispatchResult, setDispatchResult] = useState<DispatchResult | null>(null);
+  const [selectedRoomDispatch, setSelectedRoomDispatch] = useState<string>('');
+  const [selectedAgentName, setSelectedAgentName] = useState<string>('');
 
   const fetchRooms = () => {
     setLoading(true);
@@ -41,45 +76,101 @@ export default function RoomsPage() {
       .finally(() => setLoading(false));
   };
 
+  const fetchAgents = () => {
+    fetch('/api/admin/agents')
+      .then((r) => r.json())
+      .then((data) => setAgents((data.agents ?? []).filter((a: VoiceAgent) => a.isActive)))
+      .catch(() => {});
+  };
+
   useEffect(() => {
     fetchRooms();
+    fetchAgents();
     const interval = setInterval(fetchRooms, 15000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const generateInvite = async (roomName: string) => {
+  const generateInvite = async () => {
     const identity = participantIdentity.trim();
-    if (!identity) {
-      alert('Please enter a participant identity (e.g. admin-observer)');
+    if (!identity || !selectedRoomInvite) {
+      setError('Select a room and enter a participant identity');
       return;
     }
-    setInviteLoading(roomName);
+    setInviteLoading(true);
     setInviteResult(null);
+    setError(null);
     try {
-      const r = await fetch(`/api/admin/rooms?roomName=${encodeURIComponent(roomName)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          participantIdentity: identity,
-          participantName: participantName.trim() || identity,
-        }),
-      });
+      const r = await fetch(
+        `/api/admin/rooms?roomName=${encodeURIComponent(selectedRoomInvite)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            participantIdentity: identity,
+            participantName: participantName.trim() || identity,
+          }),
+        }
+      );
       const data = (await r.json()) as InviteResult & { error?: string };
       if (data.error) setError(data.error);
       else setInviteResult(data);
     } catch {
-      setError('Failed to generate invite link');
+      setError('Failed to generate invite token');
     } finally {
-      setInviteLoading(null);
+      setInviteLoading(false);
+    }
+  };
+
+  const dispatchAgent = async () => {
+    if (!selectedRoomDispatch || !selectedAgentName) {
+      setError('Select a room and an agent to dispatch');
+      return;
+    }
+    setDispatchLoading(true);
+    setDispatchResult(null);
+    setError(null);
+    try {
+      const r = await fetch('/api/admin/rooms/dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roomName: selectedRoomDispatch,
+          agentName: selectedAgentName,
+          metadata: JSON.stringify({ dispatchedByAdmin: true }),
+        }),
+      });
+      const data = (await r.json()) as DispatchResult & { error?: string };
+      if (data.error) {
+        setError(data.error);
+      } else {
+        setDispatchResult(data);
+        setSuccess(`Agent "${selectedAgentName}" dispatched to room "${selectedRoomDispatch}"!`);
+        setTimeout(() => setSuccess(null), 5000);
+      }
+    } catch {
+      setError('Failed to dispatch agent');
+    } finally {
+      setDispatchLoading(false);
     }
   };
 
   const copyToken = async () => {
     if (!inviteResult) return;
     await navigator.clipboard.writeText(inviteResult.token);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopiedToken(true);
+    setTimeout(() => setCopiedToken(false), 2000);
+  };
+
+  const copyRoomUrl = async () => {
+    if (!inviteResult) return;
+    // Build a shareable URL pointing to the interview page with the token embedded
+    const url = new URL('/interview', window.location.origin);
+    url.searchParams.set('lk_server', inviteResult.serverUrl);
+    url.searchParams.set('lk_token', inviteResult.token);
+    await navigator.clipboard.writeText(url.toString());
+    setCopiedUrl(true);
+    setTimeout(() => setCopiedUrl(false), 2000);
   };
 
   return (
@@ -88,11 +179,15 @@ export default function RoomsPage() {
         <div>
           <h1 className="text-foreground text-3xl font-bold">Active Rooms</h1>
           <p className="text-muted-foreground mt-1">
-            View live interview rooms and generate invite tokens for observers or agents.
+            View live interview rooms, generate invite links for friends/observers, and dispatch
+            additional agents into any room.
           </p>
         </div>
         <button
-          onClick={fetchRooms}
+          onClick={() => {
+            fetchRooms();
+            fetchAgents();
+          }}
           disabled={loading}
           className="border-border bg-card text-foreground hover:bg-accent flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
         >
@@ -104,94 +199,226 @@ export default function RoomsPage() {
       {error && (
         <div className="mb-6 flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400">
           <AlertCircle className="h-4 w-4 shrink-0" />
-          {error}
+          <span className="flex-1">{error}</span>
+          <button onClick={() => setError(null)} className="ml-auto shrink-0 text-red-500" aria-label="Dismiss error">
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
-      {/* Invite form */}
-      <div className="border-border bg-card mb-6 rounded-xl border p-6">
-        <h2 className="text-foreground mb-4 flex items-center gap-2 text-lg font-semibold">
-          <LinkIcon className="text-primary h-5 w-5" />
-          Generate Room Invite Token
-        </h2>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <label className="text-muted-foreground mb-1 block text-xs font-medium">
-              Participant Identity *
-            </label>
-            <input
-              value={participantIdentity}
-              onChange={(e) => setParticipantIdentity(e.target.value)}
-              placeholder="e.g. admin-observer"
-              className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
-            />
-          </div>
-          <div className="flex-1">
-            <label className="text-muted-foreground mb-1 block text-xs font-medium">
-              Display Name (optional)
-            </label>
-            <input
-              value={participantName}
-              onChange={(e) => setParticipantName(e.target.value)}
-              placeholder="e.g. Admin Observer"
-              className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
-            />
-          </div>
-          <div className="flex-1">
-            <label className="text-muted-foreground mb-1 block text-xs font-medium">
-              Select Room
-            </label>
-            <select
-              value={selectedRoom ?? ''}
-              onChange={(e) => setSelectedRoom(e.target.value || null)}
-              className="border-border bg-background text-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
-            >
-              <option value="">Choose a room…</option>
-              {rooms.map((r) => (
-                <option key={r.name} value={r.name}>
-                  {r.name} ({r.numParticipants} participants)
-                </option>
-              ))}
-            </select>
-          </div>
-          <button
-            onClick={() => selectedRoom && generateInvite(selectedRoom)}
-            disabled={!selectedRoom || !participantIdentity.trim() || inviteLoading !== null}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 shrink-0 rounded-lg px-5 py-2 text-sm font-medium transition-colors disabled:opacity-50"
-          >
-            {inviteLoading ? 'Generating…' : 'Generate Token'}
+      {success && (
+        <div className="mb-6 flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-800 dark:bg-green-950 dark:text-green-400">
+          <Check className="h-4 w-4 shrink-0" />
+          <span className="flex-1">{success}</span>
+          <button onClick={() => setSuccess(null)} className="ml-auto shrink-0 text-green-500" aria-label="Dismiss success message">
+            <X className="h-4 w-4" />
           </button>
         </div>
+      )}
 
-        {inviteResult && (
-          <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950">
-            <p className="mb-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
-              Token generated! Expires in {inviteResult.expiresIn}. Room: {inviteResult.roomName}
-            </p>
-            <div className="flex items-center gap-2">
-              <code className="bg-background text-foreground border-border flex-1 truncate rounded border px-3 py-2 font-mono text-xs">
-                {inviteResult.token}
-              </code>
-              <button
-                onClick={copyToken}
-                className="border-border bg-background text-foreground hover:bg-accent flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors"
+      <div className="mb-6 grid gap-6 lg:grid-cols-2">
+        {/* ── Invite Link Panel ─────────────────────────────── */}
+        <div className="border-border bg-card rounded-xl border p-6">
+          <h2 className="text-foreground mb-4 flex items-center gap-2 text-lg font-semibold">
+            <LinkIcon className="text-primary h-5 w-5" />
+            Generate Room Invite Link
+          </h2>
+          <p className="text-muted-foreground mb-4 text-sm">
+            Create a token so a friend, observer, or evaluator can join an existing room. Share the
+            token or the ready-to-use room URL.
+          </p>
+
+          <div className="space-y-3">
+            <div>
+              <label className="text-muted-foreground mb-1 block text-xs font-medium">Room *</label>
+              <select
+                value={selectedRoomInvite}
+                onChange={(e) => setSelectedRoomInvite(e.target.value)}
+                className="border-border bg-background text-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
               >
-                {copied ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-500" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-                {copied ? 'Copied' : 'Copy'}
-              </button>
+                <option value="">Choose a room…</option>
+                {rooms.map((r) => (
+                  <option key={r.name} value={r.name}>
+                    {r.name} ({r.numParticipants} participants)
+                  </option>
+                ))}
+              </select>
             </div>
-            <p className="text-muted-foreground mt-2 text-xs">
-              LiveKit Server: <span className="font-mono">{inviteResult.serverUrl}</span>
-            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-muted-foreground mb-1 block text-xs font-medium">
+                  Participant Identity *
+                </label>
+                <input
+                  value={participantIdentity}
+                  onChange={(e) => setParticipantIdentity(e.target.value)}
+                  placeholder="e.g. evaluator-01"
+                  className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-muted-foreground mb-1 block text-xs font-medium">
+                  Display Name
+                </label>
+                <input
+                  value={participantName}
+                  onChange={(e) => setParticipantName(e.target.value)}
+                  placeholder="e.g. HR Evaluator"
+                  className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                />
+              </div>
+            </div>
+            <button
+              onClick={generateInvite}
+              disabled={!selectedRoomInvite || !participantIdentity.trim() || inviteLoading}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 w-full rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
+            >
+              {inviteLoading ? 'Generating…' : 'Generate Invite Token'}
+            </button>
           </div>
-        )}
+
+          {inviteResult && (
+            <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950">
+              <p className="mb-3 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                ✓ Token ready — Room:{' '}
+                <span className="font-mono text-xs">{inviteResult.roomName}</span>
+              </p>
+
+              {/* Raw JWT token */}
+              <div className="mb-2">
+                <p className="text-muted-foreground mb-1 text-xs font-medium">JWT Token</p>
+                <div className="flex items-center gap-2">
+                  <code className="bg-background text-foreground border-border flex-1 truncate rounded border px-2 py-1.5 font-mono text-xs">
+                    {inviteResult.token}
+                  </code>
+                  <button
+                    onClick={copyToken}
+                    className="border-border bg-background text-foreground hover:bg-accent flex shrink-0 items-center gap-1 rounded border px-2 py-1.5 text-xs transition-colors"
+                  >
+                    {copiedToken ? (
+                      <Check className="h-3 w-3 text-emerald-500" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    {copiedToken ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Shareable room URL */}
+              <div>
+                <p className="text-muted-foreground mb-1 text-xs font-medium">Shareable Room URL</p>
+                <div className="flex items-center gap-2">
+                  <code className="bg-background text-foreground border-border flex-1 truncate rounded border px-2 py-1.5 font-mono text-xs">
+                    {typeof window !== 'undefined'
+                      ? `${window.location.origin}/interview?lk_server=${encodeURIComponent(inviteResult.serverUrl)}&lk_token=…`
+                      : '/interview?lk_server=…&lk_token=…'}
+                  </code>
+                  <button
+                    onClick={copyRoomUrl}
+                    className="border-border bg-background text-foreground hover:bg-accent flex shrink-0 items-center gap-1 rounded border px-2 py-1.5 text-xs transition-colors"
+                  >
+                    {copiedUrl ? (
+                      <Check className="h-3 w-3 text-emerald-500" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    {copiedUrl ? 'Copied' : 'Copy URL'}
+                  </button>
+                </div>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  Send this URL to the invitee — they can join directly in their browser.
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ── Dispatch Agent Panel ───────────────────────────── */}
+        <div className="border-border bg-card rounded-xl border p-6">
+          <h2 className="text-foreground mb-4 flex items-center gap-2 text-lg font-semibold">
+            <Rocket className="h-5 w-5 text-violet-500" />
+            Dispatch Agent to Room
+          </h2>
+          <p className="text-muted-foreground mb-4 text-sm">
+            Add an agent worker to an already-running room. You can dispatch multiple agents to the
+            same room (e.g. an interviewer + an evaluator).
+          </p>
+
+          <div className="space-y-3">
+            <div>
+              <label className="text-muted-foreground mb-1 block text-xs font-medium">Room *</label>
+              <select
+                value={selectedRoomDispatch}
+                onChange={(e) => setSelectedRoomDispatch(e.target.value)}
+                className="border-border bg-background text-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+              >
+                <option value="">Choose a room…</option>
+                {rooms.map((r) => (
+                  <option key={r.name} value={r.name}>
+                    {r.name} ({r.numParticipants} participants)
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-muted-foreground mb-1 block text-xs font-medium">
+                Agent (LiveKit worker name) *
+              </label>
+              <div className="flex gap-2">
+                <select
+                  value={selectedAgentName}
+                  onChange={(e) => setSelectedAgentName(e.target.value)}
+                  className="border-border bg-background text-foreground focus:ring-primary/50 flex-1 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                >
+                  <option value="">Choose an agent…</option>
+                  {agents.map((a) => (
+                    <option key={a.id} value={a.name}>
+                      {a.name} ({a.agentType})
+                    </option>
+                  ))}
+                  {agents.length === 0 && (
+                    <option disabled value="">
+                      No active agents — create one first
+                    </option>
+                  )}
+                </select>
+                <input
+                  value={selectedAgentName}
+                  onChange={(e) => setSelectedAgentName(e.target.value)}
+                  placeholder="or type worker name…"
+                  className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-36 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                />
+              </div>
+              <p className="text-muted-foreground mt-1 text-xs">
+                The name must match the <code>agent_name</code> registered by the Python worker.
+              </p>
+            </div>
+            <button
+              onClick={dispatchAgent}
+              disabled={!selectedRoomDispatch || !selectedAgentName.trim() || dispatchLoading}
+              className="w-full rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-violet-700 disabled:opacity-50"
+            >
+              {dispatchLoading ? 'Dispatching…' : 'Dispatch Agent'}
+            </button>
+          </div>
+
+          {dispatchResult && (
+            <div className="mt-4 rounded-lg border border-violet-200 bg-violet-50 p-4 dark:border-violet-800 dark:bg-violet-950">
+              <p className="text-sm font-medium text-violet-700 dark:text-violet-300">
+                ✓ Agent dispatched successfully
+              </p>
+              <div className="text-muted-foreground mt-2 space-y-0.5 text-xs font-mono">
+                <p>Dispatch ID: {dispatchResult.dispatchId}</p>
+                <p>Room: {dispatchResult.roomName}</p>
+                <p>Agent: {dispatchResult.agentName}</p>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Rooms list */}
+      {/* ── Rooms list ───────────────────────────────────────── */}
       {loading && rooms.length === 0 ? (
         <div className="text-muted-foreground flex items-center justify-center py-20">
           <RefreshCw className="mr-2 h-5 w-5 animate-spin" />
@@ -202,7 +429,7 @@ export default function RoomsPage() {
           <Video className="text-muted-foreground/40 mx-auto mb-3 h-10 w-10" />
           <p className="text-muted-foreground text-sm">No active rooms at the moment.</p>
           <p className="text-muted-foreground mt-1 text-xs">
-            Rooms appear here when users start interview sessions.
+            Rooms appear here when users start interview or profile sessions.
           </p>
         </div>
       ) : (
@@ -229,15 +456,28 @@ export default function RoomsPage() {
               {room.metadata && (
                 <p className="text-muted-foreground mt-2 truncate text-xs">{room.metadata}</p>
               )}
-              <button
-                onClick={() => {
-                  setSelectedRoom(room.name);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="border-border text-muted-foreground hover:bg-accent mt-3 w-full rounded-lg border py-1.5 text-xs font-medium transition-colors"
-              >
-                Select for invite
-              </button>
+              <div className="mt-3 flex gap-2">
+                <button
+                  onClick={() => {
+                    setSelectedRoomInvite(room.name);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="border-border text-muted-foreground hover:bg-accent flex-1 rounded-lg border py-1.5 text-xs font-medium transition-colors"
+                >
+                  <LinkIcon className="mr-1 inline h-3 w-3" />
+                  Invite
+                </button>
+                <button
+                  onClick={() => {
+                    setSelectedRoomDispatch(room.name);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="border-border text-muted-foreground hover:bg-accent flex-1 rounded-lg border py-1.5 text-xs font-medium transition-colors"
+                >
+                  <Bot className="mr-1 inline h-3 w-3" />
+                  Dispatch
+                </button>
+              </div>
             </div>
           ))}
         </div>
