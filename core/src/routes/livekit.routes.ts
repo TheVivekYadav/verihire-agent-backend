@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth, requirePaidUser } from '../middleware/auth';
+import { requireAuth } from '../middleware/auth';
 import { livekitController } from '../controllers/livekit.controller';
 
 const router = Router();
@@ -7,12 +7,11 @@ const router = Router();
 /**
  * POST /api/livekit/token
  * Generate LiveKit access token for voice agent
- * Requires: Authentication + Paid subscription
+ * Requires: Authentication
  */
 router.post(
     '/token',
     requireAuth,
-    requirePaidUser,
     livekitController.generateToken.bind(livekitController)
 );
 

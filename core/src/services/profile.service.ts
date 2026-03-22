@@ -1,7 +1,6 @@
 import { getSession } from '../config/database';
 import { gitHubService } from './github.service';
 import { vectorService } from './vector.service';
-import { authService } from './auth.service';
 
 export interface ProfileNode {
     id: string;
@@ -463,39 +462,3 @@ export class LinkedInProfileService {
 }
 
 export const linkedInProfileService = new LinkedInProfileService();
-
-// ────────────────────────────────────────────────────────────────────────────
-// User subscription management
-// Called by the backend's /api/profile/subscription endpoint, which is invoked
-// by the frontend Stripe webhook after validating the Stripe signature.
-// ────────────────────────────────────────────────────────────────────────────
-
-export class UserSubscriptionService {
-    async mergeAndUpdateSubscription(userId: string, email: string, isPaid: boolean): Promise<void> {
-        const session = getSession();
-        try {
-            await session.run(
-                `
-                MERGE (u:User {userId: $userId})
-                ON CREATE SET u.email = $email, u.createdAt = datetime(), u.isPaid = $isPaid
-                ON MATCH SET u.email = $email, u.isPaid = $isPaid, u.updatedAt = datetime()
-                `,
-                { userId, email, isPaid }
-            );
-            console.log(`[Subscription] Neo4j updated for user: ${userId}, isPaid: ${isPaid}`);
-
-            // Mirror the isPaid flag in Clerk public metadata so requirePaidUser
-            // middleware can authorize without an extra Neo4j round-trip.
-            await authService.updateUserMetadata(userId, { isPaid });
-            console.log(`[Subscription] Clerk metadata updated for user: ${userId}`);
-        } catch (error) {
-            console.error('[Subscription] Error updating subscription:', error);
-            throw error;
-        } finally {
-            await session.close();
-        }
-    }
-}
-
-export const userSubscriptionService = new UserSubscriptionService();
-

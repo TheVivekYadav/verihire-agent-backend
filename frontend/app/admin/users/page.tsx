@@ -7,6 +7,7 @@ interface UserRecord {
   id: string;
   email: string;
   name: string;
+  /** Manually managed via Clerk public metadata; toggled by admin below. */
   isPaid: boolean;
   role: 'user' | 'admin';
   createdAt: string;

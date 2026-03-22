@@ -7,7 +7,6 @@ const isProtectedRoute = createRouteMatcher([
   '/dashboard(.*)',
   '/api/token(.*)',
   '/api/connection-details',
-  '/api/checkout',
   '/api/dashboard(.*)',
   '/api/resume(.*)',
   '/api/github(.*)',

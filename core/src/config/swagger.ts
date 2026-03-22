@@ -267,7 +267,7 @@ const options: swaggerJsdoc.Options = {
                     summary: 'Generate LiveKit access token (connect to agent)',
                     description:
                         'Creates a short-lived LiveKit JWT that the frontend uses to join ' +
-                        'a voice-agent room. Requires a paid Clerk subscription.\n\n' +
+                        'a voice-agent room. Requires authentication.\n\n' +
                         '**How to connect to an agent:**\n' +
                         '1. Call this endpoint (optionally with `agentName` to auto-dispatch a specific agent).\n' +
                         '2. Use the returned `token` and `serverUrl` with the LiveKit client SDK:\n' +
@@ -311,7 +311,7 @@ const options: swaggerJsdoc.Options = {
                             },
                         },
                         401: { description: 'Missing or invalid Clerk token', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
-                        403: { description: 'Paid subscription required', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+                        403: { description: 'Forbidden', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
                         500: { description: 'Token generation failed', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
                     },
                 },
@@ -447,7 +447,7 @@ const options: swaggerJsdoc.Options = {
                             },
                         },
                         401: { description: 'Unauthorized', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
-                        403: { description: 'Paid subscription required', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+                        403: { description: 'Forbidden', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
                         404: { description: 'Profile not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
                         500: { description: 'Server error', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
                     },
@@ -490,7 +490,7 @@ const options: swaggerJsdoc.Options = {
                             },
                         },
                         401: { description: 'Unauthorized', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
-                        403: { description: 'Paid subscription required', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+                        403: { description: 'Forbidden', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
                         500: { description: 'Server error', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
                     },
                 },
@@ -512,7 +512,7 @@ const options: swaggerJsdoc.Options = {
                             },
                         },
                         401: { description: 'Unauthorized', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
-                        403: { description: 'Paid subscription required', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+                        403: { description: 'Forbidden', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
                         500: { description: 'Server error', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
                     },
                 },
