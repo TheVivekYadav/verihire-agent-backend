@@ -16,7 +16,8 @@ NC='\033[0m' # No Color
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND_DIR="$PROJECT_ROOT/core"
 VOICE_AGENT_DIR="$PROJECT_ROOT/vivek"
-FRONTEND_DIR="$HOME/frontend"
+FRONTEND_DIR="$PROJECT_ROOT/frontend"
+ADMIN_FRONTEND_DIR="$PROJECT_ROOT/admin-frontend"
 
 # Log directory
 LOG_DIR="$PROJECT_ROOT/logs"
@@ -252,6 +253,49 @@ start_frontend() {
     return 1
 }
 
+# Function to start admin frontend
+start_admin_frontend() {
+    print_status "Starting Admin Frontend..."
+    
+    if check_port 3001; then
+        print_warning "Port 3001 already in use - Admin Frontend is already running!"
+        return 0
+    fi
+    
+    cd "$ADMIN_FRONTEND_DIR"
+    
+    if [ ! -d "node_modules" ]; then
+        print_status "Installing admin frontend dependencies..."
+        npm install
+    fi
+    
+    npm run dev > "$LOG_DIR/admin-frontend.log" 2>&1 &
+    local admin_pid=$!
+    echo "ADMIN_FRONTEND_PID=$admin_pid" >> "$PID_FILE"
+    
+    print_status "Waiting for Admin Frontend to compile and start..."
+    local max_attempts=60
+    local attempt=0
+    
+    while [ $attempt -lt $max_attempts ]; do
+        if check_port 3001; then
+            print_success "Admin Frontend is ready!"
+            print_success "Admin Frontend started (PID: $admin_pid)"
+            return 0
+        fi
+        sleep 1
+        attempt=$((attempt + 1))
+        
+        if ! kill -0 $admin_pid 2>/dev/null; then
+            print_error "Admin Frontend process died. Check logs: $LOG_DIR/admin-frontend.log"
+            return 1
+        fi
+    done
+    
+    print_error "Admin Frontend failed to start within 60 seconds"
+    return 1
+}
+
 # Function to show system status
 show_status() {
     echo ""
@@ -287,9 +331,15 @@ show_status() {
     fi
     
     if check_port 3000; then
-        printf "%-20s ${GREEN}%-10s${NC} %-10s\n" "Frontend" "✓ Running" "3000"
+        printf "%-20s ${GREEN}%-10s${NC} %-10s\n" "User Frontend" "✓ Running" "3000"
     else
-        printf "%-20s ${RED}%-10s${NC} %-10s\n" "Frontend" "✗ Stopped" "3000"
+        printf "%-20s ${RED}%-10s${NC} %-10s\n" "User Frontend" "✗ Stopped" "3000"
+    fi
+    
+    if check_port 3001; then
+        printf "%-20s ${GREEN}%-10s${NC} %-10s\n" "Admin Frontend" "✓ Running" "3001"
+    else
+        printf "%-20s ${RED}%-10s${NC} %-10s\n" "Admin Frontend" "✗ Stopped" "3001"
     fi
     
     echo ""
@@ -358,14 +408,18 @@ main() {
     start_frontend || exit 1
     echo ""
     
+    start_admin_frontend || exit 1
+    echo ""
+    
     # Show status
     show_status
     
     print_success "All services started successfully!"
     echo ""
     print_status "🌐 Access the application:"
-    echo "   Frontend:    http://localhost:3000"
-    echo "   Backend API: http://localhost:8000/api"
+    echo "   User Frontend:  http://localhost:3000"
+    echo "   Admin Frontend: http://localhost:3001"
+    echo "   Backend API:    http://localhost:8000/api"
     echo "   Neo4j:       http://localhost:7474"
     echo ""
     print_status "📋 Logs are saved in: $LOG_DIR"

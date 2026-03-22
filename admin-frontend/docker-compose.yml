@@ -1,0 +1,38 @@
+# docker-compose.yml — Development (hot reload)
+#
+# Usage:
+#   cp .env.example .env.local    # fill in your LiveKit credentials
+#   docker compose up --build
+#
+# The application will be available at http://localhost:3000
+# Changes to source files are reflected immediately (hot reload).
+
+services:
+  frontend:
+    build:
+      context: .
+      target: dev
+    ports:
+      - '3000:3000'
+    volumes:
+      # Bind-mount the source so edits on the host trigger hot reload
+      - .:/app
+      # Preserve the container's node_modules (installed for the correct
+      # Linux/Alpine architecture) so the host directory does not shadow them
+      - node_modules:/app/node_modules
+      # Preserve the Turbopack / Next.js build cache between restarts
+      - next_cache:/app/.next
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      - NODE_ENV=development
+      # Enable polling-based file watching — required for hot reload inside
+      # Docker Desktop on macOS and Windows where inotify events are not
+      # forwarded through the bind mount.
+      - WATCHPACK_POLLING=true
+      - CHOKIDAR_USEPOLLING=true
+
+volumes:
+  node_modules:
+  next_cache:

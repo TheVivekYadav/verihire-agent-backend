@@ -10,9 +10,13 @@
 # VPS IP before starting, so Let's Encrypt can issue certificates.
 
 {$DOMAIN} {
-    reverse_proxy frontend:3000
+reverse_proxy frontend:3000
 }
 
 {$API_DOMAIN} {
-    reverse_proxy core:8000
+reverse_proxy core:8000
+}
+
+{$ADMIN_DOMAIN}{ 
+reverse_proxy admin-frontend:3001
 }

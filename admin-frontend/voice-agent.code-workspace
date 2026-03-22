@@ -1,0 +1,11 @@
+{
+  "folders": [
+    {
+      "path": "../backend-v2/voice-agent",
+    },
+    {
+      "path": ".",
+    },
+  ],
+  "settings": {},
+}
