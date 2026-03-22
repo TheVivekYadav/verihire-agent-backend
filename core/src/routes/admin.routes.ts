@@ -518,7 +518,7 @@ router.post('/agents', async (req, res) => {
         }
 
         const now = new Date();
-        const agent = await mongoDBService.saveVoiceAgentConfig({
+        const savedId = await mongoDBService.saveVoiceAgentConfig({
             id: `agent_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
             name,
             description,
@@ -532,6 +532,10 @@ router.post('/agents', async (req, res) => {
             createdAt: now,
             updatedAt: now,
         });
+
+        if (savedId === null) {
+            return res.status(503).json({ error: 'Database not available – agent could not be saved' });
+        }
 
         res.status(201).json({ agent: await mongoDBService.getVoiceAgentConfigByName(name) });
     } catch (error) {
