@@ -16,7 +16,7 @@ from livekit.agents import (
 from livekit.agents.voice import MetricsCollectedEvent
 from livekit.plugins import silero
 
-from pipeline import build_session, parse_room_name
+from pipeline import build_session, parse_room_name, RoomInfo, RoomKind
 
 logger = logging.getLogger("verihire-voice-agent")
 
@@ -87,6 +87,14 @@ async def entrypoint(ctx: JobContext):
                         agent_config.get("llmModel"),
                         agent_config.get("sttModel"),
                         agent_config.get("ttsVoice"),
+                    )
+                    
+                    # Override the parsed room metadata if an explicit config is specified
+                    room_info = RoomInfo(
+                        room_name=room_info.room_name,
+                        kind=RoomKind.INTERVIEW,
+                        user_id=room_info.user_id,
+                        topic=agent_config.get("name", room_info.topic)
                     )
                 else:
                     logger.warning(
