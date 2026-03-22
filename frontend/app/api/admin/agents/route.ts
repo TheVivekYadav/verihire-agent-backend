@@ -14,15 +14,22 @@ export async function GET() {
       },
     });
 
+    const data = await response.json();
+
     if (!response.ok) {
-      return NextResponse.json({ error: 'Failed to fetch agents' }, { status: response.status });
+      return NextResponse.json(
+        { error: data.error || 'Failed to fetch agents' },
+        { status: response.status }
+      );
     }
 
-    const data = await response.json();
     return NextResponse.json(data);
   } catch (error) {
     console.error('[Frontend] Error fetching agents:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Unable to reach the backend server. Please check that it is running.' },
+      { status: 503 }
+    );
   }
 }
 
@@ -41,15 +48,18 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify(body),
     });
 
+    const data = await response.json();
+
     if (!response.ok) {
-      const errorData = await response.json();
-      return NextResponse.json(errorData, { status: response.status });
+      return NextResponse.json(data, { status: response.status });
     }
 
-    const data = await response.json();
     return NextResponse.json(data, { status: 201 });
   } catch (error) {
     console.error('[Frontend] Error creating agent:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Unable to reach the backend server. Please check that it is running.' },
+      { status: 503 }
+    );
   }
 }
