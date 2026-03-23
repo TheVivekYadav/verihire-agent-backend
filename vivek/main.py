@@ -31,11 +31,19 @@ def setup_langfuse():
     """Initializes OpenTelemetry export to Langfuse using LiveKit's built-in traces."""
     langfuse_public = os.getenv("LANGFUSE_PUBLIC_KEY")
     langfuse_secret = os.getenv("LANGFUSE_SECRET_KEY")
-    langfuse_host = os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com")
+    langfuse_host = (
+        os.getenv("LANGFUSE_HOST")
+        or os.getenv("LANGFUSE_BASE_URL")
+        or "https://cloud.langfuse.com"
+    )
     
     if not langfuse_public or not langfuse_secret:
-        logger.info("Langfuse public/secret keys not found in .env, skipping observability export.")
+        logger.info(
+            "Langfuse not configured (missing LANGFUSE_PUBLIC_KEY/LANGFUSE_SECRET_KEY), skipping observability export."
+        )
         return
+
+    logger.info("Initializing Langfuse exporter with host: %s", langfuse_host)
         
     try:
         from opentelemetry import trace
@@ -134,8 +142,12 @@ async def entrypoint(ctx: JobContext):
                     logger.warning(
                         "Agent config %s not found; using defaults", agent_config_id
                     )
+            else:
+                logger.info("Room metadata present but no agentConfigId found; using default agent config")
         except (json.JSONDecodeError, AttributeError) as exc:
             logger.warning("Could not parse room metadata: %s", exc)
+    else:
+        logger.info("No room metadata found; using default agent config")
 
     session, agent = build_session(room_info, ctx.proc.userdata["vad"], agent_config)
 
