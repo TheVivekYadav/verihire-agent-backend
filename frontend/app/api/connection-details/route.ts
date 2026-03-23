@@ -1,5 +1,10 @@
 import { RoomConfiguration } from '@livekit/protocol';
-import { AccessToken, type AccessTokenOptions, type VideoGrant } from 'livekit-server-sdk';
+import {
+  AccessToken,
+  RoomServiceClient,
+  type AccessTokenOptions,
+  type VideoGrant,
+} from 'livekit-server-sdk';
 import { NextResponse } from 'next/server';
 
 type ConnectionDetails = {
@@ -17,6 +22,24 @@ const DEFAULT_AGENT_CONFIG_ID = process.env.DEFAULT_AGENT_CONFIG_ID || 'agent_in
 
 // don't cache the results
 export const revalidate = 0;
+
+async function canJoinPublicRoom(roomName: string): Promise<boolean> {
+  if (!LIVEKIT_URL || !API_KEY || !API_SECRET) return false;
+
+  const roomClient = new RoomServiceClient(LIVEKIT_URL, API_KEY, API_SECRET);
+  const rooms = await roomClient.listRooms([roomName]);
+  const room = rooms.find((r) => r.name === roomName);
+
+  if (!room) return false;
+
+  if (!room.metadata) return false;
+  try {
+    const parsed = JSON.parse(room.metadata);
+    return parsed?.publicJoin === true;
+  } catch {
+    return false;
+  }
+}
 
 export async function POST(req: Request) {
   try {
@@ -38,6 +61,13 @@ export async function POST(req: Request) {
     const requestedAgentConfigId: string | undefined = body?.agentConfigId;
     // Fallback keeps dynamic agent tools/webhooks active even if client omitted the id.
     const agentConfigId: string | undefined = requestedAgentConfigId || DEFAULT_AGENT_CONFIG_ID;
+
+    if (requestedRoomName?.trim()) {
+      const isPublic = await canJoinPublicRoom(requestedRoomName.trim());
+      if (!isPublic) {
+        return new NextResponse('This room is not enabled for public join', { status: 403 });
+      }
+    }
 
     // Generate participant token
     // In Next.js App Router we need to import auth dynamically or at top-level

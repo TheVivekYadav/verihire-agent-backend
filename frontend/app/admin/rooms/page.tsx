@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   Bot,
@@ -14,6 +13,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 interface RoomInfo {
   name: string;
@@ -54,6 +54,7 @@ export default function RoomsPage() {
   const [newRoomName, setNewRoomName] = useState('');
   const [newRoomAgent, setNewRoomAgent] = useState('');
   const [newRoomEmptyTimeout, setNewRoomEmptyTimeout] = useState(300);
+  const [newRoomPublicJoin, setNewRoomPublicJoin] = useState(false);
 
   // Invite state
   const [inviteLoading, setInviteLoading] = useState(false);
@@ -70,6 +71,17 @@ export default function RoomsPage() {
   const [dispatchResult, setDispatchResult] = useState<DispatchResult | null>(null);
   const [selectedRoomDispatch, setSelectedRoomDispatch] = useState<string>('');
   const [selectedAgentConfigId, setSelectedAgentConfigId] = useState<string>('');
+
+  const isPublicJoinRoom = (roomName: string): boolean => {
+    const room = rooms.find((r) => r.name === roomName);
+    if (!room?.metadata) return false;
+    try {
+      const parsed = JSON.parse(room.metadata);
+      return parsed?.publicJoin === true;
+    } catch {
+      return false;
+    }
+  };
 
   const fetchRooms = () => {
     setLoading(true);
@@ -112,7 +124,11 @@ export default function RoomsPage() {
       const r = await fetch('/api/admin/rooms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, emptyTimeout: newRoomEmptyTimeout }),
+        body: JSON.stringify({
+          name,
+          emptyTimeout: newRoomEmptyTimeout,
+          metadata: JSON.stringify({ publicJoin: newRoomPublicJoin }),
+        }),
       });
       const data = (await r.json()) as { room?: RoomInfo; error?: string };
       if (data.error) {
@@ -122,21 +138,22 @@ export default function RoomsPage() {
         setNewRoomName('');
         setNewRoomAgent('');
         setNewRoomEmptyTimeout(300);
+        setNewRoomPublicJoin(false);
         fetchRooms();
         // If an agent was selected, dispatch it into the new room
         if (newRoomAgent.trim()) {
           const isSelectValidId = agents.some(a => a.id === newRoomAgent.trim());
           const agentConfigId = isSelectValidId ? newRoomAgent.trim() : undefined;
-          
+
           await fetch('/api/admin/rooms/dispatch', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               roomName: name,
               agentName: 'verihire-voice-worker',
-              metadata: JSON.stringify({ 
+              metadata: JSON.stringify({
                 dispatchedByAdmin: true,
-                ...(agentConfigId && { agentConfigId }) 
+                ...(agentConfigId && { agentConfigId })
               }),
             }),
           });
@@ -197,9 +214,9 @@ export default function RoomsPage() {
         body: JSON.stringify({
           roomName: selectedRoomDispatch,
           agentName: 'verihire-voice-worker',
-          metadata: JSON.stringify({ 
-            agentConfigId: selectedAgentConfigId, 
-            dispatchedByAdmin: true 
+          metadata: JSON.stringify({
+            agentConfigId: selectedAgentConfigId,
+            dispatchedByAdmin: true
           }),
         }),
       });
@@ -240,6 +257,10 @@ export default function RoomsPage() {
     const room = selectedRoomInvite || selectedRoomDispatch;
     if (!room) {
       setError('Select a room first');
+      return;
+    }
+    if (!isPublicJoinRoom(room)) {
+      setError('Public join is disabled for this room');
       return;
     }
     const url = new URL('/interview', window.location.origin);
@@ -355,6 +376,20 @@ export default function RoomsPage() {
               Room is automatically closed this many seconds after the last participant leaves.
             </p>
           </div>
+          <div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={newRoomPublicJoin}
+                onChange={(e) => setNewRoomPublicJoin(e.target.checked)}
+              />
+              <span className="text-foreground">Enable public join link for this room</span>
+            </label>
+            <p className="text-muted-foreground mt-1 text-xs">
+              When enabled, anyone with <span className="font-mono">/interview?room=&lt;roomName&gt;</span>{' '}
+              can join.
+            </p>
+          </div>
           <button
             type="submit"
             disabled={!newRoomName.trim() || createLoading}
@@ -385,7 +420,10 @@ export default function RoomsPage() {
             <div className="flex items-center gap-2">
               <button
                 onClick={copyPublicRoomUrl}
-                disabled={!selectedRoomInvite && !selectedRoomDispatch}
+                disabled={(() => {
+                  const room = selectedRoomInvite || selectedRoomDispatch;
+                  return !room || !isPublicJoinRoom(room);
+                })()}
                 className="border-border bg-background text-foreground hover:bg-accent flex shrink-0 items-center gap-1 rounded border px-2 py-1.5 text-xs transition-colors disabled:opacity-50"
               >
                 {copiedPublicUrl ? (
@@ -399,6 +437,9 @@ export default function RoomsPage() {
                 Uses <span className="font-mono">/interview?room=&lt;roomName&gt;</span>
               </span>
             </div>
+            <p className="text-muted-foreground mt-2 text-xs">
+              Choose a room with public join enabled to copy this link.
+            </p>
           </div>
 
           <div className="space-y-3">
@@ -622,6 +663,11 @@ export default function RoomsPage() {
               </div>
               {room.metadata && (
                 <p className="text-muted-foreground mt-2 truncate text-xs">{room.metadata}</p>
+              )}
+              {isPublicJoinRoom(room.name) && (
+                <p className="mt-2 inline-block rounded bg-blue-500/15 px-2 py-0.5 text-xs font-medium text-blue-300">
+                  Public join enabled
+                </p>
               )}
               <div className="mt-3 flex gap-2">
                 <button
