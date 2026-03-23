@@ -30,7 +30,7 @@ export function InterviewModeSelector({ mode, onModeChange }: InterviewModeSelec
   // Fetch admin-created interview types and merge with built-ins
   useEffect(() => {
     fetch('/api/interview-types')
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((data) => {
         if (!data?.interviewTypes) return;
         const customOptions: InterviewTypeOption[] = (
@@ -38,7 +38,8 @@ export function InterviewModeSelector({ mode, onModeChange }: InterviewModeSelec
         ).map((t) => ({ value: t.id, label: t.name, agentConfigId: t.agentConfigId }));
         setOptions([...BUILTIN_OPTIONS, ...customOptions]);
       })
-      .catch(() => {
+      .catch((err) => {
+        console.warn('[InterviewModeSelector] Could not load custom interview types:', err);
         // Keep built-in options on error
       });
   }, []);

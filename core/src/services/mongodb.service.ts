@@ -29,6 +29,12 @@ export interface InterviewSession {
     isPublic?: boolean;
 }
 
+/**
+ * Inline tool entry embedded in a VoiceAgentConfig's `tools` array.
+ * Intentionally minimal — just the four fields the LLM needs at runtime.
+ * Contrast with AgentTool below, which is the full library record with
+ * identity, ownership, and lifecycle metadata.
+ */
 export interface VoiceAgentTool {
     name: string;
     description: string;
