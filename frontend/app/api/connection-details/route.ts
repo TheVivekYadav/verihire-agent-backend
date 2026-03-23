@@ -1,6 +1,6 @@
-import { NextResponse } from 'next/server';
-import { AccessToken, type AccessTokenOptions, type VideoGrant } from 'livekit-server-sdk';
 import { RoomConfiguration } from '@livekit/protocol';
+import { AccessToken, type AccessTokenOptions, type VideoGrant } from 'livekit-server-sdk';
+import { NextResponse } from 'next/server';
 
 type ConnectionDetails = {
   serverUrl: string;
@@ -13,6 +13,7 @@ type ConnectionDetails = {
 const API_KEY = process.env.LIVEKIT_API_KEY;
 const API_SECRET = process.env.LIVEKIT_API_SECRET;
 const LIVEKIT_URL = process.env.LIVEKIT_URL;
+const DEFAULT_AGENT_CONFIG_ID = process.env.DEFAULT_AGENT_CONFIG_ID || 'agent_interview_sys123';
 
 // don't cache the results
 export const revalidate = 0;
@@ -33,7 +34,9 @@ export async function POST(req: Request) {
     const body = await req.json();
     const agentName: string = body?.room_config?.agents?.[0]?.agent_name;
     const topic: string = body?.topic || 'general'; // Default topic if not provided
-    const agentConfigId: string | undefined = body?.agentConfigId;
+    const requestedAgentConfigId: string | undefined = body?.agentConfigId;
+    // Fallback keeps dynamic agent tools/webhooks active even if client omitted the id.
+    const agentConfigId: string | undefined = requestedAgentConfigId || DEFAULT_AGENT_CONFIG_ID;
 
     // Generate participant token
     // In Next.js App Router we need to import auth dynamically or at top-level
