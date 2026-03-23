@@ -146,8 +146,9 @@ class GenericAgent(Agent):
                         data = rsp.json()
                         context_str = data.get("context", "")
                         if context_str:
+                            merged_instructions = f"{self.instructions}\n\n{context_str}"
+                            await self.update_instructions(merged_instructions)
                             logger.info("Successfully fetched dynamic context")
-                            self.instructions += f"\n\n{context_str}"
                     else:
                         logger.warning(f"Failed to fetch context: {rsp.status_code} {rsp.text}")
             except Exception as e:

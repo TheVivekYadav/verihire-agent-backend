@@ -1,6 +1,5 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   Bot,
@@ -16,6 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 
 interface VoiceAgent {
   id: string;
@@ -27,10 +27,23 @@ interface VoiceAgent {
   ttsVoice: string;
   customInstructions?: string;
   onEnterWebhook?: string;
+  tools?: VoiceAgentTool[];
   isActive: boolean;
   createdBy?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+interface VoiceAgentTool {
+  name: string;
+  description: string;
+  webhookUrl: string;
+  parameters?: Record<string, unknown>;
+}
+
+interface AgentTool extends VoiceAgentTool {
+  id: string;
+  isBuiltIn?: boolean;
 }
 
 type AgentFormData = {
@@ -42,6 +55,7 @@ type AgentFormData = {
   ttsVoice: string;
   customInstructions: string;
   onEnterWebhook: string;
+  selectedToolNames: string[];
 };
 
 const BLANK_FORM: AgentFormData = {
@@ -53,6 +67,7 @@ const BLANK_FORM: AgentFormData = {
   ttsVoice: 'alloy',
   customInstructions: '',
   onEnterWebhook: '',
+  selectedToolNames: [],
 };
 
 // ── Field components ────────────────────────────────────────────────────────
@@ -117,6 +132,7 @@ function SelectInput({
 
 export default function AgentsPage() {
   const [agents, setAgents] = useState<VoiceAgent[]>([]);
+  const [availableTools, setAvailableTools] = useState<AgentTool[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -149,9 +165,24 @@ export default function AgentsPage() {
     }
   }, []);
 
+  const loadTools = useCallback(async () => {
+    try {
+      const response = await fetch('/api/admin/tools');
+      const data = await response.json();
+      if (!response.ok || data.error) {
+        setError(data.error || 'Failed to load tools library');
+        return;
+      }
+      setAvailableTools(data.tools || []);
+    } catch {
+      setError('Unable to load tools library. Please check backend connectivity.');
+    }
+  }, []);
+
   useEffect(() => {
     loadAgents();
-  }, [loadAgents]);
+    loadTools();
+  }, [loadAgents, loadTools]);
 
   // ── Form helpers ──────────────────────────────────────────────────────────
 
@@ -173,6 +204,7 @@ export default function AgentsPage() {
       ttsVoice: agent.ttsVoice,
       customInstructions: agent.customInstructions ?? '',
       onEnterWebhook: agent.onEnterWebhook ?? '',
+      selectedToolNames: (agent.tools ?? []).map((t) => t.name),
     });
     setShowCreateForm(true);
   };
@@ -195,11 +227,31 @@ export default function AgentsPage() {
       const isEdit = Boolean(editingAgent);
       const url = isEdit ? `/api/admin/agents/${editingAgent!.id}` : '/api/admin/agents';
       const method = isEdit ? 'PUT' : 'POST';
+      const selectedTools: VoiceAgentTool[] = availableTools
+        .filter((t) => formData.selectedToolNames.includes(t.name))
+        .map((t) => ({
+          name: t.name,
+          description: t.description,
+          webhookUrl: t.webhookUrl,
+          parameters: t.parameters,
+        }));
+
+      const payload = {
+        name: formData.name,
+        description: formData.description,
+        agentType: formData.agentType,
+        llmModel: formData.llmModel,
+        sttModel: formData.sttModel,
+        ttsVoice: formData.ttsVoice,
+        customInstructions: formData.customInstructions,
+        onEnterWebhook: formData.onEnterWebhook,
+        tools: selectedTools,
+      };
 
       const response = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
 
       const data = await response.json();
@@ -269,11 +321,10 @@ export default function AgentsPage() {
           setSelectedAgent(agent);
           setShowCreateForm(false);
         }}
-        className={`group flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-left transition-colors ${
-          isSelected
+        className={`group flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-left transition-colors ${isSelected
             ? 'bg-accent text-accent-foreground'
             : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-        }`}
+          }`}
       >
         <Hash className="h-4 w-4 shrink-0 opacity-70" />
         <span className="flex-1 truncate text-sm">{agent.name}</span>
@@ -327,20 +378,18 @@ export default function AgentsPage() {
           {/* Status badges */}
           <div className="mb-6 flex flex-wrap gap-2">
             <span
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                agent.agentType === 'interview'
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${agent.agentType === 'interview'
                   ? 'bg-indigo-500/20 text-indigo-600 dark:text-indigo-300'
                   : 'bg-purple-500/20 text-purple-600 dark:text-purple-300'
-              }`}
+                }`}
             >
               {agent.agentType === 'interview' ? '🎤 Interview' : '👤 Profile'}
             </span>
             <span
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                agent.isActive
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${agent.isActive
                   ? 'bg-green-500/20 text-green-600 dark:text-green-400'
                   : 'bg-muted text-muted-foreground'
-              }`}
+                }`}
             >
               {agent.isActive ? '● Active' : '○ Inactive'}
             </span>
@@ -386,6 +435,22 @@ export default function AgentsPage() {
             </div>
           )}
 
+          {agent.tools && agent.tools.length > 0 && (
+            <div className="border-border bg-card mb-6 rounded-lg border p-4">
+              <p className="text-muted-foreground mb-2 text-xs font-semibold uppercase tracking-wide">
+                Attached Tools
+              </p>
+              <div className="space-y-2">
+                {agent.tools.map((tool) => (
+                  <div key={`${tool.name}-${tool.webhookUrl}`} className="bg-muted/40 rounded-md p-2">
+                    <p className="text-foreground text-sm font-semibold">{tool.name}</p>
+                    <p className="text-muted-foreground text-xs">{tool.description}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Metadata */}
           <div className="text-muted-foreground mb-6 text-xs">
             <p>ID: <span className="font-mono">{agent.id}</span></p>
@@ -405,11 +470,10 @@ export default function AgentsPage() {
             </button>
             <button
               onClick={() => toggleActive(agent.id, agent.isActive)}
-              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
-                agent.isActive
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${agent.isActive
                   ? 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground border'
                   : 'bg-green-500/20 text-green-600 hover:bg-green-500/30 dark:text-green-400'
-              }`}
+                }`}
             >
               {agent.isActive ? (
                 <ToggleRight className="h-5 w-5" />
@@ -574,6 +638,53 @@ export default function AgentsPage() {
               </p>
             </div>
 
+            <div>
+              <FieldLabel>Attached Tools</FieldLabel>
+              <p className="text-muted-foreground mb-2 text-xs">
+                Select tools from the shared Tools library that this agent can call.
+              </p>
+              {availableTools.length === 0 ? (
+                <p className="text-muted-foreground text-xs">
+                  No tools found. Create tools first in Admin → Tools.
+                </p>
+              ) : (
+                <div className="border-border bg-card max-h-56 space-y-2 overflow-y-auto rounded-lg border p-3">
+                  {availableTools.map((tool) => {
+                    const checked = formData.selectedToolNames.includes(tool.name);
+                    return (
+                      <label
+                        key={tool.id}
+                        className="hover:bg-accent/60 flex cursor-pointer items-start gap-2 rounded-md p-2"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const next = e.target.checked
+                              ? [...formData.selectedToolNames, tool.name]
+                              : formData.selectedToolNames.filter((name) => name !== tool.name);
+                            setFormData({ ...formData, selectedToolNames: next });
+                          }}
+                          className="mt-0.5"
+                        />
+                        <span className="min-w-0">
+                          <span className="text-foreground block text-sm font-medium">
+                            {tool.name}
+                            {tool.isBuiltIn && (
+                              <span className="ml-2 rounded bg-blue-500/20 px-1.5 py-0.5 text-[10px] text-blue-300">
+                                built-in
+                              </span>
+                            )}
+                          </span>
+                          <span className="text-muted-foreground block text-xs">{tool.description}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <div className="flex gap-3">
               <button
                 type="submit"
@@ -664,9 +775,8 @@ export default function AgentsPage() {
                 aria-expanded={categoryOpen}
               >
                 <ChevronDown
-                  className={`text-muted-foreground h-3 w-3 transition-transform ${
-                    categoryOpen ? '' : '-rotate-90'
-                  }`}
+                  className={`text-muted-foreground h-3 w-3 transition-transform ${categoryOpen ? '' : '-rotate-90'
+                    }`}
                 />
                 <span className="text-muted-foreground text-[10px] font-bold uppercase tracking-wider">
                   Agents — {agents.length}
