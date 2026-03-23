@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { AppConfig } from '@/app-config';
+import { useEffect, useState } from 'react';
 
 interface InterviewTypeOption {
   value: string;
@@ -11,12 +11,12 @@ interface InterviewTypeOption {
 
 // Built-in hardcoded options (always available even without a backend)
 const BUILTIN_OPTIONS: InterviewTypeOption[] = [
-  { value: 'general', label: 'General Profile' },
-  { value: 'dsa', label: 'Data Structures & Algorithms' },
-  { value: 'dbms', label: 'Database Management Systems' },
-  { value: 'os', label: 'Operating Systems' },
-  { value: 'cn', label: 'Computer Networks' },
-  { value: 'system-design', label: 'System Design' },
+  { value: 'general', label: 'General Interview', agentConfigId: 'agent_interview_sys123' },
+  { value: 'dsa', label: 'Data Structures & Algorithms', agentConfigId: 'agent_interview_sys123' },
+  { value: 'dbms', label: 'Database Management Systems', agentConfigId: 'agent_interview_sys123' },
+  { value: 'os', label: 'Operating Systems', agentConfigId: 'agent_interview_sys123' },
+  { value: 'cn', label: 'Computer Networks', agentConfigId: 'agent_interview_sys123' },
+  { value: 'system-design', label: 'System Design', agentConfigId: 'agent_interview_sys123' },
 ];
 
 interface InterviewModeSelectorProps {

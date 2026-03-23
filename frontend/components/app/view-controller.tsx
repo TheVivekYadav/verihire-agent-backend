@@ -1,17 +1,16 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { useRoomContext } from '@livekit/components-react';
 import type { AppConfig } from '@/app-config';
 import { DSASessionView } from '@/components/app/dsa-session-view';
 import { useSession } from '@/components/app/session-provider';
 import { SessionView } from '@/components/app/session-view';
-import { WelcomeView } from '@/components/app/welcome-view';
+import { useRoomContext } from '@livekit/components-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
 
-const MotionWelcomeView = motion.create(WelcomeView);
 const MotionSessionView = motion.create(SessionView);
 const MotionDSASessionView = motion.create(DSASessionView);
+const DEFAULT_AGENT_CONFIG_ID = 'agent_interview_sys123';
 
 const VIEW_MOTION_PROPS = {
   variants: {
@@ -34,11 +33,12 @@ const VIEW_MOTION_PROPS = {
 export function ViewController() {
   const room = useRoomContext();
   const isSessionActiveRef = useRef(false);
+  const hasAutoStartedRef = useRef(false);
   const { appConfig, isSessionActive, startSession } = useSession();
   const [selectedMode, setSelectedMode] = useState<AppConfig['interviewMode']>(
     appConfig.interviewMode ?? 'general'
   );
-  const [selectedAgentConfigId, setSelectedAgentConfigId] = useState<string | undefined>(undefined);
+  const [selectedAgentConfigId] = useState<string | undefined>(DEFAULT_AGENT_CONFIG_ID);
 
   // animation handler holds a reference to stale isSessionActive value
   isSessionActiveRef.current = isSessionActive;
@@ -52,26 +52,20 @@ export function ViewController() {
 
   const handleStartCall = (mode: AppConfig['interviewMode'], agentConfigId?: string) => {
     setSelectedMode(mode);
-    setSelectedAgentConfigId(agentConfigId);
-    startSession(agentConfigId);
+    startSession(agentConfigId, mode);
   };
+
+  useEffect(() => {
+    if (hasAutoStartedRef.current) return;
+    hasAutoStartedRef.current = true;
+    handleStartCall(selectedMode, selectedAgentConfigId);
+  }, [selectedMode, selectedAgentConfigId]);
 
   const activeConfig: AppConfig = { ...appConfig, interviewMode: selectedMode };
   const isDSAMode = selectedMode === 'dsa';
 
   return (
     <AnimatePresence mode="wait">
-      {/* Welcome screen */}
-      {!isSessionActive && (
-        <MotionWelcomeView
-          key="welcome"
-          {...VIEW_MOTION_PROPS}
-          startButtonText={appConfig.startButtonText}
-          initialMode={selectedMode}
-          initialAgentConfigId={selectedAgentConfigId}
-          onStartCall={handleStartCall}
-        />
-      )}
       {/* DSA Session view */}
       {isSessionActive && isDSAMode && (
         <MotionDSASessionView

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Room, RoomEvent, TokenSource } from 'livekit-client';
 import { AppConfig } from '@/app-config';
 import { toastAlert } from '@/components/livekit/alert-toast';
+import { Room, RoomEvent, TokenSource } from 'livekit-client';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export function useRoom(appConfig: AppConfig, options?: { existingToken?: string; existingUrl?: string; topic?: string }) {
   const aborted = useRef(false);
@@ -9,6 +9,8 @@ export function useRoom(appConfig: AppConfig, options?: { existingToken?: string
   const [isSessionActive, setIsSessionActive] = useState(false);
   // Holds the agentConfigId for the next session start – updated via startSession()
   const agentConfigIdRef = useRef<string | undefined>(undefined);
+  // Holds selected interview topic/mode for the next session start.
+  const topicRef = useRef<string | undefined>(options?.topic);
 
   useEffect(() => {
     function onDisconnected() {
@@ -54,7 +56,7 @@ export function useRoom(appConfig: AppConfig, options?: { existingToken?: string
               'X-Sandbox-Id': appConfig.sandboxId ?? '',
             },
             body: JSON.stringify({
-              topic: options?.topic,
+              topic: topicRef.current ?? options?.topic,
               agentConfigId: agentConfigIdRef.current,
               room_config: appConfig.agentName
                 ? {
@@ -76,8 +78,9 @@ export function useRoom(appConfig: AppConfig, options?: { existingToken?: string
     [appConfig]
   );
 
-  const startSession = useCallback((agentConfigId?: string) => {
+  const startSession = useCallback((agentConfigId?: string, topic?: string) => {
     agentConfigIdRef.current = agentConfigId;
+    topicRef.current = topic;
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
       toastAlert({
         title: 'Microphone access is not available',
