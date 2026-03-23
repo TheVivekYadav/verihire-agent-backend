@@ -1,9 +1,8 @@
 import * as dotenv from 'dotenv';
-import path from 'path';
 import { getMongoDB, initMongoDB } from '../src/config/mongodb';
 import { AgentTool } from '../src/services/mongodb.service';
 
-dotenv.config({ path: path.join(__dirname, '../../.env') });
+dotenv.config();
 
 const BUILT_IN_TOOLS = [
   {
