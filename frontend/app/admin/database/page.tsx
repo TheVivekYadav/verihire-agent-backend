@@ -496,6 +496,26 @@ export default function DatabasePage() {
     if (activeDb === 'qdrant') {
       const points = vectorData?.points ?? [];
       const total = vectorData?.total ?? 0;
+
+      // If data hasn't been fetched yet, show the overview card
+      if (!vectorData && !browseLoading) {
+        return (
+          <div className="p-6">
+            <h2 className="text-foreground mb-4 text-lg font-semibold">Qdrant — Vector Collection</h2>
+            <div className="border-border bg-background rounded-lg border px-4 py-3 max-w-xs">
+              <p className="text-foreground text-sm font-medium">verihire_vectors</p>
+              <p className="text-muted-foreground text-xs mt-1">{overview?.qdrant.info}</p>
+              <button
+                onClick={() => { browseVectors(0); setVectorOffset(0); }}
+                className="mt-3 text-xs text-primary hover:underline"
+              >
+                Browse points →
+              </button>
+            </div>
+          </div>
+        );
+      }
+
       return (
         <div className="flex h-full flex-col">
           <div className="border-border flex shrink-0 items-center gap-3 border-b px-4 py-2">
@@ -628,24 +648,6 @@ export default function DatabasePage() {
               })}
             </div>
           )}
-        </div>
-      );
-    }
-
-    if (activeDb === 'qdrant') {
-      return (
-        <div className="p-6">
-          <h2 className="text-foreground mb-4 text-lg font-semibold">Qdrant — Vector Collection</h2>
-          <div className="border-border bg-background rounded-lg border px-4 py-3 max-w-xs">
-            <p className="text-foreground text-sm font-medium">verihire_vectors</p>
-            <p className="text-muted-foreground text-xs mt-1">{overview?.qdrant.info}</p>
-            <button
-              onClick={() => { browseVectors(0); setVectorOffset(0); }}
-              className="mt-3 text-xs text-primary hover:underline"
-            >
-              Browse points →
-            </button>
-          </div>
         </div>
       );
     }
