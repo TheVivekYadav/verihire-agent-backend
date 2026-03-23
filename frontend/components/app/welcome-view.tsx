@@ -481,7 +481,13 @@ export const WelcomeView = ({
         </div>
 
         <div className="mb-6 flex w-full justify-center">
-          <InterviewModeSelector mode={selectedMode} onModeChange={setSelectedMode} />
+          <InterviewModeSelector
+            mode={selectedMode}
+            onModeChange={(mode, agentConfigId) => {
+              setSelectedMode(mode);
+              setSelectedAgentConfigId(agentConfigId);
+            }}
+          />
         </div>
 
         {/* Optional project attachment */}

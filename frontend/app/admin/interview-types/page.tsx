@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Bot, Pencil, Plus, Trash2 } from 'lucide-react';
 
 interface InterviewType {
   id: string;
@@ -9,7 +9,16 @@ interface InterviewType {
   description: string;
   category: 'core' | 'dev' | 'custom';
   subtopics: string[];
+  agentConfigId?: string;
+  agentConfigName?: string;
   createdAt: string;
+}
+
+interface VoiceAgent {
+  id: string;
+  name: string;
+  agentType: 'interview' | 'profile';
+  isActive: boolean;
 }
 
 const EMPTY_FORM: {
@@ -17,15 +26,18 @@ const EMPTY_FORM: {
   description: string;
   category: 'core' | 'dev' | 'custom';
   subtopics: string;
+  agentConfigId: string;
 } = {
   name: '',
   description: '',
   category: 'custom',
   subtopics: '',
+  agentConfigId: '',
 };
 
 export default function InterviewTypesPage() {
   const [types, setTypes] = useState<InterviewType[]>([]);
+  const [agents, setAgents] = useState<VoiceAgent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -42,7 +54,19 @@ export default function InterviewTypesPage() {
       .finally(() => setLoading(false));
   };
 
-  useEffect(fetchTypes, []);
+  const fetchAgents = () => {
+    fetch('/api/admin/agents')
+      .then((r) => r.json())
+      .then((data) => setAgents((data.agents ?? []).filter((a: VoiceAgent) => a.isActive)))
+      .catch(() => {
+        // Non-fatal – agent list is best-effort
+      });
+  };
+
+  useEffect(() => {
+    fetchTypes();
+    fetchAgents();
+  }, []);
 
   const openCreate = () => {
     setEditId(null);
@@ -57,6 +81,7 @@ export default function InterviewTypesPage() {
       description: t.description,
       category: t.category,
       subtopics: t.subtopics.join(', '),
+      agentConfigId: t.agentConfigId ?? '',
     });
     setShowForm(true);
   };
@@ -65,6 +90,7 @@ export default function InterviewTypesPage() {
     e.preventDefault();
     setSaving(true);
     try {
+      const selectedAgent = agents.find((a) => a.id === form.agentConfigId);
       const body = {
         name: form.name,
         description: form.description,
@@ -73,6 +99,8 @@ export default function InterviewTypesPage() {
           .split(',')
           .map((s) => s.trim())
           .filter(Boolean),
+        agentConfigId: form.agentConfigId || undefined,
+        agentConfigName: selectedAgent?.name,
       };
 
       const url = editId ? `/api/admin/interview-types/${editId}` : '/api/admin/interview-types';
@@ -108,7 +136,8 @@ export default function InterviewTypesPage() {
         <div>
           <h1 className="text-foreground text-3xl font-bold">Interview Types</h1>
           <p className="text-muted-foreground mt-1">
-            Create custom interview categories with dedicated knowledge bases.
+            Create custom interview categories with dedicated knowledge bases and assign a voice
+            agent.
           </p>
         </div>
         <button
@@ -156,19 +185,47 @@ export default function InterviewTypesPage() {
                 required
               />
             </div>
-            <div>
-              <label className="text-foreground mb-1 block text-sm font-medium">Category</label>
-              <select
-                className="border-border bg-background text-foreground focus:ring-primary rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
-                value={form.category}
-                onChange={(e) =>
-                  setForm({ ...form, category: e.target.value as 'core' | 'dev' | 'custom' })
-                }
-              >
-                <option value="core">Core CS</option>
-                <option value="dev">Development</option>
-                <option value="custom">Custom</option>
-              </select>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="text-foreground mb-1 block text-sm font-medium">Category</label>
+                <select
+                  className="border-border bg-background text-foreground focus:ring-primary w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                  value={form.category}
+                  onChange={(e) =>
+                    setForm({ ...form, category: e.target.value as 'core' | 'dev' | 'custom' })
+                  }
+                >
+                  <option value="core">Core CS</option>
+                  <option value="dev">Development</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-foreground mb-1 block text-sm font-medium">
+                  Assign Voice Agent{' '}
+                  <span className="text-muted-foreground font-normal">(optional)</span>
+                </label>
+                <select
+                  className="border-border bg-background text-foreground focus:ring-primary w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                  value={form.agentConfigId}
+                  onChange={(e) => setForm({ ...form, agentConfigId: e.target.value })}
+                >
+                  <option value="">— No agent assigned —</option>
+                  {agents.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+                {agents.length === 0 && (
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    No active agents found.{' '}
+                    <a href="/admin/agents" className="text-primary hover:underline">
+                      Create one in Voice Agents.
+                    </a>
+                  </p>
+                )}
+              </div>
             </div>
             <div>
               <label className="text-foreground mb-1 block text-sm font-medium">
@@ -218,8 +275,8 @@ export default function InterviewTypesPage() {
               key={t.id}
               className="border-border bg-card flex items-start justify-between rounded-xl border p-5"
             >
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="flex-1">
+                <div className="flex flex-wrap items-center gap-2">
                   <p className="text-foreground font-semibold">{t.name}</p>
                   <span
                     className={`rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -232,6 +289,12 @@ export default function InterviewTypesPage() {
                   >
                     {t.category}
                   </span>
+                  {t.agentConfigName && (
+                    <span className="flex items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                      <Bot className="h-3 w-3" />
+                      {t.agentConfigName}
+                    </span>
+                  )}
                 </div>
                 <p className="text-muted-foreground mt-1 text-sm">{t.description}</p>
                 {t.subtopics.length > 0 && (

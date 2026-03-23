@@ -14,8 +14,16 @@ import {
   ToggleLeft,
   ToggleRight,
   Trash2,
+  Wrench,
   X,
 } from 'lucide-react';
+
+interface VoiceAgentTool {
+  name: string;
+  description: string;
+  parameters: unknown;
+  webhookUrl: string;
+}
 
 interface VoiceAgent {
   id: string;
@@ -26,10 +34,19 @@ interface VoiceAgent {
   sttModel: string;
   ttsVoice: string;
   customInstructions?: string;
+  tools?: VoiceAgentTool[];
   isActive: boolean;
   createdBy?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+interface LibraryTool {
+  id: string;
+  name: string;
+  description: string;
+  webhookUrl: string;
+  parameters: unknown;
 }
 
 type AgentFormData = {
@@ -125,6 +142,11 @@ export default function AgentsPage() {
   const [formData, setFormData] = useState<AgentFormData>(BLANK_FORM);
   const [categoryOpen, setCategoryOpen] = useState(true);
 
+  // Tools library state
+  const [libraryTools, setLibraryTools] = useState<LibraryTool[]>([]);
+  const [showToolPicker, setShowToolPicker] = useState(false);
+  const [savingTools, setSavingTools] = useState(false);
+
   const loadAgents = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -146,9 +168,22 @@ export default function AgentsPage() {
     }
   }, []);
 
+  const loadLibraryTools = useCallback(async () => {
+    try {
+      const response = await fetch('/api/admin/tools');
+      const data = await response.json();
+      if (response.ok) {
+        setLibraryTools(data.tools || []);
+      }
+    } catch {
+      // Non-fatal — tool picker will just be empty
+    }
+  }, []);
+
   useEffect(() => {
     loadAgents();
-  }, [loadAgents]);
+    loadLibraryTools();
+  }, [loadAgents, loadLibraryTools]);
 
   // ── Form helpers ──────────────────────────────────────────────────────────
 
@@ -249,6 +284,62 @@ export default function AgentsPage() {
       setTimeout(() => setSuccess(null), 3000);
     } catch {
       setError('Failed to delete agent');
+    }
+  };
+
+  // ── Tool management ───────────────────────────────────────────────────────
+
+  const addToolToAgent = async (agent: VoiceAgent, tool: LibraryTool) => {
+    // Prevent duplicates
+    if (agent.tools?.some((t) => t.name === tool.name)) return;
+    const updatedTools: VoiceAgentTool[] = [
+      ...(agent.tools ?? []),
+      { name: tool.name, description: tool.description, webhookUrl: tool.webhookUrl, parameters: tool.parameters },
+    ];
+    setSavingTools(true);
+    try {
+      const response = await fetch(`/api/admin/agents/${agent.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tools: updatedTools }),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        setError(data.error || 'Failed to update tools');
+        return;
+      }
+      setSuccess('Tool added!');
+      setShowToolPicker(false);
+      await loadAgents();
+      setTimeout(() => setSuccess(null), 2000);
+    } catch {
+      setError('Failed to update tools');
+    } finally {
+      setSavingTools(false);
+    }
+  };
+
+  const removeToolFromAgent = async (agent: VoiceAgent, toolName: string) => {
+    const updatedTools = (agent.tools ?? []).filter((t) => t.name !== toolName);
+    setSavingTools(true);
+    try {
+      const response = await fetch(`/api/admin/agents/${agent.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tools: updatedTools }),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        setError(data.error || 'Failed to update tools');
+        return;
+      }
+      setSuccess('Tool removed!');
+      await loadAgents();
+      setTimeout(() => setSuccess(null), 2000);
+    } catch {
+      setError('Failed to update tools');
+    } finally {
+      setSavingTools(false);
     }
   };
 
@@ -409,6 +500,119 @@ export default function AgentsPage() {
               <Trash2 className="h-4 w-4" />
               Delete
             </button>
+          </div>
+
+          {/* ── Tools section ─────────────────────────────────────────────── */}
+          <div className="border-border mt-8 border-t pt-6">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-foreground text-sm font-semibold">
+                Tools{' '}
+                <span className="text-muted-foreground font-normal">
+                  ({agent.tools?.length ?? 0})
+                </span>
+              </p>
+              <button
+                onClick={() => setShowToolPicker(true)}
+                disabled={savingTools}
+                className="flex items-center gap-1.5 rounded-lg bg-indigo-500/10 px-3 py-1.5 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-500/20 dark:text-indigo-300 disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add from Library
+              </button>
+            </div>
+
+            {(agent.tools ?? []).length === 0 ? (
+              <div className="border-border rounded-lg border border-dashed p-4 text-center">
+                <Wrench className="text-muted-foreground/40 mx-auto mb-2 h-8 w-8" />
+                <p className="text-muted-foreground text-xs">
+                  No tools assigned. Add tools from the library so this agent can call backend
+                  endpoints during interviews.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {agent.tools!.map((tool) => (
+                  <div
+                    key={tool.name}
+                    className="border-border bg-card flex items-start justify-between rounded-lg border p-3"
+                  >
+                    <div>
+                      <p className="text-foreground font-mono text-sm font-medium">{tool.name}</p>
+                      <p className="text-muted-foreground text-xs">{tool.description}</p>
+                      <p className="text-muted-foreground mt-0.5 font-mono text-xs">
+                        {tool.webhookUrl}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => removeToolFromAgent(agent, tool.name)}
+                      disabled={savingTools}
+                      className="text-muted-foreground ml-3 shrink-0 rounded p-1 hover:bg-red-50 hover:text-red-500 disabled:opacity-50 dark:hover:bg-red-950"
+                      title="Remove tool"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Tool picker modal */}
+            {showToolPicker && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+                <div className="bg-card border-border mx-4 w-full max-w-md rounded-xl border p-6 shadow-2xl">
+                  <div className="mb-4 flex items-center justify-between">
+                    <h3 className="text-foreground font-semibold">Add Tool from Library</h3>
+                    <button
+                      onClick={() => setShowToolPicker(false)}
+                      className="text-muted-foreground hover:bg-accent hover:text-accent-foreground rounded p-1"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {libraryTools.length === 0 ? (
+                    <div className="py-6 text-center">
+                      <p className="text-muted-foreground text-sm">
+                        No tools in the library yet.{' '}
+                        <a href="/admin/tools" className="text-primary hover:underline">
+                          Create tools first.
+                        </a>
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {libraryTools.map((tool) => {
+                        const alreadyAdded = agent.tools?.some((t) => t.name === tool.name);
+                        return (
+                          <button
+                            key={tool.id}
+                            onClick={() => !alreadyAdded && addToolToAgent(agent, tool)}
+                            disabled={alreadyAdded || savingTools}
+                            className={`w-full rounded-lg border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                              alreadyAdded
+                                ? 'border-border bg-muted'
+                                : 'border-border hover:border-primary/50 hover:bg-accent'
+                            }`}
+                          >
+                            <p className="text-foreground font-mono text-sm font-medium">
+                              {tool.name}
+                              {alreadyAdded && (
+                                <span className="text-muted-foreground ml-2 font-sans text-xs font-normal">
+                                  (already added)
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-muted-foreground mt-0.5 text-xs">
+                              {tool.description}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
