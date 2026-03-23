@@ -1,4 +1,12 @@
+import { RoomServiceClient } from 'livekit-server-sdk';
 import { getSession } from '../config/database';
+import { livekitConfig } from '../config/livekit';
+
+export interface PublicRoomInfo {
+    name: string;
+    numParticipants: number;
+    creationTime: string;
+}
 
 export class DashboardService {
     async getDashboardStats(userId: string) {
@@ -58,6 +66,32 @@ export class DashboardService {
         } finally {
             await session.close();
         }
+    }
+
+    async getPublicRooms(): Promise<PublicRoomInfo[]> {
+        const client = new RoomServiceClient(
+            livekitConfig.url,
+            livekitConfig.apiKey,
+            livekitConfig.apiSecret
+        );
+
+        const rooms = await client.listRooms();
+
+        return rooms
+            .filter((room) => {
+                if (!room.metadata) return false;
+                try {
+                    const parsed = JSON.parse(room.metadata);
+                    return parsed?.publicJoin === true;
+                } catch {
+                    return false;
+                }
+            })
+            .map((room) => ({
+                name: room.name,
+                numParticipants: room.numParticipants,
+                creationTime: new Date(Number(room.creationTime) * 1000).toISOString(),
+            }));
     }
 }
 

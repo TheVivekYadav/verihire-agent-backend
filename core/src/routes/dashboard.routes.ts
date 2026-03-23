@@ -20,4 +20,14 @@ router.get('/stats', requireAuth, async (req, res) => {
     }
 });
 
+router.get('/public-rooms', requireAuth, async (_req, res) => {
+    try {
+        const rooms = await dashboardService.getPublicRooms();
+        res.json({ rooms });
+    } catch (error) {
+        console.error('Error fetching public rooms:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 export default router;

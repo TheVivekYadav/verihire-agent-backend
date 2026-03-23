@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { BarChart3, FileText, Github, Mic, TrendingUp, Trophy } from 'lucide-react';
 import { useUser } from '@clerk/nextjs';
+import { BarChart3, FileText, Github, Mic, TrendingUp, Trophy, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { GitHubSection } from './github-section';
 import { ResumeSection } from './resume-section';
 
@@ -31,6 +31,12 @@ interface InterviewType {
   subtopics: string[];
 }
 
+interface PublicRoom {
+  name: string;
+  numParticipants: number;
+  creationTime: string;
+}
+
 export function Dashboard() {
   const { user } = useUser();
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -38,6 +44,8 @@ export function Dashboard() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [interviewTypes, setInterviewTypes] = useState<InterviewType[]>([]);
   const [loadingTypes, setLoadingTypes] = useState(true);
+  const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([]);
+  const [loadingPublicRooms, setLoadingPublicRooms] = useState(true);
 
   useEffect(() => {
     async function fetchStats() {
@@ -68,8 +76,23 @@ export function Dashboard() {
       }
     }
 
+    async function fetchPublicRooms() {
+      try {
+        const res = await fetch('/api/dashboard/public-rooms');
+        if (res.ok) {
+          const data = await res.json();
+          setPublicRooms(data.rooms || []);
+        }
+      } catch {
+        // Optional section
+      } finally {
+        setLoadingPublicRooms(false);
+      }
+    }
+
     fetchStats();
     fetchInterviewTypes();
+    fetchPublicRooms();
   }, []);
 
   const firstName = user?.firstName ?? user?.username ?? 'there';
@@ -124,11 +147,10 @@ export function Dashboard() {
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-                activeTab === tab.key
+              className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${activeTab === tab.key
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
-              }`}
+                }`}
             >
               {tab.icon}
               {tab.label}
@@ -138,11 +160,13 @@ export function Dashboard() {
 
         {/* Tab panels */}
         {activeTab === 'overview' && (
-          <OverviewPanel 
-            stats={stats} 
-            loading={loadingStats} 
-            interviewTypes={interviewTypes} 
-            loadingTypes={loadingTypes} 
+          <OverviewPanel
+            stats={stats}
+            loading={loadingStats}
+            interviewTypes={interviewTypes}
+            loadingTypes={loadingTypes}
+            publicRooms={publicRooms}
+            loadingPublicRooms={loadingPublicRooms}
           />
         )}
         {activeTab === 'resume' && <ResumeSection />}
@@ -176,16 +200,20 @@ function StatCard({
   );
 }
 
-function OverviewPanel({ 
-  stats, 
-  loading, 
-  interviewTypes, 
-  loadingTypes 
-}: { 
-  stats: DashboardStats | null; 
+function OverviewPanel({
+  stats,
+  loading,
+  interviewTypes,
+  loadingTypes,
+  publicRooms,
+  loadingPublicRooms,
+}: {
+  stats: DashboardStats | null;
   loading: boolean;
   interviewTypes: InterviewType[];
   loadingTypes: boolean;
+  publicRooms: PublicRoom[];
+  loadingPublicRooms: boolean;
 }) {
   if (loading) {
     return (
@@ -221,13 +249,12 @@ function OverviewPanel({
                   </p>
                 </div>
                 <span
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                    (interview.score ?? 0) >= 70
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${(interview.score ?? 0) >= 70
                       ? 'bg-emerald-500/15 text-emerald-600'
                       : (interview.score ?? 0) >= 50
                         ? 'bg-amber-500/15 text-amber-600'
                         : 'bg-red-500/15 text-red-600'
-                  }`}
+                    }`}
                 >
                   {interview.score ?? 0}%
                 </span>
@@ -272,19 +299,53 @@ function OverviewPanel({
       {/* Quick start section */}
       <div className="md:col-span-2 mt-2">
         <h2 className="text-foreground mb-4 text-xl font-bold flex items-center gap-2">
+          <Users className="h-5 w-5 text-primary" />
+          Public Rooms
+        </h2>
+
+        {loadingPublicRooms ? (
+          <div className="flex h-24 items-center justify-center border-border bg-card rounded-xl border border-dashed">
+            <div className="border-primary h-6 w-6 animate-spin rounded-full border-2 border-t-transparent" />
+          </div>
+        ) : publicRooms.length > 0 ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {publicRooms.map((room) => (
+              <div key={room.name} className="border-border bg-card rounded-xl border p-4 shadow-sm">
+                <p className="text-foreground truncate font-semibold">{room.name}</p>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  {room.numParticipants} participant{room.numParticipants !== 1 ? 's' : ''} • Created{' '}
+                  {new Date(room.creationTime).toLocaleTimeString()}
+                </p>
+                <a
+                  href={`/interview?room=${encodeURIComponent(room.name)}`}
+                  className="bg-primary text-primary-foreground mt-3 inline-flex w-full items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold hover:opacity-90"
+                >
+                  Join Room
+                </a>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <EmptyState message="No public rooms live right now." />
+        )}
+      </div>
+
+      {/* Quick start section */}
+      <div className="md:col-span-2 mt-2">
+        <h2 className="text-foreground mb-4 text-xl font-bold flex items-center gap-2">
           <Mic className="h-5 w-5 text-primary" />
           Ready to practice? Select an Interview Type
         </h2>
-        
+
         {loadingTypes ? (
           <div className="flex h-32 items-center justify-center border-border bg-card rounded-xl border border-dashed">
-             <div className="border-primary h-6 w-6 animate-spin rounded-full border-2 border-t-transparent" />
+            <div className="border-primary h-6 w-6 animate-spin rounded-full border-2 border-t-transparent" />
           </div>
         ) : interviewTypes.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {interviewTypes.map((type) => (
-              <div 
-                key={type.id} 
+              <div
+                key={type.id}
                 className="border-primary/20 from-primary/5 to-transparent rounded-xl border bg-gradient-to-br p-5 shadow-sm transition-all hover:shadow-md hover:border-primary/50 group flex flex-col h-full"
               >
                 <div className="mb-2 flex items-center gap-2">
@@ -296,22 +357,22 @@ function OverviewPanel({
                 <p className="text-muted-foreground text-sm flex-grow mb-4 line-clamp-2">
                   {type.description}
                 </p>
-                
+
                 {type.subtopics && type.subtopics.length > 0 && (
-                   <div className="flex flex-wrap gap-1 mb-4">
-                     {type.subtopics.slice(0, 3).map((topic, i) => (
-                       <span key={i} className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">
-                         {topic}
-                       </span>
-                     ))}
-                     {type.subtopics.length > 3 && (
-                       <span className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">
-                         +{type.subtopics.length - 3}
-                       </span>
-                     )}
-                   </div>
+                  <div className="flex flex-wrap gap-1 mb-4">
+                    {type.subtopics.slice(0, 3).map((topic, i) => (
+                      <span key={i} className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">
+                        {topic}
+                      </span>
+                    ))}
+                    {type.subtopics.length > 3 && (
+                      <span className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">
+                        +{type.subtopics.length - 3}
+                      </span>
+                    )}
+                  </div>
                 )}
-                
+
                 <a
                   href={`/interview?topic=${encodeURIComponent(type.name)}`}
                   className="bg-primary text-primary-foreground inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 w-full mt-auto"
@@ -321,22 +382,22 @@ function OverviewPanel({
                 </a>
               </div>
             ))}
-            
+
             {/* General fallback option just in case */}
             <div className="border-border bg-card rounded-xl border border-dashed p-5 flex flex-col items-center justify-center text-center gap-3">
-               <div className="bg-muted rounded-full p-3">
-                 <Mic className="h-6 w-6 text-muted-foreground" />
-               </div>
-               <div>
-                  <h3 className="text-foreground font-bold">General Interview</h3>
-                  <p className="text-muted-foreground text-sm">Practice standard software engineering questions</p>
-               </div>
-               <a
-                  href="/interview?topic=general"
-                  className="bg-secondary text-secondary-foreground mt-2 inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm hover:bg-secondary/80"
-                >
-                  Start General
-                </a>
+              <div className="bg-muted rounded-full p-3">
+                <Mic className="h-6 w-6 text-muted-foreground" />
+              </div>
+              <div>
+                <h3 className="text-foreground font-bold">General Interview</h3>
+                <p className="text-muted-foreground text-sm">Practice standard software engineering questions</p>
+              </div>
+              <a
+                href="/interview?topic=general"
+                className="bg-secondary text-secondary-foreground mt-2 inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm hover:bg-secondary/80"
+              >
+                Start General
+              </a>
             </div>
           </div>
         ) : (
