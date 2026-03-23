@@ -2,18 +2,45 @@ import logging
 import os
 import httpx
 import json
-import asyncio
 from typing import Optional, List, Dict, Any
 
 from livekit.agents import (
     Agent,
-    RunContext,
 )
 from livekit.agents.llm import function_tool
 
 logger = logging.getLogger("generic-agent")
 
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
+
+
+async def _log_agent_event(
+    user_id: str,
+    session_id: str,
+    event: str,
+    details: Optional[Dict[str, Any]] = None,
+):
+    agent_secret = os.getenv("AGENT_SECRET")
+    headers = {
+        "Content-Type": "application/json",
+        "X-Agent-Secret": agent_secret or "",
+    }
+    payload = {
+        "userId": user_id,
+        "sessionId": session_id,
+        "event": event,
+        "details": details or {},
+    }
+    try:
+        async with httpx.AsyncClient() as client:
+            await client.post(
+                f"{BACKEND_URL.rstrip('/')}/api/webhooks/agent/event",
+                json=payload,
+                headers=headers,
+                timeout=5.0,
+            )
+    except Exception as exc:
+        logger.debug("Could not persist agent event '%s': %s", event, exc)
 
 
 def _build_dynamic_tools(
@@ -48,6 +75,12 @@ def _build_dynamic_tools(
         def make_tool_func(webhook_url, function_name):
             async def _webhook_tool_impl(**kwargs):
                 logger.info(f"Calling dynamic tool: {function_name}")
+                await _log_agent_event(
+                    user_id,
+                    session_id,
+                    "agent_tool_invoke",
+                    {"tool": function_name, "topic": topic}
+                )
                 payload = {
                     "userId": user_id,
                     "sessionId": session_id,
@@ -62,9 +95,27 @@ def _build_dynamic_tools(
                         rsp = await client.post(webhook_url, json=payload, headers=headers, timeout=10.0)
                         if rsp.status_code == 200:
                             data = rsp.json()
+                            await _log_agent_event(
+                                user_id,
+                                session_id,
+                                "agent_tool_success",
+                                {"tool": function_name, "statusCode": rsp.status_code}
+                            )
                             return data.get("message", "Success")
+                        await _log_agent_event(
+                            user_id,
+                            session_id,
+                            "agent_tool_error",
+                            {"tool": function_name, "statusCode": rsp.status_code, "response": rsp.text[:300]}
+                        )
                         return f"Error: {rsp.status_code} {rsp.text}"
                     except Exception as e:
+                        await _log_agent_event(
+                            user_id,
+                            session_id,
+                            "agent_tool_exception",
+                            {"tool": function_name, "error": str(e)}
+                        )
                         return f"Error calling webhook: {str(e)}"
             return _webhook_tool_impl
             
@@ -121,6 +172,12 @@ class GenericAgent(Agent):
     async def on_enter(self):
         """Called when agent enters the session"""
         logger.info("GenericAgent entering session")
+        await _log_agent_event(
+            self.user_id,
+            self.session_id,
+            "agent_session_start",
+            {"topic": self.topic}
+        )
         
         # Fetch dynamic context from webhook if configured
         if self.on_enter_webhook:
@@ -149,10 +206,28 @@ class GenericAgent(Agent):
                             merged_instructions = f"{self.instructions}\n\n{context_str}"
                             await self.update_instructions(merged_instructions)
                             logger.info("Successfully fetched dynamic context")
+                            await _log_agent_event(
+                                self.user_id,
+                                self.session_id,
+                                "agent_context_loaded",
+                                {"topic": self.topic, "hasContext": True}
+                            )
                     else:
                         logger.warning(f"Failed to fetch context: {rsp.status_code} {rsp.text}")
+                        await _log_agent_event(
+                            self.user_id,
+                            self.session_id,
+                            "agent_context_error",
+                            {"statusCode": rsp.status_code, "response": rsp.text[:300]}
+                        )
             except Exception as e:
                 logger.warning(f"Error fetching context from webhook {self.on_enter_webhook}: {e}")
+                await _log_agent_event(
+                    self.user_id,
+                    self.session_id,
+                    "agent_context_exception",
+                    {"error": str(e)}
+                )
                 
         # Generate the initial greeting based on the newly updated instructions
         await self.session.generate_reply()

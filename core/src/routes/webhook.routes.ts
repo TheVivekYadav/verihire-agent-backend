@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { requireAgentAuth } from '../middleware/auth';
 import { webhookController } from '../controllers/webhook.controller';
+import { requireAgentAuth } from '../middleware/auth';
 
 const router = Router();
 
@@ -22,6 +22,7 @@ router.post('/profile/finalize', webhookController.finalizeProfile);
 // ────────────────────────────────────────────
 
 router.post('/interview/end', webhookController.endInterview);
+router.post('/agent/event', webhookController.logAgentEventExternal);
 // ────────────────────────────────────────────
 // Context Webhooks
 // ────────────────────────────────────────────

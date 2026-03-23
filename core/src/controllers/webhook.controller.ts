@@ -1,8 +1,8 @@
 import { Request, Response } from 'express';
-import { profileService, AgentProfileData } from '../services/profile.service';
-import { interviewService } from '../services/interview.service';
 import { adminService } from '../services/admin.service';
-import { mongoDBService, ActivityEventType } from '../services/mongodb.service';
+import { interviewService } from '../services/interview.service';
+import { ActivityEventType, mongoDBService } from '../services/mongodb.service';
+import { AgentProfileData, profileService } from '../services/profile.service';
 
 export class WebhookController {
     
@@ -137,6 +137,27 @@ export class WebhookController {
     // ────────────────────────────────────────────
     // Context Providers (onEnterWebhook)
     // ────────────────────────────────────────────
+
+    async logAgentEventExternal(req: Request, res: Response) {
+        try {
+            const { userId, sessionId, event, details } = req.body;
+            if (!userId) return res.status(400).json({ error: 'userId is required' });
+
+            const webhookThis = webhookController || this;
+            webhookThis.logAgentEvent(
+                (event as ActivityEventType) || 'agent_event',
+                userId,
+                sessionId,
+                req,
+                (details as Record<string, unknown>) || {}
+            );
+
+            res.json({ ok: true });
+        } catch (error: any) {
+            console.error('[Webhook Error]', error);
+            res.status(500).json({ error: error.message });
+        }
+    }
     
     async searchKnowledge(req: Request, res: Response) {
         try {

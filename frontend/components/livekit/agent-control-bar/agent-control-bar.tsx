@@ -1,14 +1,15 @@
 'use client';
 
-import { type HTMLAttributes, useCallback, useState } from 'react';
-import { Track } from 'livekit-client';
-import { useChat, useRemoteParticipants } from '@livekit/components-react';
-import { ChatTextIcon, PhoneDisconnectIcon } from '@phosphor-icons/react/dist/ssr';
 import { useSession } from '@/components/app/session-provider';
 import { TrackToggle } from '@/components/livekit/agent-control-bar/track-toggle';
 import { Button } from '@/components/livekit/button';
 import { Toggle } from '@/components/livekit/toggle';
 import { cn } from '@/lib/utils';
+import { useChat, useRemoteParticipants } from '@livekit/components-react';
+import { ChatTextIcon, PhoneDisconnectIcon } from '@phosphor-icons/react/dist/ssr';
+import { Track } from 'livekit-client';
+import { useRouter } from 'next/navigation';
+import { type HTMLAttributes, useCallback, useState } from 'react';
 import { ChatInput } from './chat-input';
 import { UseInputControlsProps, useInputControls } from './hooks/use-input-controls';
 import { usePublishPermissions } from './hooks/use-publish-permissions';
@@ -45,7 +46,8 @@ export function AgentControlBar({
   const participants = useRemoteParticipants();
   const [chatOpen, setChatOpen] = useState(false);
   const publishPermissions = usePublishPermissions();
-  const { isSessionActive, endSession } = useSession();
+  const { isSessionActive, isRoomJoinMode, endSession } = useSession();
+  const router = useRouter();
 
   const {
     micTrackRef,
@@ -73,7 +75,11 @@ export function AgentControlBar({
   const handleDisconnect = useCallback(async () => {
     endSession();
     onDisconnect?.();
-  }, [endSession, onDisconnect]);
+
+    const fromAdminRooms = typeof document !== 'undefined' && document.referrer.includes('/admin/rooms');
+    const target = isRoomJoinMode && fromAdminRooms ? '/admin/rooms' : '/';
+    setTimeout(() => router.push(target), 100);
+  }, [endSession, isRoomJoinMode, onDisconnect, router]);
 
   const visibleControls = {
     leave: controls?.leave ?? true,

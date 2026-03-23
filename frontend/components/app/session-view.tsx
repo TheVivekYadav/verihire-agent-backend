@@ -62,6 +62,7 @@ export const SessionView = ({
   const agentJoined = remoteParticipants.some((p) => p.isAgent);
   const humanParticipants = remoteParticipants.filter((p) => !p.isAgent);
   const participantCount = 1 + humanParticipants.length;
+  const showMultiParticipantLayout = participantCount > 2;
   const [showJoinedNotice, setShowJoinedNotice] = useState(false);
   const prevAgentJoined = useRef(false);
 
@@ -140,89 +141,117 @@ export const SessionView = ({
         </div>
       )}
 
-      {/* Two-panel interview layout */}
-      <div className="grid flex-1 grid-cols-1 gap-6 p-6 md:grid-cols-2">
-        {/* User panel */}
-        <div className="border-border bg-card flex flex-col items-center justify-center gap-5 rounded-2xl border p-8">
-          <div className="relative">
-            <div className="bg-muted flex h-28 w-28 items-center justify-center rounded-full text-5xl shadow-inner">
-              👤
+      {/* Layout */}
+      <div className={cn('flex-1 p-6', showMultiParticipantLayout ? 'overflow-y-auto' : 'grid grid-cols-1 gap-6 md:grid-cols-2')}>
+        {showMultiParticipantLayout ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div className="border-border bg-card flex min-h-40 flex-col items-center justify-center gap-3 rounded-2xl border p-5">
+              <div className="bg-muted flex h-16 w-16 items-center justify-center rounded-full text-3xl">👤</div>
+              <p className="text-foreground text-sm font-semibold">You</p>
+              <p className="text-muted-foreground text-xs">{isMicrophoneEnabled ? 'Mic on' : 'Mic off'}</p>
             </div>
-            {/* Mic status badge */}
-            <div
-              className={cn(
-                'border-background absolute -right-1 -bottom-1 flex h-8 w-8 items-center justify-center rounded-full border-2 text-base shadow',
-                isMicrophoneEnabled ? 'bg-green-500' : 'bg-red-500'
-              )}
-            >
-              {isMicrophoneEnabled ? '🎙️' : '🔇'}
-            </div>
-          </div>
-          <div className="text-center">
-            <p className="text-foreground font-semibold">You</p>
-            <p className="text-muted-foreground text-xs">
-              {isMicrophoneEnabled ? 'Microphone on' : 'Microphone off'}
-            </p>
-          </div>
-        </div>
 
-        {/* Agent panel */}
-        <div
-          className={cn(
-            'border-border bg-card flex flex-col items-center justify-center gap-5 rounded-2xl border p-8 transition-all duration-500',
-            agentState === 'speaking' && 'border-primary/40 shadow-primary/10 shadow-lg'
-          )}
-        >
-          {agentJoined ? (
-            <>
-              <div className="relative flex items-center justify-center">
-                {/* Animated ring — intentionally larger than the h-28 w-28 avatar below */}
-                {agentState === 'speaking' && (
-                  <span className="bg-primary/20 absolute h-36 w-36 animate-ping rounded-full" />
-                )}
+            {humanParticipants.map((p) => (
+              <div key={p.identity} className="border-border bg-card flex min-h-40 flex-col items-center justify-center gap-3 rounded-2xl border p-5">
+                <div className="bg-muted flex h-16 w-16 items-center justify-center rounded-full text-3xl">🧑</div>
+                <p className="text-foreground text-sm font-semibold truncate max-w-full">{p.name || p.identity}</p>
+                <p className="text-muted-foreground text-xs">Participant</p>
+              </div>
+            ))}
+
+            <div className="border-border bg-card flex min-h-40 flex-col items-center justify-center gap-3 rounded-2xl border p-5">
+              <div className="bg-muted flex h-16 w-16 items-center justify-center rounded-full text-3xl">🤖</div>
+              <p className="text-foreground text-sm font-semibold">AI Interviewer</p>
+              <p className="text-muted-foreground text-xs">
+                {agentJoined ? agentStateLabel(agentState) : isRoomJoinMode ? 'No agent in this room' : 'Waiting for agent…'}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* User panel */}
+            <div className="border-border bg-card flex flex-col items-center justify-center gap-5 rounded-2xl border p-8">
+              <div className="relative">
+                <div className="bg-muted flex h-28 w-28 items-center justify-center rounded-full text-5xl shadow-inner">
+                  👤
+                </div>
+                {/* Mic status badge */}
                 <div
                   className={cn(
-                    'from-primary to-primary/60 relative flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-br shadow-lg transition-transform duration-300',
-                    agentState === 'speaking' && 'scale-105'
+                    'border-background absolute -right-1 -bottom-1 flex h-8 w-8 items-center justify-center rounded-full border-2 text-base shadow',
+                    isMicrophoneEnabled ? 'bg-green-500' : 'bg-red-500'
                   )}
                 >
-                  <BarVisualizer
-                    barCount={5}
-                    state={agentState}
-                    options={{ minHeight: 6 }}
-                    trackRef={agentAudioTrack}
-                    className="flex h-14 items-center justify-center gap-1"
-                  >
-                    <span className="h-2 w-2 rounded-full bg-white/90 transition-all duration-200 data-[lk-highlighted=true]:h-7" />
-                  </BarVisualizer>
+                  {isMicrophoneEnabled ? '🎙️' : '🔇'}
                 </div>
               </div>
               <div className="text-center">
-                <p className="text-foreground font-semibold">AI Interviewer</p>
-                <p
-                  className={cn(
-                    'text-xs font-medium transition-colors',
-                    agentState === 'speaking' ? 'text-primary' : 'text-muted-foreground'
-                  )}
-                >
-                  {agentStateLabel(agentState)}
-                </p>
-              </div>
-            </>
-          ) : (
-            <div className="flex flex-col items-center gap-5 opacity-40">
-              <div className="border-border flex h-28 w-28 items-center justify-center rounded-full border-2 border-dashed text-5xl">
-                🤖
-              </div>
-              <div className="text-center">
-                <p className="text-foreground font-semibold">AI Interviewer</p>
+                <p className="text-foreground font-semibold">You</p>
                 <p className="text-muted-foreground text-xs">
-                  {isRoomJoinMode ? 'No agent in this room' : 'Joining session…'}
+                  {isMicrophoneEnabled ? 'Microphone on' : 'Microphone off'}
                 </p>
               </div>
             </div>
-          )}
-        </div>
+
+            {/* Agent panel */}
+            <div
+              className={cn(
+                'border-border bg-card flex flex-col items-center justify-center gap-5 rounded-2xl border p-8 transition-all duration-500',
+                agentState === 'speaking' && 'border-primary/40 shadow-primary/10 shadow-lg'
+              )}
+            >
+              {agentJoined ? (
+                <>
+                  <div className="relative flex items-center justify-center">
+                    {/* Animated ring — intentionally larger than the h-28 w-28 avatar below */}
+                    {agentState === 'speaking' && (
+                      <span className="bg-primary/20 absolute h-36 w-36 animate-ping rounded-full" />
+                    )}
+                    <div
+                      className={cn(
+                        'from-primary to-primary/60 relative flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-br shadow-lg transition-transform duration-300',
+                        agentState === 'speaking' && 'scale-105'
+                      )}
+                    >
+                      <BarVisualizer
+                        barCount={5}
+                        state={agentState}
+                        options={{ minHeight: 6 }}
+                        trackRef={agentAudioTrack}
+                        className="flex h-14 items-center justify-center gap-1"
+                      >
+                        <span className="h-2 w-2 rounded-full bg-white/90 transition-all duration-200 data-[lk-highlighted=true]:h-7" />
+                      </BarVisualizer>
+                    </div>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-foreground font-semibold">AI Interviewer</p>
+                    <p
+                      className={cn(
+                        'text-xs font-medium transition-colors',
+                        agentState === 'speaking' ? 'text-primary' : 'text-muted-foreground'
+                      )}
+                    >
+                      {agentStateLabel(agentState)}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-col items-center gap-5 opacity-40">
+                  <div className="border-border flex h-28 w-28 items-center justify-center rounded-full border-2 border-dashed text-5xl">
+                    🤖
+                  </div>
+                  <div className="text-center">
+                    <p className="text-foreground font-semibold">AI Interviewer</p>
+                    <p className="text-muted-foreground text-xs">
+                      {isRoomJoinMode ? 'No agent in this room' : 'Joining session…'}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       {/* Control bar */}
