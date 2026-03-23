@@ -37,6 +37,11 @@ interface PublicRoom {
   creationTime: string;
 }
 
+interface UserAccessInfo {
+  isPaid: boolean;
+  credits: number;
+}
+
 export function Dashboard() {
   const { user } = useUser();
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -46,6 +51,7 @@ export function Dashboard() {
   const [loadingTypes, setLoadingTypes] = useState(true);
   const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([]);
   const [loadingPublicRooms, setLoadingPublicRooms] = useState(true);
+  const [accessInfo, setAccessInfo] = useState<UserAccessInfo>({ isPaid: false, credits: 0 });
 
   useEffect(() => {
     async function fetchStats() {
@@ -90,9 +96,25 @@ export function Dashboard() {
       }
     }
 
+    async function fetchAccessInfo() {
+      try {
+        const res = await fetch('/api/auth/me');
+        if (res.ok) {
+          const data = await res.json();
+          setAccessInfo({
+            isPaid: data.isPaid === true,
+            credits: Number(data.credits ?? 0),
+          });
+        }
+      } catch {
+        // Optional section
+      }
+    }
+
     fetchStats();
     fetchInterviewTypes();
     fetchPublicRooms();
+    fetchAccessInfo();
   }, []);
 
   const firstName = user?.firstName ?? user?.username ?? 'there';
@@ -114,7 +136,7 @@ export function Dashboard() {
 
       <div className="mx-auto max-w-6xl px-6 py-8">
         {/* Stats row */}
-        <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
             icon={<Mic className="h-5 w-5 text-blue-500" />}
             label="Total Interviews"
@@ -133,7 +155,58 @@ export function Dashboard() {
             value={loadingStats ? '—' : (stats?.bestDomain ?? 'N/A')}
             bg="bg-amber-500/10"
           />
+          <StatCard
+            icon={<Trophy className="h-5 w-5 text-violet-500" />}
+            label="Credits"
+            value={String(accessInfo.credits ?? 0)}
+            bg="bg-violet-500/10"
+          />
         </div>
+
+        <div className="mb-6 flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground text-sm">Need more credits?</span>
+          {process.env.NEXT_PUBLIC_CREDITS_PURCHASE_URL ? (
+            <a
+              href={process.env.NEXT_PUBLIC_CREDITS_PURCHASE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-primary text-primary-foreground inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold hover:opacity-90"
+            >
+              Buy / Top-up Credits
+            </a>
+          ) : (
+            <span className="text-muted-foreground rounded-lg border px-3 py-1.5 text-xs">
+              Ask admin to add credits (purchase link not configured).
+            </span>
+          )}
+        </div>
+
+        {(accessInfo.credits ?? 0) <= 0 && (
+          <div className="mb-6 rounded-xl border border-orange-300 bg-orange-50 p-4 dark:border-orange-900 dark:bg-orange-950">
+            <p className="text-sm font-medium text-orange-700 dark:text-orange-300">
+              You have no interview credits remaining.
+            </p>
+            <p className="text-muted-foreground mt-1 text-sm">
+              You can still join public/admin rooms, but you cannot start your own interview session.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {process.env.NEXT_PUBLIC_CREDITS_PURCHASE_URL ? (
+                <a
+                  href={process.env.NEXT_PUBLIC_CREDITS_PURCHASE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-primary text-primary-foreground inline-flex items-center rounded-lg px-3 py-2 text-xs font-semibold hover:opacity-90"
+                >
+                  Buy Credits
+                </a>
+              ) : (
+                <span className="text-muted-foreground rounded-lg border px-3 py-2 text-xs">
+                  Payment link not configured yet. Contact admin to add credits.
+                </span>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Tab navigation */}
         <div className="border-border bg-muted mb-6 flex gap-1 rounded-xl border p-1">
@@ -148,8 +221,8 @@ export function Dashboard() {
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
               className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${activeTab === tab.key
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
+                ? 'bg-background text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
                 }`}
             >
               {tab.icon}
@@ -250,10 +323,10 @@ function OverviewPanel({
                 </div>
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-semibold ${(interview.score ?? 0) >= 70
-                      ? 'bg-emerald-500/15 text-emerald-600'
-                      : (interview.score ?? 0) >= 50
-                        ? 'bg-amber-500/15 text-amber-600'
-                        : 'bg-red-500/15 text-red-600'
+                    ? 'bg-emerald-500/15 text-emerald-600'
+                    : (interview.score ?? 0) >= 50
+                      ? 'bg-amber-500/15 text-amber-600'
+                      : 'bg-red-500/15 text-red-600'
                     }`}
                 >
                   {interview.score ?? 0}%

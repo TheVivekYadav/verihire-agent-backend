@@ -1,15 +1,16 @@
 import { Router } from 'express';
-import authRoutes from './auth.routes';
-import livekitRoutes from './livekit.routes';
-import profileRoutes from './profile.routes';
-import interviewRoutes from './interview.routes';
-import dashboardRoutes from './dashboard.routes';
-import sqlRoutes from './sql.routes';
-import resumeRoutes from './resume.routes';
-import topicsRoutes from './topics.routes';
-import githubRoutes from './github.routes';
 import adminRoutes from './admin.routes';
 import agentsRoutes from './agents.routes';
+import authRoutes from './auth.routes';
+import billingRoutes from './billing.routes';
+import dashboardRoutes from './dashboard.routes';
+import githubRoutes from './github.routes';
+import interviewRoutes from './interview.routes';
+import livekitRoutes from './livekit.routes';
+import profileRoutes from './profile.routes';
+import resumeRoutes from './resume.routes';
+import sqlRoutes from './sql.routes';
+import topicsRoutes from './topics.routes';
 import webhookRoutes from './webhook.routes';
 
 const router = Router();
@@ -27,6 +28,7 @@ router.use('/github', githubRoutes);
 router.use('/admin', adminRoutes);
 router.use('/agents', agentsRoutes);
 router.use('/webhooks', webhookRoutes);
+router.use('/billing', billingRoutes);
 
 // Health check endpoint
 router.get('/health', (req, res) => {
@@ -56,6 +58,7 @@ router.get('/', (req, res) => {
             admin: '/api/admin',
             agents: '/api/agents',
             webhooks: '/api/webhooks',
+            billing: '/api/billing',
         }
     });
 });

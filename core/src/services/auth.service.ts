@@ -60,6 +60,25 @@ export class AuthService {
 
         return { success: true, remainingCredits: nextCredits };
     }
+
+    async addInterviewCredits(userId: string, creditsToAdd: number): Promise<{ success: boolean; credits: number }> {
+        const amount = Math.max(0, Math.floor(creditsToAdd));
+        const clerk = getClerkClient();
+        const user = await clerk.users.getUser(userId);
+        const existing = ((user.publicMetadata as Record<string, unknown>) || {}) as Record<string, unknown>;
+        const currentCredits = Number(existing.credits ?? 0);
+        const nextCredits = Math.max(0, (Number.isFinite(currentCredits) ? currentCredits : 0) + amount);
+
+        await clerk.users.updateUserMetadata(userId, {
+            publicMetadata: {
+                ...existing,
+                credits: nextCredits,
+                isPaid: true,
+            },
+        });
+
+        return { success: true, credits: nextCredits };
+    }
 }
 
 export const authService = new AuthService();
