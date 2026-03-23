@@ -38,6 +38,7 @@
     "neo4j-driver": "^6.0.1",
     "openai": "^4.104.0",
     "pdf-parse": "^1.1.4",
+    "stripe": "^17.7.0",
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.1"
   },

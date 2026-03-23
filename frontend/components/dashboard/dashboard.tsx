@@ -52,6 +52,30 @@ export function Dashboard() {
   const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([]);
   const [loadingPublicRooms, setLoadingPublicRooms] = useState(true);
   const [accessInfo, setAccessInfo] = useState<UserAccessInfo>({ isPaid: false, credits: 0 });
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [billingError, setBillingError] = useState<string | null>(null);
+
+  const startCheckout = async (pack: 'small' | 'medium' | 'large' = 'small') => {
+    setCheckoutLoading(true);
+    setBillingError(null);
+    try {
+      const res = await fetch('/api/billing/create-checkout-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pack }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) {
+        setBillingError(data.error || 'Failed to start checkout');
+        return;
+      }
+      window.location.href = data.url as string;
+    } catch {
+      setBillingError('Failed to start checkout');
+    } finally {
+      setCheckoutLoading(false);
+    }
+  };
 
   useEffect(() => {
     async function fetchStats() {
@@ -165,20 +189,24 @@ export function Dashboard() {
 
         <div className="mb-6 flex flex-wrap items-center gap-2">
           <span className="text-muted-foreground text-sm">Need more credits?</span>
-          {process.env.NEXT_PUBLIC_CREDITS_PURCHASE_URL ? (
+          <button
+            onClick={() => void startCheckout('small')}
+            disabled={checkoutLoading}
+            className="bg-primary text-primary-foreground inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold hover:opacity-90 disabled:opacity-60"
+          >
+            {checkoutLoading ? 'Redirecting…' : 'Buy / Top-up Credits'}
+          </button>
+          {process.env.NEXT_PUBLIC_CREDITS_PURCHASE_URL && (
             <a
               href={process.env.NEXT_PUBLIC_CREDITS_PURCHASE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="bg-primary text-primary-foreground inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold hover:opacity-90"
+              className="text-muted-foreground rounded-lg border px-3 py-1.5 text-xs"
             >
-              Buy / Top-up Credits
+              Use hosted billing page
             </a>
-          ) : (
-            <span className="text-muted-foreground rounded-lg border px-3 py-1.5 text-xs">
-              Ask admin to add credits (purchase link not configured).
-            </span>
           )}
+          {billingError && <span className="text-xs text-red-500">{billingError}</span>}
         </div>
 
         {(accessInfo.credits ?? 0) <= 0 && (
@@ -190,20 +218,14 @@ export function Dashboard() {
               You can still join public/admin rooms, but you cannot start your own interview session.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              {process.env.NEXT_PUBLIC_CREDITS_PURCHASE_URL ? (
-                <a
-                  href={process.env.NEXT_PUBLIC_CREDITS_PURCHASE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="bg-primary text-primary-foreground inline-flex items-center rounded-lg px-3 py-2 text-xs font-semibold hover:opacity-90"
-                >
-                  Buy Credits
-                </a>
-              ) : (
-                <span className="text-muted-foreground rounded-lg border px-3 py-2 text-xs">
-                  Payment link not configured yet. Contact admin to add credits.
-                </span>
-              )}
+              <button
+                onClick={() => void startCheckout('small')}
+                disabled={checkoutLoading}
+                className="bg-primary text-primary-foreground inline-flex items-center rounded-lg px-3 py-2 text-xs font-semibold hover:opacity-90 disabled:opacity-60"
+              >
+                {checkoutLoading ? 'Redirecting…' : 'Buy Credits'}
+              </button>
+              {billingError && <span className="text-xs text-red-500">{billingError}</span>}
             </div>
           </div>
         )}

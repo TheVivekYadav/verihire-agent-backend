@@ -3,24 +3,23 @@ import { initSentry, Sentry } from './config/sentry';
 // Initialise Sentry as early as possible (before routes / middleware)
 initSentry();
 
-import express from 'express';
-import cors from 'cors';
-import helmet from 'helmet';
-import { rateLimit } from 'express-rate-limit';
-import dotenv from 'dotenv';
-import swaggerUi from 'swagger-ui-express';
-import { requestLogger } from './middleware/logger';
-import { errorHandler } from './middleware/errorHandler';
-import { initDriver, closeDriver, verifyConnectivity } from './config/database';
-import { initMongoDB, closeMongoDB } from './config/mongodb';
-import { initQdrant, closeQdrant } from './config/qdrant';
-import { validateClerkConfig } from './config/clerk';
 import { clerkMiddleware } from '@clerk/express';
-import { validateLiveKitConfig } from './config/livekit';
-import { swaggerSpec } from './config/swagger';
-import routes from './routes';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import express from 'express';
+import { rateLimit } from 'express-rate-limit';
+import helmet from 'helmet';
 import { Server } from 'http';
-import { resolve } from 'path';
+import swaggerUi from 'swagger-ui-express';
+import { validateClerkConfig } from './config/clerk';
+import { closeDriver, verifyConnectivity } from './config/database';
+import { validateLiveKitConfig } from './config/livekit';
+import { closeMongoDB, initMongoDB } from './config/mongodb';
+import { closeQdrant, initQdrant } from './config/qdrant';
+import { swaggerSpec } from './config/swagger';
+import { errorHandler } from './middleware/errorHandler';
+import { requestLogger } from './middleware/logger';
+import routes from './routes';
 
 // Load environment variables
 dotenv.config();
@@ -55,7 +54,13 @@ const apiLimiter = rateLimit({
 	message: { error: 'Too many requests, please try again later.' },
 });
 
-app.use(express.json());
+app.use(
+	express.json({
+		verify: (req, _res, buf) => {
+			(req as any).rawBody = Buffer.from(buf);
+		},
+	})
+);
 app.use(requestLogger);
 app.use(clerkMiddleware());
 
