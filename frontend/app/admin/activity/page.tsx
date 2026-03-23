@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Search, X, Bot, Globe, Wrench, BookOpen, MessageSquare, CheckCircle } from 'lucide-react';
 
 interface ActivityLog {
   userId: string;
@@ -9,7 +9,7 @@ interface ActivityLog {
   path: string;
   method: string;
   statusCode?: number;
-  details?: Record<string, unknown>;
+  details?: Record<string, any>;
   error?: string;
   timestamp: string;
   ip?: string;
@@ -35,7 +35,28 @@ function statusColor(code?: number) {
   return STATUS_COLOR[String(code)[0]] ?? 'text-muted-foreground';
 }
 
+function getAgentEventIcon(event: string) {
+  switch (event) {
+    case 'agent_tool_call': return <Wrench className="h-4 w-4 text-blue-500" />;
+    case 'agent_kb_search': return <BookOpen className="h-4 w-4 text-purple-500" />;
+    case 'agent_context_fetch': return <MessageSquare className="h-4 w-4 text-emerald-500" />;
+    case 'agent_interview_end': return <CheckCircle className="h-4 w-4 text-amber-500" />;
+    default: return <Bot className="h-4 w-4 text-muted-foreground" />;
+  }
+}
+
+function getAgentEventLabel(event: string) {
+    switch (event) {
+        case 'agent_tool_call': return 'Tool Call';
+        case 'agent_kb_search': return 'Knowledge Search';
+        case 'agent_context_fetch': return 'Context Fetch';
+        case 'agent_interview_end': return 'Interview Ended';
+        default: return event;
+    }
+}
+
 export default function AdminActivityPage() {
+  const [activeTab, setActiveTab] = useState<'http' | 'ai'>('http');
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [page, setPage] = useState(1);
@@ -80,6 +101,14 @@ export default function AdminActivityPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, appliedUserId, appliedEvent]);
 
+  // Tab switching resets pagination and filters (except we keep userId filter if they want to track a user across tabs)
+  const handleTabChange = (tab: 'http' | 'ai') => {
+    setActiveTab(tab);
+    setPage(1);
+    setEventFilter('');
+    setAppliedEvent('');
+  };
+
   const applyFilters = () => {
     setPage(1);
     setAppliedUserId(userIdFilter.trim());
@@ -98,6 +127,13 @@ export default function AdminActivityPage() {
   const inputCls =
     'rounded-lg border border-input bg-background px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition';
 
+  // Filter logs locally based on the active tab type
+  // HTTP logs = not starting with "agent_"
+  // AI Logs = starting with "agent_"
+  const filteredLogs = logs.filter(log => 
+    activeTab === 'ai' ? log.event.startsWith('agent_') : !log.event.startsWith('agent_')
+  );
+
   return (
     <div className="mx-auto max-w-7xl px-6 py-10">
       <div className="mb-6">
@@ -105,6 +141,32 @@ export default function AdminActivityPage() {
         <p className="text-muted-foreground mt-1">
           Track user and admin actions across the platform, including errors and failures.
         </p>
+      </div>
+
+      {/* Tabs */}
+      <div className="border-b border-border/60 mb-6 flex gap-6">
+        <button
+          onClick={() => handleTabChange('http')}
+          className={`flex items-center gap-2 pb-3 text-sm font-medium transition-colors border-b-2 ${
+            activeTab === 'http' 
+            ? 'border-primary text-primary' 
+            : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Globe className="h-4 w-4" />
+          HTTP Logs
+        </button>
+        <button
+          onClick={() => handleTabChange('ai')}
+          className={`flex items-center gap-2 pb-3 text-sm font-medium transition-colors border-b-2 ${
+            activeTab === 'ai' 
+            ? 'border-primary text-primary' 
+            : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Bot className="h-4 w-4" />
+          AI Agent Logs
+        </button>
       </div>
 
       {/* Filters */}
@@ -119,16 +181,21 @@ export default function AdminActivityPage() {
             onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
           />
         </div>
-        <div className="space-y-1">
-          <label className="text-muted-foreground text-xs font-medium">Event type</label>
-          <input
-            className={inputCls}
-            placeholder="e.g. profile_update"
-            value={eventFilter}
-            onChange={(e) => setEventFilter(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
-          />
-        </div>
+        
+        {/* Only show event filter for HTTP logs since AI logs are explicitly agent_* */}
+        {activeTab === 'http' && (
+            <div className="space-y-1">
+            <label className="text-muted-foreground text-xs font-medium">Event type</label>
+            <input
+                className={inputCls}
+                placeholder="e.g. profile_update"
+                value={eventFilter}
+                onChange={(e) => setEventFilter(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
+            />
+            </div>
+        )}
+        
         <button
           onClick={applyFilters}
           className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition"
@@ -154,11 +221,11 @@ export default function AdminActivityPage() {
       {/* Pagination header */}
       <div className="mb-2 flex items-center justify-between">
         <p className="text-muted-foreground text-sm">
-          {loading ? 'Loading…' : `${pagination?.total ?? 0} log entries`}
+          {loading ? 'Loading…' : `${filteredLogs.length} entries on this page (Tab Filtering)`}
         </p>
         <div className="text-muted-foreground flex items-center gap-2 text-sm">
           <span>
-            Page {page} of {totalPages}
+            Database Page {page} of {totalPages}
           </span>
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -181,11 +248,11 @@ export default function AdminActivityPage() {
         <div className="flex items-center justify-center py-24">
           <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
         </div>
-      ) : logs.length === 0 ? (
+      ) : filteredLogs.length === 0 ? (
         <div className="border-border bg-card rounded-xl border border-dashed p-12 text-center">
-          <p className="text-muted-foreground">No activity logs found.</p>
+          <p className="text-muted-foreground">No {activeTab === 'ai' ? 'AI Agent' : 'HTTP'} logs found on this page.</p>
         </div>
-      ) : (
+      ) : activeTab === 'http' ? (
         <div className="border-border bg-card overflow-x-auto rounded-xl border">
           <table className="w-full text-xs">
             <thead>
@@ -200,7 +267,7 @@ export default function AdminActivityPage() {
               </tr>
             </thead>
             <tbody>
-              {logs.map((log, i) => (
+              {filteredLogs.map((log, i) => (
                 <tr
                   key={i}
                   className={`border-border border-b last:border-0 ${
@@ -240,6 +307,104 @@ export default function AdminActivityPage() {
               ))}
             </tbody>
           </table>
+        </div>
+      ) : (
+        <div className="space-y-4">
+            {/* AI Agent Timeline View */}
+            {filteredLogs.map((log, i) => (
+                <div key={i} className="border-border bg-card overflow-hidden rounded-xl border">
+                    <div className="flex items-center gap-4 bg-muted/30 px-4 py-3 border-b border-border/50">
+                        <div className="p-2 border border-border/50 bg-background rounded-md shadow-sm">
+                            {getAgentEventIcon(log.event)}
+                        </div>
+                        <div className="flex-1">
+                            <h3 className="font-semibold text-sm">{getAgentEventLabel(log.event)}</h3>
+                            <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
+                                <span className="font-mono">{new Date(log.timestamp).toLocaleString()}</span>
+                                {log.details?.sessionId && (
+                                    <>
+                                        <span>•</span>
+                                        <span className="font-mono">Session: {log.details.sessionId}</span>
+                                    </>
+                                )}
+                                <span>•</span>
+                                <span className="font-mono">User: {log.userId}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div className="p-4 bg-card">
+                        {log.event === 'agent_kb_search' && (
+                            <div className="space-y-3">
+                                <div>
+                                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Query</span>
+                                    <p className="text-sm mt-1">{log.details?.query}</p>
+                                </div>
+                                
+                                {log.details?.matches > 0 ? (
+                                    <div>
+                                        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Top Matches ({log.details?.matches} found)</span>
+                                        <ul className="mt-2 space-y-2">
+                                            {log.details?.topMatches?.map((match: any, idx: number) => (
+                                                <li key={idx} className="text-sm flex items-center gap-2 bg-muted/40 p-2 rounded-md border border-border/40">
+                                                    <span className="font-medium">{match.title}</span>
+                                                    <span className="text-muted-foreground text-xs font-mono ml-auto">Score: {match.score?.toFixed(3)}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                ) : (
+                                    <div className="text-sm text-amber-500 font-medium bg-amber-500/10 p-2 rounded-md border border-amber-500/20">
+                                        No relevant context found in Knowledge Base.
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {log.event === 'agent_tool_call' && (
+                            <div className="space-y-3">
+                                <div>
+                                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tool Invoked</span>
+                                    <div className="mt-1 font-mono text-sm inline-block bg-muted px-2 py-1 rounded-md text-primary">{log.details?.tool}</div>
+                                </div>
+                                <div>
+                                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Arguments</span>
+                                    <pre className="mt-1 text-xs bg-muted/50 p-3 rounded-md border border-border/50 text-foreground overflow-x-auto">
+                                        {JSON.stringify(Object.fromEntries(
+                                            Object.entries(log.details || {}).filter(([k]) => k !== 'tool' && k !== 'sessionId')
+                                        ), null, 2)}
+                                    </pre>
+                                </div>
+                            </div>
+                        )}
+
+                        {log.event === 'agent_context_fetch' && (
+                            <div className="space-y-3">
+                                <div>
+                                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Context Loaded</span>
+                                    <p className="text-sm mt-1 font-medium">{log.details?.contextType === 'profile' ? 'Candidate Profile' : 'Interview Topic Information'}</p>
+                                    {log.details?.topic && <p className="text-sm text-muted-foreground mt-1">Topic: {log.details.topic}</p>}
+                                </div>
+                            </div>
+                        )}
+                        
+                        {log.event === 'agent_interview_end' && (
+                            <div className="space-y-3">
+                                <div className="flex gap-6">
+                                    <div>
+                                        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Topic Assessed</span>
+                                        <p className="text-sm mt-1 font-medium">{log.details?.topic}</p>
+                                    </div>
+                                    <div>
+                                        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Final Score</span>
+                                        <p className="text-sm mt-1 font-bold text-emerald-500">{log.details?.score}/100</p>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            ))}
         </div>
       )}
     </div>

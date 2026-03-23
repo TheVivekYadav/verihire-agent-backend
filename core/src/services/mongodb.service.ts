@@ -108,6 +108,10 @@ export type ActivityEventType =
     | 'admin_agent_create'
     | 'admin_agent_update'
     | 'admin_agent_delete'
+    | 'agent_tool_call'
+    | 'agent_interview_end'
+    | 'agent_context_fetch'
+    | 'agent_kb_search'
     | 'error'
     | string;
 

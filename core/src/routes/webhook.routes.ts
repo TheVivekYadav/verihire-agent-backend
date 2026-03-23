@@ -28,5 +28,6 @@ router.post('/interview/end', webhookController.endInterview);
 
 router.post('/context/profile', webhookController.getProfileContext);
 router.post('/context/interview', webhookController.getInterviewContext);
+router.post('/knowledge-search', webhookController.searchKnowledge);
 
 export default router;
