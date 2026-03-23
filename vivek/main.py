@@ -25,6 +25,31 @@ load_dotenv(dotenv_path=".env.local")
 
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
 AGENT_SECRET = os.getenv("AGENT_SECRET", "")
+DEFAULT_AGENT_CONFIG_ID = os.getenv("DEFAULT_AGENT_CONFIG_ID", "")
+DEFAULT_INTERVIEW_AGENT_CONFIG_ID = os.getenv("DEFAULT_INTERVIEW_AGENT_CONFIG_ID", "agent_interview_sys123")
+DEFAULT_PROFILE_AGENT_CONFIG_ID = os.getenv("DEFAULT_PROFILE_AGENT_CONFIG_ID", "agent_profile_sys123")
+
+
+def _extract_agent_config_id(raw_metadata: str | None, source: str) -> str | None:
+    if not raw_metadata:
+        return None
+    try:
+        parsed = json.loads(raw_metadata)
+        agent_config_id = parsed.get("agentConfigId") if isinstance(parsed, dict) else None
+        if not agent_config_id:
+            logger.info("%s metadata present but no agentConfigId found", source)
+        return agent_config_id
+    except Exception as exc:
+        logger.warning("Could not parse %s metadata: %s", source, exc)
+        return None
+
+
+def _fallback_agent_config_id(kind: RoomKind) -> str:
+    if DEFAULT_AGENT_CONFIG_ID:
+        return DEFAULT_AGENT_CONFIG_ID
+    if kind == RoomKind.PROFILE:
+        return DEFAULT_PROFILE_AGENT_CONFIG_ID
+    return DEFAULT_INTERVIEW_AGENT_CONFIG_ID
 
 
 def setup_langfuse():
@@ -112,42 +137,41 @@ async def entrypoint(ctx: JobContext):
         room_info.user_id,
     )
 
-    # ── Resolve agent config from room metadata ──────────────────────────────
+    # ── Resolve agent config from job metadata (preferred), then room metadata ──
     agent_config: dict | None = None
-    raw_metadata = ctx.room.metadata
-    if raw_metadata:
-        try:
-            metadata = json.loads(raw_metadata)
-            agent_config_id = metadata.get("agentConfigId")
-            if agent_config_id:
-                logger.info("Loading agent config: %s", agent_config_id)
-                agent_config = await _fetch_agent_config(agent_config_id)
-                if agent_config:
-                    logger.info(
-                        "Using agent config '%s' (llm=%s, stt=%s, tts=%s)",
-                        agent_config.get("name"),
-                        agent_config.get("llmModel"),
-                        agent_config.get("sttModel"),
-                        agent_config.get("ttsVoice"),
-                    )
-                    
-                    # Override the parsed room metadata if an explicit config is specified
-                    room_info = RoomInfo(
-                        room_name=room_info.room_name,
-                        kind=RoomKind.INTERVIEW,
-                        user_id=room_info.user_id,
-                        topic=agent_config.get("name", room_info.topic)
-                    )
-                else:
-                    logger.warning(
-                        "Agent config %s not found; using defaults", agent_config_id
-                    )
-            else:
-                logger.info("Room metadata present but no agentConfigId found; using default agent config")
-        except (json.JSONDecodeError, AttributeError) as exc:
-            logger.warning("Could not parse room metadata: %s", exc)
+    job_metadata = getattr(getattr(ctx, "job", None), "metadata", None)
+    room_metadata = ctx.room.metadata
+
+    agent_config_id = _extract_agent_config_id(job_metadata, "Job")
+    if not agent_config_id:
+        if room_metadata:
+            agent_config_id = _extract_agent_config_id(room_metadata, "Room")
+        else:
+            logger.info("No job/room metadata found")
+
+    if not agent_config_id:
+        agent_config_id = _fallback_agent_config_id(room_info.kind)
+        logger.info("Falling back to default agent config id: %s", agent_config_id)
+
+    logger.info("Loading agent config: %s", agent_config_id)
+    agent_config = await _fetch_agent_config(agent_config_id)
+    if agent_config:
+        logger.info(
+            "Using agent config '%s' (llm=%s, stt=%s, tts=%s)",
+            agent_config.get("name"),
+            agent_config.get("llmModel"),
+            agent_config.get("sttModel"),
+            agent_config.get("ttsVoice"),
+        )
+
+        room_info = RoomInfo(
+            room_name=room_info.room_name,
+            kind=RoomKind.INTERVIEW,
+            user_id=room_info.user_id,
+            topic=agent_config.get("name", room_info.topic)
+        )
     else:
-        logger.info("No room metadata found; using default agent config")
+        logger.warning("Agent config %s not found; using hardcoded defaults", agent_config_id)
 
     session, agent = build_session(room_info, ctx.proc.userdata["vad"], agent_config)
 
