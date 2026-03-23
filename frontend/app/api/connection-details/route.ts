@@ -95,8 +95,8 @@ function createParticipantToken(
 
   if (agentName || agentConfigId) {
     at.roomConfig = new RoomConfiguration({
-      ...(agentName ? { agents: [{ agentName }] } : {}),
-      ...(agentConfigId ? { metadata: JSON.stringify({ agentConfigId }) } : {}),
+      agents: agentName ? [{ agentName }] : [],
+      metadata: agentConfigId ? JSON.stringify({ agentConfigId }) : undefined,
     });
   }
 
