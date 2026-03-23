@@ -790,4 +790,172 @@ router.delete('/tools/:id', async (req, res) => {
     }
 });
 
+// ── DB Explorer ───────────────────────────────────────────────────────────────
+
+const ALLOWED_COLLECTIONS = [
+    'interview_sessions',
+    'interview_types',
+    'knowledge_base',
+    'resumes',
+    'interview_questions',
+    'activity_logs',
+    'voice_agent_configs',
+    'agent_tools',
+];
+
+/**
+ * GET /api/admin/db/collections
+ * List allowed MongoDB collections with counts.
+ */
+router.get('/db/collections', async (_req, res) => {
+    try {
+        const { getMongoDB } = await import('../config/mongodb');
+        const db = getMongoDB();
+        if (!db) return res.status(503).json({ error: 'MongoDB not connected' });
+
+        const counts = await Promise.all(
+            ALLOWED_COLLECTIONS.map(async (name) => ({
+                name,
+                count: await db.collection(name).countDocuments({}),
+            }))
+        );
+        res.json({ collections: counts });
+    } catch (error) {
+        console.error('[Admin] DB collections error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/db/collections/:name?page=1&limit=20&search=
+ * Browse documents in a whitelisted MongoDB collection.
+ */
+router.get('/db/collections/:name', async (req, res) => {
+    try {
+        const { name } = req.params;
+        if (!ALLOWED_COLLECTIONS.includes(name)) {
+            return res.status(403).json({ error: 'Collection not allowed' });
+        }
+
+        const page = Math.max(parseInt(req.query.page as string) || 1, 1);
+        const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 20, 1), 100);
+        const search = (req.query.search as string | undefined)?.trim();
+        const skip = (page - 1) * limit;
+
+        const { getMongoDB } = await import('../config/mongodb');
+        const db = getMongoDB();
+        if (!db) return res.status(503).json({ error: 'MongoDB not connected' });
+
+        // Simple text search across all string fields using $where if search provided
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const filter: Record<string, any> = {};
+        if (search) {
+            filter.$or = [
+                { userId: { $regex: search, $options: 'i' } },
+                { name: { $regex: search, $options: 'i' } },
+                { sessionId: { $regex: search, $options: 'i' } },
+                { id: { $regex: search, $options: 'i' } },
+                { topicName: { $regex: search, $options: 'i' } },
+                { title: { $regex: search, $options: 'i' } },
+                { email: { $regex: search, $options: 'i' } },
+            ];
+        }
+
+        const [documents, total] = await Promise.all([
+            db.collection(name).find(filter, { projection: { _id: 0 } }).sort({ _id: -1 }).skip(skip).limit(limit).toArray(),
+            db.collection(name).countDocuments(filter),
+        ]);
+
+        res.json({ documents, total, page, limit, pages: Math.ceil(total / limit) });
+    } catch (error) {
+        console.error('[Admin] DB collection browse error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/db/vectors?limit=20&offset=0
+ * Browse Qdrant vector points (payloads only, no raw vectors).
+ */
+router.get('/db/vectors', async (req, res) => {
+    try {
+        const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 20, 1), 100);
+        const offset = Math.max(parseInt(req.query.offset as string) || 0, 0);
+
+        const { getQdrantClient, QDRANT_COLLECTION } = await import('../config/qdrant');
+        const { vectorService } = await import('../services/vector.service');
+        const qdrant = getQdrantClient();
+
+        if (!qdrant) {
+            // In-memory fallback — expose what we have
+            const count = await vectorService.count();
+            return res.json({ points: [], total: count, note: 'Qdrant not connected – using in-memory store' });
+        }
+
+        const result = await qdrant.scroll(QDRANT_COLLECTION, {
+            limit,
+            offset,
+            with_payload: true,
+            with_vector: false,
+        });
+
+        const info = await qdrant.getCollection(QDRANT_COLLECTION);
+        const total = (info.points_count as number | undefined) ?? 0;
+
+        const points = (result.points ?? []).map((p) => ({
+            id: p.id,
+            payload: p.payload ?? {},
+        }));
+
+        res.json({ points, total, limit, offset, next_page_offset: result.next_page_offset ?? null });
+    } catch (error) {
+        console.error('[Admin] DB vectors error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/db/neo4j?label=User&limit=20&skip=0
+ * Browse Neo4j nodes by label.
+ */
+router.get('/db/neo4j', async (req, res) => {
+    try {
+        const label = (req.query.label as string | undefined)?.trim();
+        const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 20, 1), 100);
+        const skip = Math.max(parseInt(req.query.skip as string) || 0, 0);
+
+        const { getSession } = await import('../config/database');
+        const session = getSession();
+
+        try {
+            // List all labels if none specified
+            if (!label) {
+                const result = await session.run('CALL db.labels() YIELD label RETURN label ORDER BY label');
+                const labels = result.records.map((r) => r.get('label') as string);
+                return res.json({ labels });
+            }
+
+            // Sanitise label — only allow alphanumeric + underscore
+            if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(label)) {
+                return res.status(400).json({ error: 'Invalid label name' });
+            }
+
+            const [nodesResult, countResult] = await Promise.all([
+                session.run(`MATCH (n:\`${label}\`) RETURN properties(n) AS props SKIP $skip LIMIT $limit`, { skip, limit }),
+                session.run(`MATCH (n:\`${label}\`) RETURN count(n) AS total`),
+            ]);
+
+            const nodes = nodesResult.records.map((r) => r.get('props'));
+            const total = (countResult.records[0]?.get('total') as { toNumber?: () => number } | undefined)?.toNumber?.() ?? 0;
+
+            res.json({ nodes, total, label, limit, skip });
+        } finally {
+            await session.close();
+        }
+    } catch (error) {
+        console.error('[Admin] DB neo4j error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 export default router;

@@ -22,7 +22,6 @@ router.post('/profile/finalize', webhookController.finalizeProfile);
 // ────────────────────────────────────────────
 
 router.post('/interview/end', webhookController.endInterview);
-
 // ────────────────────────────────────────────
 // Context Webhooks
 // ────────────────────────────────────────────

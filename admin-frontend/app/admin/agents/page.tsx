@@ -26,6 +26,7 @@ interface VoiceAgent {
   sttModel: string;
   ttsVoice: string;
   customInstructions?: string;
+  onEnterWebhook?: string;
   isActive: boolean;
   createdBy?: string;
   createdAt?: string;
@@ -40,6 +41,7 @@ type AgentFormData = {
   sttModel: string;
   ttsVoice: string;
   customInstructions: string;
+  onEnterWebhook: string;
 };
 
 const BLANK_FORM: AgentFormData = {
@@ -50,6 +52,7 @@ const BLANK_FORM: AgentFormData = {
   sttModel: 'nova-3',
   ttsVoice: 'alloy',
   customInstructions: '',
+  onEnterWebhook: '',
 };
 
 // ── Field components ────────────────────────────────────────────────────────
@@ -169,6 +172,7 @@ export default function AgentsPage() {
       sttModel: agent.sttModel,
       ttsVoice: agent.ttsVoice,
       customInstructions: agent.customInstructions ?? '',
+      onEnterWebhook: agent.onEnterWebhook ?? '',
     });
     setShowCreateForm(true);
   };
@@ -370,6 +374,18 @@ export default function AgentsPage() {
             </div>
           )}
 
+          {/* On-enter webhook */}
+          {(agent as VoiceAgent & { onEnterWebhook?: string }).onEnterWebhook && (
+            <div className="border-border bg-card mb-6 rounded-lg border p-4">
+              <p className="text-muted-foreground mb-1 text-xs font-semibold uppercase tracking-wide">
+                On-Enter Webhook
+              </p>
+              <p className="text-foreground break-all font-mono text-sm">
+                {(agent as VoiceAgent & { onEnterWebhook?: string }).onEnterWebhook}
+              </p>
+            </div>
+          )}
+
           {/* Metadata */}
           <div className="text-muted-foreground mb-6 text-xs">
             <p>ID: <span className="font-mono">{agent.id}</span></p>
@@ -538,6 +554,24 @@ export default function AgentsPage() {
                 rows={6}
                 className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full resize-y rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
               />
+            </div>
+
+            <div>
+              <FieldLabel>On-Enter Webhook URL</FieldLabel>
+              <p className="text-muted-foreground mb-1 text-xs">
+                Called when the agent joins a session. The response is appended to the system prompt
+                so the agent knows the user's context before speaking. Leave empty to skip.
+              </p>
+              <TextInput
+                value={formData.onEnterWebhook}
+                onChange={(v) => setFormData({ ...formData, onEnterWebhook: v })}
+                placeholder="e.g. http://core:8000/api/webhooks/context/interview"
+              />
+              <p className="text-muted-foreground mt-1 text-xs">
+                Built-in options:{' '}
+                <code className="bg-muted rounded px-1 text-[11px]">…/webhooks/context/interview</code>{' '}or{' '}
+                <code className="bg-muted rounded px-1 text-[11px]">…/webhooks/context/profile</code>
+              </p>
             </div>
 
             <div className="flex gap-3">
