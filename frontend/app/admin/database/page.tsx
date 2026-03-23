@@ -341,7 +341,7 @@ export default function DatabasePage() {
   // Search debounce
   const handleSearch = (q: string) => {
     setSearch(q);
-    clearTimeout(searchTimer.current);
+    if (searchTimer.current !== null) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => {
       if (activeCollection) {
         setPage(1);
