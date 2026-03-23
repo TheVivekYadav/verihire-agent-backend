@@ -96,6 +96,32 @@ router.put('/users/:userId/subscription', async (req, res) => {
     }
 });
 
+/**
+ * PUT /api/admin/users/:userId/credits
+ * Set a user's interview credits.
+ * Body: { credits: number }
+ */
+router.put('/users/:userId/credits', async (req, res) => {
+    try {
+        const { userId } = req.params;
+        const { credits } = req.body as { credits?: number };
+
+        if (!Number.isFinite(credits)) {
+            return res.status(400).json({ error: 'credits must be a number' });
+        }
+
+        const updated = await adminService.updateUserCredits(userId, Number(credits));
+        if (!updated) {
+            return res.status(404).json({ error: 'User not found or update failed' });
+        }
+
+        res.json({ success: true, userId, credits: Math.max(0, Math.floor(Number(credits))) });
+    } catch (error) {
+        console.error('[Admin] Error updating user credits:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 // ── Interview Types ───────────────────────────────────────────────────────────
 
 /**

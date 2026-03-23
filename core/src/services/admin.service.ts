@@ -302,6 +302,7 @@ export class AdminService {
                 email: u.emailAddresses[0]?.emailAddress ?? '',
                 name: `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || u.username,
                 isPaid: u.publicMetadata?.isPaid === true,
+                credits: Number((u.publicMetadata as Record<string, unknown> | undefined)?.credits ?? 0),
                 role: (u.publicMetadata?.role as string) ?? 'user',
                 createdAt: new Date(u.createdAt),
             }));
@@ -334,6 +335,20 @@ export class AdminService {
             const existing = (user.publicMetadata as Record<string, unknown>) || {};
             await clerk.users.updateUserMetadata(userId, {
                 publicMetadata: { ...existing, isPaid },
+            });
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    async updateUserCredits(userId: string, credits: number): Promise<boolean> {
+        try {
+            const clerk = getClerkClient();
+            const user = await clerk.users.getUser(userId);
+            const existing = (user.publicMetadata as Record<string, unknown>) || {};
+            await clerk.users.updateUserMetadata(userId, {
+                publicMetadata: { ...existing, credits: Math.max(0, Math.floor(credits)) },
             });
             return true;
         } catch {

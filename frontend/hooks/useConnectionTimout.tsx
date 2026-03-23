@@ -1,16 +1,19 @@
-import { useEffect } from 'react';
-import { type AgentState, useRoomContext, useVoiceAssistant } from '@livekit/components-react';
 import { toastAlert } from '@/components/livekit/alert-toast';
+import { type AgentState, useRoomContext, useVoiceAssistant } from '@livekit/components-react';
+import { useEffect } from 'react';
 
 function isAgentAvailable(agentState: AgentState) {
   return agentState == 'listening' || agentState == 'thinking' || agentState == 'speaking';
 }
 
-export function useConnectionTimeout(timout = 20_000) {
+export function useConnectionTimeout(timout = 20_000, options?: { enabled?: boolean }) {
   const room = useRoomContext();
   const { state: agentState } = useVoiceAssistant();
+  const enabled = options?.enabled ?? true;
 
   useEffect(() => {
+    if (!enabled) return;
+
     const timeout = setTimeout(() => {
       if (!isAgentAvailable(agentState)) {
         const reason =
@@ -41,5 +44,5 @@ export function useConnectionTimeout(timout = 20_000) {
     }, timout);
 
     return () => clearTimeout(timeout);
-  }, [agentState, room, timout]);
+  }, [agentState, room, timout, enabled]);
 }

@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Shield, ShieldOff } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 interface UserRecord {
   id: string;
@@ -9,6 +9,7 @@ interface UserRecord {
   name: string;
   /** Manually managed via Clerk public metadata; toggled by admin below. */
   isPaid: boolean;
+  credits: number;
   role: 'user' | 'admin';
   createdAt: string;
 }
@@ -84,6 +85,22 @@ export default function UsersPage() {
     }
   };
 
+  const adjustCredits = async (user: UserRecord, delta: number) => {
+    const nextCredits = Math.max(0, (user.credits ?? 0) + delta);
+    setUpdatingId(user.id);
+    try {
+      const r = await fetch(`/api/admin/users/${user.id}/credits`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credits: nextCredits }),
+      });
+      if (r.ok) fetchUsers(page);
+      else setError('Credits update failed');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(totalCount / limit));
 
   return (
@@ -138,6 +155,7 @@ export default function UsersPage() {
                 <th className="text-muted-foreground px-4 py-3 font-medium">User</th>
                 <th className="text-muted-foreground px-4 py-3 font-medium">Email</th>
                 <th className="text-muted-foreground px-4 py-3 font-medium">Plan</th>
+                <th className="text-muted-foreground px-4 py-3 font-medium">Credits</th>
                 <th className="text-muted-foreground px-4 py-3 font-medium">Role</th>
                 <th className="text-muted-foreground px-4 py-3 font-medium">Joined</th>
                 <th className="text-muted-foreground px-4 py-3 font-medium">Actions</th>
@@ -147,30 +165,32 @@ export default function UsersPage() {
               {users.map((u, i) => (
                 <tr
                   key={u.id}
-                  className={`border-border border-b last:border-0 ${
-                    i % 2 === 0 ? '' : 'bg-muted/20'
-                  }`}
+                  className={`border-border border-b last:border-0 ${i % 2 === 0 ? '' : 'bg-muted/20'
+                    }`}
                 >
                   <td className="text-foreground px-4 py-3 font-medium">{u.name || '—'}</td>
                   <td className="text-muted-foreground px-4 py-3">{u.email}</td>
                   <td className="px-4 py-3">
                     <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        u.isPaid
+                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${u.isPaid
                           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
                           : 'bg-muted text-muted-foreground'
-                      }`}
+                        }`}
                     >
                       {u.isPaid ? 'Paid' : 'Free'}
                     </span>
                   </td>
                   <td className="px-4 py-3">
+                    <span className="bg-muted text-foreground rounded-full px-2 py-0.5 text-xs font-medium">
+                      {u.credits ?? 0}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
                     <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        u.role === 'admin'
+                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${u.role === 'admin'
                           ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
                           : 'bg-muted text-muted-foreground'
-                      }`}
+                        }`}
                     >
                       {u.role}
                     </span>
@@ -183,23 +203,37 @@ export default function UsersPage() {
                       onClick={() => toggleSubscription(u)}
                       disabled={updatingId === u.id}
                       title={u.isPaid ? 'Revoke paid subscription' : 'Grant paid subscription'}
-                      className={`rounded-lg p-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
-                        u.isPaid
+                      className={`rounded-lg p-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${u.isPaid
                           ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900'
                           : 'bg-muted text-muted-foreground hover:bg-accent hover:text-foreground'
-                      }`}
+                        }`}
                     >
                       {u.isPaid ? '- Sub' : '+ Sub'}
+                    </button>
+                    <button
+                      onClick={() => adjustCredits(u, 5)}
+                      disabled={updatingId === u.id}
+                      title="Add 5 credits"
+                      className="bg-muted text-muted-foreground hover:bg-accent hover:text-foreground rounded-lg p-1.5 text-xs font-semibold transition-colors disabled:opacity-50"
+                    >
+                      +5 C
+                    </button>
+                    <button
+                      onClick={() => adjustCredits(u, -5)}
+                      disabled={updatingId === u.id}
+                      title="Remove 5 credits"
+                      className="bg-muted text-muted-foreground hover:bg-accent hover:text-foreground rounded-lg p-1.5 text-xs font-semibold transition-colors disabled:opacity-50"
+                    >
+                      -5 C
                     </button>
                     <button
                       onClick={() => toggleRole(u)}
                       disabled={updatingId === u.id}
                       title={u.role === 'admin' ? 'Remove admin' : 'Make admin'}
-                      className={`rounded-lg p-1.5 transition-colors disabled:opacity-50 ${
-                        u.role === 'admin'
+                      className={`rounded-lg p-1.5 transition-colors disabled:opacity-50 ${u.role === 'admin'
                           ? 'text-red-500 hover:bg-red-50 dark:hover:bg-red-950'
                           : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-                      }`}
+                        }`}
                     >
                       {u.role === 'admin' ? (
                         <ShieldOff className="h-4 w-4" />

@@ -10,6 +10,7 @@ export function useRoom(
   const aborted = useRef(false);
   const room = useMemo(() => new Room(), []);
   const [isSessionActive, setIsSessionActive] = useState(false);
+  const isRoomJoinMode = Boolean(options?.roomName);
   // Holds the agentConfigId for the next session start – updated via startSession()
   const agentConfigIdRef = useRef<string | undefined>(undefined);
   // Holds selected interview topic/mode for the next session start.
@@ -133,5 +134,5 @@ export function useRoom(
     setIsSessionActive(false);
   }, []);
 
-  return { room, isSessionActive, startSession, endSession };
+  return { room, isSessionActive, isRoomJoinMode, startSession, endSession };
 }

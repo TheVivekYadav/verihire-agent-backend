@@ -22,6 +22,7 @@ export class AuthController {
                 name: userAccess.name,
                 email: userAccess.email,
                 isPaid: userAccess.isPaid,
+                credits: userAccess.credits,
             });
         } catch (error: any) {
             console.error('[Auth Me Error]', error);

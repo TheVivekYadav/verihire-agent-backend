@@ -18,6 +18,7 @@ type ConnectionDetails = {
 const API_KEY = process.env.LIVEKIT_API_KEY;
 const API_SECRET = process.env.LIVEKIT_API_SECRET;
 const LIVEKIT_URL = process.env.LIVEKIT_URL;
+const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 const DEFAULT_AGENT_CONFIG_ID = process.env.DEFAULT_AGENT_CONFIG_ID || 'agent_interview_sys123';
 
 // don't cache the results
@@ -69,12 +70,11 @@ export async function POST(req: Request) {
       }
     }
 
-    // Generate participant token
     // In Next.js App Router we need to import auth dynamically or at top-level
     const { auth } = await import('@clerk/nextjs/server');
-    const { userId } = await auth();
+    const { userId, getToken } = await auth();
 
-    const participantName = 'user';
+    let participantName = 'user';
     const participantIdentity = userId || `voice_assistant_user_${Math.floor(Math.random() * 10_000)}`;
     
     // Core fix: Format room name to match Python pipeline.py regex
@@ -84,12 +84,49 @@ export async function POST(req: Request) {
       ? requestedRoomName.trim()
       : `${participantIdentity}-interview-${safeTopic}-${Date.now()}`;
 
-    const participantToken = await createParticipantToken(
-      { identity: participantIdentity, name: participantName },
-      roomName,
-      agentName,
-      agentConfigId
-    );
+    let participantToken = '';
+
+    // Existing/public room joins remain credit-free.
+    // New self-started interview sessions are credit-gated via backend.
+    if (requestedRoomName?.trim()) {
+      participantToken = await createParticipantToken(
+        { identity: participantIdentity, name: participantName },
+        roomName,
+        undefined,
+        undefined
+      );
+    } else {
+      const bearer = await getToken();
+      if (!bearer) {
+        return new NextResponse('Unauthorized', { status: 401 });
+      }
+
+      const livekitResponse = await fetch(`${BACKEND_URL}/api/livekit/token`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${bearer}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          roomName,
+          agentName,
+          agentConfigId,
+        }),
+      });
+
+      if (!livekitResponse.ok) {
+        const errorBody = await livekitResponse.json().catch(() => ({} as { error?: string; message?: string }));
+        const message = errorBody.message || errorBody.error || 'Failed to start interview session';
+        return new NextResponse(message, { status: livekitResponse.status });
+      }
+
+      const livekitData = await livekitResponse.json() as {
+        token: string;
+        participantName?: string;
+      };
+      participantToken = livekitData.token;
+      participantName = livekitData.participantName || participantName;
+    }
 
     // Return connection details
     const data: ConnectionDetails = {

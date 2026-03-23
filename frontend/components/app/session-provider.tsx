@@ -8,11 +8,13 @@ import { createContext, useContext, useMemo } from 'react';
 const SessionContext = createContext<{
   appConfig: AppConfig;
   isSessionActive: boolean;
+  isRoomJoinMode: boolean;
   startSession: (agentConfigId?: string, topic?: string) => void;
   endSession: () => void;
 }>({
   appConfig: APP_CONFIG_DEFAULTS,
   isSessionActive: false,
+  isRoomJoinMode: false,
   startSession: () => { },
   endSession: () => { },
 });
@@ -29,10 +31,10 @@ interface SessionProviderProps {
 }
 
 export const SessionProvider = ({ appConfig, children, options }: SessionProviderProps) => {
-  const { room, isSessionActive, startSession, endSession } = useRoom(appConfig, options);
+  const { room, isSessionActive, isRoomJoinMode, startSession, endSession } = useRoom(appConfig, options);
   const contextValue = useMemo(
-    () => ({ appConfig, isSessionActive, startSession, endSession }),
-    [appConfig, isSessionActive, startSession, endSession]
+    () => ({ appConfig, isSessionActive, isRoomJoinMode, startSession, endSession }),
+    [appConfig, isSessionActive, isRoomJoinMode, startSession, endSession]
   );
 
   return (

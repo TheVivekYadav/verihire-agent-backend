@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
-import { livekitService } from '../services/livekit.service';
 import { authService } from '../services/auth.service';
+import { livekitService } from '../services/livekit.service';
 
 export class LiveKitController {
     async generateToken(req: Request, res: Response) {
@@ -16,6 +16,25 @@ export class LiveKitController {
             // Extract parameters from request
             const { roomName, agentName, agentConfigId } = req.body;
 
+            if (!roomName) {
+                return res.status(400).json({ error: 'roomName is required' });
+            }
+
+            if ((userAccess.credits ?? 0) <= 0) {
+                return res.status(402).json({
+                    error: 'No interview credits remaining',
+                    message: 'Please purchase credits or contact an admin.',
+                });
+            }
+
+            const creditResult = await authService.consumeInterviewCredit(userId);
+            if (!creditResult.success) {
+                return res.status(402).json({
+                    error: 'No interview credits remaining',
+                    message: 'Please purchase credits or contact an admin.',
+                });
+            }
+
             // Generate LiveKit token
             const tokenData = await livekitService.generateToken({
                 userId,
@@ -25,7 +44,10 @@ export class LiveKitController {
                 agentConfigId,
             });
 
-            res.json(tokenData);
+            res.json({
+                ...tokenData,
+                remainingCredits: creditResult.remainingCredits,
+            });
         } catch (error: any) {
             console.error('[LiveKit Token Error]', error);
             res.status(500).json({

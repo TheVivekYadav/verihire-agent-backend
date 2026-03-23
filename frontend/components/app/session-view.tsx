@@ -1,15 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import {
-  BarVisualizer,
-  useLocalParticipant,
-  useRemoteParticipants,
-  useVoiceAssistant,
-} from '@livekit/components-react';
 import type { AppConfig } from '@/app-config';
 import { PreConnectMessage } from '@/components/app/preconnect-message';
+import { useSession } from '@/components/app/session-provider';
 import {
   AgentControlBar,
   type ControlBarControls,
@@ -18,6 +11,14 @@ import { useChatMessages } from '@/hooks/useChatMessages';
 import { useConnectionTimeout } from '@/hooks/useConnectionTimout';
 import { useDebugMode } from '@/hooks/useDebug';
 import { cn } from '@/lib/utils';
+import {
+  BarVisualizer,
+  useLocalParticipant,
+  useRemoteParticipants,
+  useVoiceAssistant,
+} from '@livekit/components-react';
+import { AnimatePresence, motion } from 'motion/react';
+import React, { useEffect, useRef, useState } from 'react';
 
 const IN_DEVELOPMENT = process.env.NODE_ENV !== 'production';
 
@@ -49,7 +50,8 @@ export const SessionView = ({
   appConfig,
   ...props
 }: React.ComponentProps<'section'> & SessionViewProps) => {
-  useConnectionTimeout(200_000);
+  const { isRoomJoinMode } = useSession();
+  useConnectionTimeout(200_000, { enabled: !isRoomJoinMode });
   useDebugMode({ enabled: IN_DEVELOPMENT });
 
   const messages = useChatMessages();
@@ -58,6 +60,8 @@ export const SessionView = ({
   const { isMicrophoneEnabled } = useLocalParticipant();
 
   const agentJoined = remoteParticipants.some((p) => p.isAgent);
+  const humanParticipants = remoteParticipants.filter((p) => !p.isAgent);
+  const participantCount = 1 + humanParticipants.length;
   const [showJoinedNotice, setShowJoinedNotice] = useState(false);
   const prevAgentJoined = useRef(false);
 
@@ -114,14 +118,27 @@ export const SessionView = ({
           <div
             className={cn(
               'h-2.5 w-2.5 rounded-full transition-colors',
-              agentJoined ? 'bg-green-500' : 'animate-pulse bg-yellow-400'
+              agentJoined
+                ? 'bg-green-500'
+                : isRoomJoinMode
+                  ? 'bg-muted-foreground/40'
+                  : 'animate-pulse bg-yellow-400'
             )}
           />
           <span className="text-muted-foreground text-xs">
-            {agentJoined ? 'Agent connected' : 'Waiting for agent…'}
+            {agentJoined ? 'Agent connected' : isRoomJoinMode ? 'No agent joined' : 'Waiting for agent…'}
           </span>
+          <span className="text-muted-foreground text-xs">• {participantCount} participant{participantCount !== 1 ? 's' : ''}</span>
         </div>
       </div>
+
+      {humanParticipants.length > 0 && (
+        <div className="border-border bg-card/40 border-b px-6 py-2">
+          <p className="text-muted-foreground text-xs">
+            In this room with you: {humanParticipants.map((p) => p.name || p.identity).join(', ')}
+          </p>
+        </div>
+      )}
 
       {/* Two-panel interview layout */}
       <div className="grid flex-1 grid-cols-1 gap-6 p-6 md:grid-cols-2">
@@ -199,7 +216,9 @@ export const SessionView = ({
               </div>
               <div className="text-center">
                 <p className="text-foreground font-semibold">AI Interviewer</p>
-                <p className="text-muted-foreground text-xs">Joining session…</p>
+                <p className="text-muted-foreground text-xs">
+                  {isRoomJoinMode ? 'No agent in this room' : 'Joining session…'}
+                </p>
               </div>
             </div>
           )}
