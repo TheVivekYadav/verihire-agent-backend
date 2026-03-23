@@ -253,7 +253,7 @@ export default function DatabasePage() {
   const [vectorOffset, setVectorOffset] = useState(0);
   const [neo4jSkip, setNeo4jSkip] = useState(0);
   const [search, setSearch] = useState('');
-  const searchTimer = useRef<ReturnType<typeof setTimeout>>();
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchOverview = useCallback(() => {
     setLoadingOverview(true);
