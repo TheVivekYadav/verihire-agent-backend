@@ -1,7 +1,15 @@
-import crypto from 'crypto';
-import { Request, Response, NextFunction } from 'express';
 import { requireAuth as clerkRequireAuth } from '@clerk/express';
+import crypto from 'crypto';
+import { NextFunction, Request, Response } from 'express';
 import { getClerkClient } from '../config/clerk';
+
+function isValidAgentSecret(agentSecret: string | undefined, expectedSecret: string): boolean {
+    if (!agentSecret || agentSecret.length !== expectedSecret.length) return false;
+    return crypto.timingSafeEqual(
+        Buffer.from(agentSecret),
+        Buffer.from(expectedSecret)
+    );
+}
 
 // Clerk authentication middleware
 export const requireAuth = clerkRequireAuth();
@@ -61,14 +69,7 @@ export const requireAgentAuth = async (
             return res.status(500).json({ error: 'Server configuration error' });
         }
 
-        if (
-            !agentSecret ||
-            (agentSecret as string).length !== expectedSecret.length ||
-            !crypto.timingSafeEqual(
-                Buffer.from(agentSecret as string),
-                Buffer.from(expectedSecret)
-            )
-        ) {
+        if (!isValidAgentSecret(agentSecret as string | undefined, expectedSecret)) {
             return res.status(401).json({
                 error: 'Unauthorized',
                 message: 'Invalid agent authentication'
@@ -85,6 +86,36 @@ export const requireAgentAuth = async (
         }
 
         req.agentUserId = userId;
+        next();
+    } catch (error) {
+        console.error('[Agent Auth Error]', error);
+        return res.status(500).json({ error: 'Authentication failed' });
+    }
+};
+
+// Agent authentication middleware (secret only)
+// Validates the shared secret but does not require a userId in body/params.
+export const requireAgentSecretAuth = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        const agentSecret = req.headers['x-agent-secret'];
+        const expectedSecret = process.env.AGENT_SECRET;
+
+        if (!expectedSecret) {
+            console.error('[Agent Auth] AGENT_SECRET environment variable is not set');
+            return res.status(500).json({ error: 'Server configuration error' });
+        }
+
+        if (!isValidAgentSecret(agentSecret as string | undefined, expectedSecret)) {
+            return res.status(401).json({
+                error: 'Unauthorized',
+                message: 'Invalid agent authentication'
+            });
+        }
+
         next();
     } catch (error) {
         console.error('[Agent Auth Error]', error);

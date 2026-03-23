@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAgentAuth } from '../middleware/auth';
+import { requireAgentSecretAuth } from '../middleware/auth';
 import { mongoDBService } from '../services/mongodb.service';
 
 const router = Router();
@@ -11,7 +11,7 @@ const router = Router();
  * model settings and optional custom instructions.
  * Requires: Agent authentication via X-Agent-Secret header.
  */
-router.get('/config/:agentId', requireAgentAuth, async (req, res) => {
+router.get('/config/:agentId', requireAgentSecretAuth, async (req, res) => {
     try {
         const { agentId } = req.params;
         const config = await mongoDBService.getVoiceAgentConfigById(agentId);

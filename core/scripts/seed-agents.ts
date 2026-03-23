@@ -1,12 +1,13 @@
-import { getMongoDB } from '../src/config/mongodb';
-import { VoiceAgentConfig } from '../src/services/mongodb.service';
 import dotenv from 'dotenv';
 import { resolve } from 'path';
+import { getMongoDB } from '../src/config/mongodb';
+import { VoiceAgentConfig } from '../src/services/mongodb.service';
 
 // Load environment variables for DB connection
 dotenv.config({ path: resolve(__dirname, '../.env.local') });
+dotenv.config({ path: resolve(__dirname, '../../.env') });
 
-const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
+const BACKEND_URL = (process.env.BACKEND_URL || 'http://core:8000').replace(/\/+$/, '');
 
 async function seedAgents() {
     const db = getMongoDB();

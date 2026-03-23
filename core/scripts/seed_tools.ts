@@ -4,11 +4,13 @@ import { AgentTool } from '../src/services/mongodb.service';
 
 dotenv.config();
 
+const BACKEND_URL = (process.env.BACKEND_URL || 'http://core:8000').replace(/\/+$/, '');
+
 const BUILT_IN_TOOLS = [
   {
     name: 'saveBasicInfo',
     description: 'Save the candidate\'s basic information (name and email).',
-    webhookUrl: '/api/webhooks/saveBasicInfo',
+    webhookUrl: `${BACKEND_URL}/api/webhooks/profile/save-basic-info`,
     parameters: {
       type: 'object',
       properties: {
@@ -22,7 +24,7 @@ const BUILT_IN_TOOLS = [
   {
     name: 'addSkill',
     description: 'Add a single technical or soft skill to the candidate\'s profile.',
-    webhookUrl: '/api/webhooks/addSkill',
+    webhookUrl: `${BACKEND_URL}/api/webhooks/profile/add-skill`,
     parameters: {
       type: 'object',
       properties: {
@@ -35,7 +37,7 @@ const BUILT_IN_TOOLS = [
   {
     name: 'addExperience',
     description: 'Add a work experience entry to the candidate\'s profile.',
-    webhookUrl: '/api/webhooks/addExperience',
+    webhookUrl: `${BACKEND_URL}/api/webhooks/profile/add-experience`,
     parameters: {
       type: 'object',
       properties: {
@@ -51,7 +53,7 @@ const BUILT_IN_TOOLS = [
   {
     name: 'addEducation',
     description: 'Add an education entry to the candidate\'s profile.',
-    webhookUrl: '/api/webhooks/addEducation',
+    webhookUrl: `${BACKEND_URL}/api/webhooks/profile/add-education`,
     parameters: {
       type: 'object',
       properties: {
@@ -67,7 +69,7 @@ const BUILT_IN_TOOLS = [
   {
     name: 'finalizeProfile',
     description: 'Finalize the candidate\'s profile once all information has been gathered.',
-    webhookUrl: '/api/webhooks/finalizeProfile',
+    webhookUrl: `${BACKEND_URL}/api/webhooks/profile/finalize`,
     parameters: {
       type: 'object',
       properties: {
@@ -79,7 +81,7 @@ const BUILT_IN_TOOLS = [
   {
     name: 'endInterview',
     description: 'End the interview and save the final score and feedback.',
-    webhookUrl: '/api/webhooks/endInterview',
+    webhookUrl: `${BACKEND_URL}/api/webhooks/interview/end`,
     parameters: {
       type: 'object',
       properties: {
@@ -106,7 +108,7 @@ const BUILT_IN_TOOLS = [
   {
     name: 'searchKnowledge',
     description: 'Search the knowledge base for specific company context or technical guidelines.',
-    webhookUrl: '/api/webhooks/knowledge-search',
+    webhookUrl: `${BACKEND_URL}/api/webhooks/knowledge-search`,
     parameters: {
       type: 'object',
       properties: {
