@@ -24,6 +24,7 @@ interface SessionProviderProps {
     existingToken?: string;
     existingUrl?: string;
     topic?: string;
+    roomName?: string;
   };
 }
 

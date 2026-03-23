@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth, requireAdminAuth } from '../middleware/auth';
 import { adminService } from '../services/admin.service';
 import { mongoDBService } from '../services/mongodb.service';
+import { livekitService } from '../services/livekit.service';
 import { activityLogger } from '../middleware/activityLogger';
 
 const router = Router();
@@ -486,6 +487,40 @@ router.post('/rooms/:roomName/invite-link', async (req, res) => {
         res.json(link);
     } catch (error) {
         console.error('[Admin] Error creating room invite link:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/admin/rooms/dispatch
+ * Dispatch a LiveKit agent worker into an existing room.
+ * Body: { roomName: string, agentName: string, metadata?: string }
+ */
+router.post('/rooms/dispatch', async (req, res) => {
+    try {
+        const { roomName, agentName, metadata } = req.body as {
+            roomName?: string;
+            agentName?: string;
+            metadata?: string;
+        };
+
+        if (!roomName || !roomName.trim()) {
+            return res.status(400).json({ error: 'roomName is required' });
+        }
+
+        if (!agentName || !agentName.trim()) {
+            return res.status(400).json({ error: 'agentName is required' });
+        }
+
+        const result = await livekitService.dispatchAgent({
+            roomName: roomName.trim(),
+            agentName: agentName.trim(),
+            ...(metadata !== undefined ? { metadata } : {}),
+        });
+
+        res.json(result);
+    } catch (error) {
+        console.error('[Admin] Error dispatching agent to room:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });

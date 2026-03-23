@@ -34,6 +34,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const agentName: string = body?.room_config?.agents?.[0]?.agent_name;
     const topic: string = body?.topic || 'general'; // Default topic if not provided
+    const requestedRoomName: string | undefined = body?.roomName;
     const requestedAgentConfigId: string | undefined = body?.agentConfigId;
     // Fallback keeps dynamic agent tools/webhooks active even if client omitted the id.
     const agentConfigId: string | undefined = requestedAgentConfigId || DEFAULT_AGENT_CONFIG_ID;
@@ -49,7 +50,9 @@ export async function POST(req: Request) {
     // Core fix: Format room name to match Python pipeline.py regex
     // <userId>-interview-<topic>[-<timestamp>]
     const safeTopic = topic.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
-    const roomName = `${participantIdentity}-interview-${safeTopic}-${Date.now()}`;
+    const roomName = requestedRoomName?.trim()
+      ? requestedRoomName.trim()
+      : `${participantIdentity}-interview-${safeTopic}-${Date.now()}`;
 
     const participantToken = await createParticipantToken(
       { identity: participantIdentity, name: participantName },

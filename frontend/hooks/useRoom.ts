@@ -3,7 +3,10 @@ import { toastAlert } from '@/components/livekit/alert-toast';
 import { Room, RoomEvent, TokenSource } from 'livekit-client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-export function useRoom(appConfig: AppConfig, options?: { existingToken?: string; existingUrl?: string; topic?: string }) {
+export function useRoom(
+  appConfig: AppConfig,
+  options?: { existingToken?: string; existingUrl?: string; topic?: string; roomName?: string }
+) {
   const aborted = useRef(false);
   const room = useMemo(() => new Room(), []);
   const [isSessionActive, setIsSessionActive] = useState(false);
@@ -57,6 +60,7 @@ export function useRoom(appConfig: AppConfig, options?: { existingToken?: string
             },
             body: JSON.stringify({
               topic: topicRef.current ?? options?.topic,
+              roomName: options?.roomName,
               agentConfigId: agentConfigIdRef.current,
               room_config: appConfig.agentName
                 ? {

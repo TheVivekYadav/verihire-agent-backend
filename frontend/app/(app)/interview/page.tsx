@@ -14,11 +14,13 @@ export default async function InterviewPage({ searchParams }: PageProps) {
   const lk_token = typeof resolvedSearchParams.lk_token === 'string' ? resolvedSearchParams.lk_token : undefined;
   const lk_server = typeof resolvedSearchParams.lk_server === 'string' ? resolvedSearchParams.lk_server : undefined;
   const topic = typeof resolvedSearchParams.topic === 'string' ? resolvedSearchParams.topic : undefined;
+  const roomName = typeof resolvedSearchParams.room === 'string' ? resolvedSearchParams.room : undefined;
 
   const options = {
     existingToken: lk_token,
     existingUrl: lk_server,
     topic,
+    roomName,
   };
 
   return <App appConfig={appConfig} options={options} />;

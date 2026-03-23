@@ -60,6 +60,7 @@ export default function RoomsPage() {
   const [inviteResult, setInviteResult] = useState<InviteResult | null>(null);
   const [copiedToken, setCopiedToken] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [copiedPublicUrl, setCopiedPublicUrl] = useState(false);
   const [participantIdentity, setParticipantIdentity] = useState('');
   const [participantName, setParticipantName] = useState('');
   const [selectedRoomInvite, setSelectedRoomInvite] = useState<string>('');
@@ -150,9 +151,9 @@ export default function RoomsPage() {
   };
 
   const generateInvite = async () => {
-    const identity = participantIdentity.trim();
-    if (!identity || !selectedRoomInvite) {
-      setError('Select a room and enter a participant identity');
+    const identity = participantIdentity.trim() || `guest-${Date.now()}`;
+    if (!selectedRoomInvite) {
+      setError('Select a room');
       return;
     }
     setInviteLoading(true);
@@ -160,7 +161,7 @@ export default function RoomsPage() {
     setError(null);
     try {
       const r = await fetch(
-        `/api/admin/rooms?roomName=${encodeURIComponent(selectedRoomInvite)}`,
+        `/api/admin/rooms/${encodeURIComponent(selectedRoomInvite)}/invite-link`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -233,6 +234,19 @@ export default function RoomsPage() {
     await navigator.clipboard.writeText(url.toString());
     setCopiedUrl(true);
     setTimeout(() => setCopiedUrl(false), 2000);
+  };
+
+  const copyPublicRoomUrl = async () => {
+    const room = selectedRoomInvite || selectedRoomDispatch;
+    if (!room) {
+      setError('Select a room first');
+      return;
+    }
+    const url = new URL('/interview', window.location.origin);
+    url.searchParams.set('room', room);
+    await navigator.clipboard.writeText(url.toString());
+    setCopiedPublicUrl(true);
+    setTimeout(() => setCopiedPublicUrl(false), 2000);
   };
 
   return (
@@ -363,6 +377,29 @@ export default function RoomsPage() {
             Create a token so a friend, observer, or evaluator can join an existing room. Share the
             token or the ready-to-use room URL.
           </p>
+
+          <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-950">
+            <p className="mb-2 text-xs font-medium text-blue-700 dark:text-blue-300">
+              One-click public join link (auto token per visitor)
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={copyPublicRoomUrl}
+                disabled={!selectedRoomInvite && !selectedRoomDispatch}
+                className="border-border bg-background text-foreground hover:bg-accent flex shrink-0 items-center gap-1 rounded border px-2 py-1.5 text-xs transition-colors disabled:opacity-50"
+              >
+                {copiedPublicUrl ? (
+                  <Check className="h-3 w-3 text-emerald-500" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                {copiedPublicUrl ? 'Copied' : 'Copy Public URL'}
+              </button>
+              <span className="text-muted-foreground text-xs">
+                Uses <span className="font-mono">/interview?room=&lt;roomName&gt;</span>
+              </span>
+            </div>
+          </div>
 
           <div className="space-y-3">
             <div>

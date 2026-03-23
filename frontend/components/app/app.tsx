@@ -12,6 +12,7 @@ interface AppProps {
     existingToken?: string;
     existingUrl?: string;
     topic?: string;
+    roomName?: string;
   };
 }
 
