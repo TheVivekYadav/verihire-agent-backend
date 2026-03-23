@@ -463,6 +463,31 @@ router.post('/rooms', async (req, res) => {
 });
 
 /**
+ * DELETE /api/admin/rooms/:roomName
+ * Destroy a LiveKit room and remove all participants.
+ */
+router.delete('/rooms/:roomName', async (req, res) => {
+    try {
+        const roomName = (req.params.roomName || '').trim();
+        if (!roomName) {
+            return res.status(400).json({ error: 'roomName is required' });
+        }
+
+        const result = await adminService.destroyRoom(roomName);
+        res.json(result);
+    } catch (error: any) {
+        const message = error?.message || '';
+        // LiveKit returns not found style errors if room does not exist
+        if (typeof message === 'string' && /not\s*found|room/i.test(message)) {
+            return res.status(404).json({ error: 'Room not found' });
+        }
+
+        console.error('[Admin] Error destroying room:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
  * POST /api/admin/rooms/:roomName/invite-link
  * Generate a 1-hour access token so an admin (or a guest) can join a live room.
  * Body: { participantIdentity: string, participantName?: string }

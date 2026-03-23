@@ -12,13 +12,13 @@
  * agent can retrieve semantically relevant context per interview type.
  */
 
-import { getMongoDB } from '../config/mongodb';
-import { getSession } from '../config/database';
-import { vectorService } from './vector.service';
-import { getClerkClient } from '../config/clerk';
-import { livekitConfig } from '../config/livekit';
-import { RoomServiceClient, AccessToken } from 'livekit-server-sdk';
+import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
 import type { Integer } from 'neo4j-driver';
+import { getClerkClient } from '../config/clerk';
+import { getSession } from '../config/database';
+import { livekitConfig } from '../config/livekit';
+import { getMongoDB } from '../config/mongodb';
+import { vectorService } from './vector.service';
 
 // ── Interfaces ─────────────────────────────────────────────────────────────────
 
@@ -91,6 +91,11 @@ export interface RoomInviteLink {
     serverUrl: string;
     roomName: string;
     expiresIn: string;
+}
+
+export interface DestroyRoomResult {
+    roomName: string;
+    destroyed: boolean;
 }
 
 // ── AdminService ───────────────────────────────────────────────────────────────
@@ -482,6 +487,24 @@ export class AdminService {
             serverUrl: livekitConfig.url,
             roomName,
             expiresIn: '1 hour',
+        };
+    }
+
+    /**
+     * Forcefully closes a room and disconnects all participants.
+     */
+    async destroyRoom(roomName: string): Promise<DestroyRoomResult> {
+        const client = new RoomServiceClient(
+            livekitConfig.url,
+            livekitConfig.apiKey,
+            livekitConfig.apiSecret
+        );
+
+        await client.deleteRoom(roomName);
+
+        return {
+            roomName,
+            destroyed: true,
         };
     }
 }

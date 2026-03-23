@@ -9,6 +9,7 @@ import {
   Plus,
   RefreshCw,
   Rocket,
+  Trash2,
   Users,
   Video,
   X,
@@ -235,6 +236,36 @@ export default function RoomsPage() {
     }
   };
 
+  const destroyRoom = async (roomName: string) => {
+    const ok = confirm(`Destroy room "${roomName}"? This will disconnect everyone immediately.`);
+    if (!ok) return;
+
+    setError(null);
+    try {
+      const r = await fetch(`/api/admin/rooms/${encodeURIComponent(roomName)}`, {
+        method: 'DELETE',
+      });
+      const data = (await r.json()) as { error?: string };
+
+      if (!r.ok || data.error) {
+        setError(data.error || 'Failed to destroy room');
+        return;
+      }
+
+      setSuccess(`Room "${roomName}" destroyed. All participants were disconnected.`);
+
+      if (selectedRoomInvite === roomName) setSelectedRoomInvite('');
+      if (selectedRoomDispatch === roomName) setSelectedRoomDispatch('');
+      if (inviteResult?.roomName === roomName) setInviteResult(null);
+      if (dispatchResult?.roomName === roomName) setDispatchResult(null);
+
+      fetchRooms();
+      setTimeout(() => setSuccess(null), 5000);
+    } catch {
+      setError('Failed to destroy room');
+    }
+  };
+
   const copyToken = async () => {
     if (!inviteResult) return;
     await navigator.clipboard.writeText(inviteResult.token);
@@ -268,6 +299,24 @@ export default function RoomsPage() {
     await navigator.clipboard.writeText(url.toString());
     setCopiedPublicUrl(true);
     setTimeout(() => setCopiedPublicUrl(false), 2000);
+  };
+
+  const copyPublicRoomUrlForRoom = async (roomName: string) => {
+    if (!isPublicJoinRoom(roomName)) {
+      setError('Public join is disabled for this room');
+      return;
+    }
+    const url = new URL('/interview', window.location.origin);
+    url.searchParams.set('room', roomName);
+    await navigator.clipboard.writeText(url.toString());
+    setSelectedRoomInvite(roomName);
+    setSelectedRoomDispatch(roomName);
+    setCopiedPublicUrl(true);
+    setSuccess(`Public join URL copied for room "${roomName}"`);
+    setTimeout(() => {
+      setCopiedPublicUrl(false);
+      setSuccess(null);
+    }, 2000);
   };
 
   return (
@@ -461,7 +510,7 @@ export default function RoomsPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-muted-foreground mb-1 block text-xs font-medium">
-                  Participant Identity *
+                  Participant Identity (optional)
                 </label>
                 <input
                   value={participantIdentity}
@@ -484,7 +533,7 @@ export default function RoomsPage() {
             </div>
             <button
               onClick={generateInvite}
-              disabled={!selectedRoomInvite || !participantIdentity.trim() || inviteLoading}
+              disabled={!selectedRoomInvite || inviteLoading}
               className="bg-primary text-primary-foreground hover:bg-primary/90 w-full rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
             >
               {inviteLoading ? 'Generating…' : 'Generate Invite Token'}
@@ -661,9 +710,6 @@ export default function RoomsPage() {
                 <Users className="h-4 w-4" />
                 {room.numParticipants} participant{room.numParticipants !== 1 ? 's' : ''}
               </div>
-              {room.metadata && (
-                <p className="text-muted-foreground mt-2 truncate text-xs">{room.metadata}</p>
-              )}
               {isPublicJoinRoom(room.name) && (
                 <p className="mt-2 inline-block rounded bg-blue-500/15 px-2 py-0.5 text-xs font-medium text-blue-300">
                   Public join enabled
@@ -673,6 +719,7 @@ export default function RoomsPage() {
                 <button
                   onClick={() => {
                     setSelectedRoomInvite(room.name);
+                    setSelectedRoomDispatch(room.name);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   className="border-border text-muted-foreground hover:bg-accent flex-1 rounded-lg border py-1.5 text-xs font-medium transition-colors"
@@ -683,12 +730,30 @@ export default function RoomsPage() {
                 <button
                   onClick={() => {
                     setSelectedRoomDispatch(room.name);
+                    setSelectedRoomInvite(room.name);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   className="border-border text-muted-foreground hover:bg-accent flex-1 rounded-lg border py-1.5 text-xs font-medium transition-colors"
                 >
                   <Bot className="mr-1 inline h-3 w-3" />
                   Dispatch
+                </button>
+                {isPublicJoinRoom(room.name) && (
+                  <button
+                    onClick={() => void copyPublicRoomUrlForRoom(room.name)}
+                    className="border-border text-muted-foreground hover:bg-accent flex-1 rounded-lg border py-1.5 text-xs font-medium transition-colors"
+                  >
+                    <Copy className="mr-1 inline h-3 w-3" />
+                    Public URL
+                  </button>
+                )}
+                <button
+                  onClick={() => void destroyRoom(room.name)}
+                  className="rounded-lg border border-red-500/30 py-1.5 text-xs font-medium text-red-400 transition-colors hover:bg-red-500/10"
+                  title="Destroy room and disconnect everyone"
+                >
+                  <Trash2 className="mr-1 inline h-3 w-3" />
+                  End
                 </button>
               </div>
             </div>
