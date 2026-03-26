@@ -80,7 +80,7 @@ export function AppHeader({ companyName, isAdmin }: AppHeaderProps) {
             <NavLink
               href="/admin"
               icon={<Shield size={14} />}
-              className="text-destructive! hover:bg-destructive/10! hover:text-destructive!"
+              className="!text-destructive hover:!bg-destructive/10 hover:!text-destructive"
             >
               Admin
             </NavLink>
@@ -122,7 +122,7 @@ export function AppHeader({ companyName, isAdmin }: AppHeaderProps) {
                 href="/admin"
                 icon={<Shield size={14} />}
                 onClick={close}
-                className="text-destructive! hover:bg-destructive/10! hover:text-destructive!"
+                className="!text-destructive hover:!bg-destructive/10 hover:!text-destructive"
               >
                 Admin
               </NavLink>

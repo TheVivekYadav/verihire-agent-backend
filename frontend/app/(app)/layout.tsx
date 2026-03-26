@@ -1,6 +1,6 @@
 import { headers } from 'next/headers';
 import { currentUser } from '@clerk/nextjs/server';
-import { AppHeader } from '@/components/app/app-header';
+import { AppLayout } from '@/components/app/app-layout';
 import { getAppConfig } from '@/lib/utils';
 
 interface LayoutProps {
@@ -14,9 +14,8 @@ export default async function Layout({ children }: LayoutProps) {
   const isAdmin = user?.publicMetadata?.role === 'admin';
 
   return (
-    <>
-      <AppHeader companyName={companyName} isAdmin={isAdmin} />
-      <main className="pt-14">{children}</main>
-    </>
+    <AppLayout companyName={companyName} isAdmin={isAdmin}>
+      {children}
+    </AppLayout>
   );
 }
