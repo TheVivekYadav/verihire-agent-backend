@@ -20,6 +20,7 @@ export interface RoomParticipantInfo {
     identity: string;
     name: string;
     metadata: string;
+    /** true when the participant is a LiveKit agent worker (kind === 4). */
     isAgent: boolean;
     joinedAt: string;
 }
@@ -182,7 +183,7 @@ export class LiveKitService {
     }
 
     /**
-     * List all (non-agent) participants currently in a room.
+     * List all participants currently in a room.
      */
     async listRoomParticipants(roomName: string): Promise<RoomParticipantInfo[]> {
         const client = this.getRoomServiceClient();
@@ -191,7 +192,9 @@ export class LiveKitService {
             identity: p.identity,
             name: p.name,
             metadata: p.metadata,
-            isAgent: p.isPublisher === false,
+            // LiveKit protocol ParticipantInfo_Kind: STANDARD=0, INGRESS=1,
+            // EGRESS=2, SIP=3, AGENT=4. Cast to access the field safely.
+            isAgent: (p as { kind?: number }).kind === 4,
             joinedAt: new Date(Number(p.joinedAt) * 1000).toISOString(),
         }));
     }

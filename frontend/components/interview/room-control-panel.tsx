@@ -1,6 +1,5 @@
 'use client';
 
-import { Button } from '@/components/livekit/button';
 import type { ParticipantRole } from '@/hooks/useRoomRole';
 import { cn } from '@/lib/utils';
 import {
@@ -8,6 +7,7 @@ import {
   useRemoteParticipants,
   useRoomContext,
 } from '@livekit/components-react';
+import { Track } from 'livekit-client';
 import {
   Crown,
   Mic,
@@ -281,6 +281,7 @@ export function RoomControlPanel({ onClose }: RoomControlPanelProps) {
 
   // ── Participant lists ────────────────────────────────────────────────────────
   const localRole = parseRole(localParticipant?.metadata);
+  const localIsMuted = !localParticipant?.isMicrophoneEnabled;
   const agentParticipants = remoteParticipants.filter((p) => p.isAgent);
   const humanParticipants = remoteParticipants.filter((p) => !p.isAgent);
 
@@ -325,7 +326,7 @@ export function RoomControlPanel({ onClose }: RoomControlPanelProps) {
           name={localParticipant?.name ?? localParticipant?.identity ?? 'You'}
           role={localRole}
           isSelf
-          isMuted={false}
+          isMuted={localIsMuted}
           actionState={{}}
           onMute={() => {}}
           onRemove={() => {}}
@@ -335,13 +336,15 @@ export function RoomControlPanel({ onClose }: RoomControlPanelProps) {
         {/* Human remote participants */}
         {humanParticipants.map((p) => {
           const role = parseRole(p.metadata);
+          const micPub = p.getTrackPublication(Track.Source.Microphone);
+          const isMuted = !micPub || micPub.isMuted;
           return (
             <ParticipantRow
               key={p.identity}
               identity={p.identity}
               name={p.name ?? p.identity}
               role={role}
-              isMuted={false}
+              isMuted={isMuted}
               actionState={actionState[p.identity] ?? {}}
               onMute={handleMute}
               onRemove={handleRemove}
@@ -351,20 +354,23 @@ export function RoomControlPanel({ onClose }: RoomControlPanelProps) {
         })}
 
         {/* Agent participants */}
-        {agentParticipants.map((p) => (
-          <ParticipantRow
-            key={p.identity}
-            identity={p.identity}
-            name={p.name ?? 'AI Interviewer'}
-            role="candidate"
-            isAgent
-            isMuted={false}
-            actionState={{}}
-            onMute={() => {}}
-            onRemove={() => {}}
-            onPromote={() => {}}
-          />
-        ))}
+        {agentParticipants.map((p) => {
+          const agentRole = parseRole(p.metadata);
+          return (
+            <ParticipantRow
+              key={p.identity}
+              identity={p.identity}
+              name={p.name ?? 'AI Interviewer'}
+              role={agentRole}
+              isAgent
+              isMuted={false}
+              actionState={{}}
+              onMute={() => {}}
+              onRemove={() => {}}
+              onPromote={() => {}}
+            />
+          );
+        })}
 
         {humanParticipants.length === 0 && agentParticipants.length === 0 && (
           <p className="text-muted-foreground py-6 text-center text-xs">
