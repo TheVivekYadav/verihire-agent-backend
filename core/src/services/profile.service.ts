@@ -51,7 +51,7 @@ export class ProfileService {
     async getProfile(userId: string) {
         const session = getSession();
         try {
-            console.log(`[Profile] Fetching profile for user: ${userId}`);
+            console.debug(`[Profile] Fetching profile for user: ${userId}`);
 
             const result = await session.run(
                 `
@@ -62,14 +62,14 @@ export class ProfileService {
             );
 
             if (result.records.length === 0) {
-                console.log(`[Profile] No profile found for user: ${userId}`);
+                console.debug(`[Profile] No profile found for user: ${userId}`);
                 return null;
             }
 
             const userNode = result.records[0].get('u');
             const profile = userNode.properties;
 
-            console.log(`[Profile] Profile found for user: ${userId}`);
+            console.debug(`[Profile] Profile found for user: ${userId}`);
             return profile;
         } catch (error) {
             console.error(`[Profile] Error fetching profile:`, error);
@@ -82,7 +82,7 @@ export class ProfileService {
     async updateProfile(userId: string, data: ProfileUpdateData) {
         const session = getSession();
         try {
-            console.log(`[Profile] Updating profile for user: ${userId}`);
+            console.debug(`[Profile] Updating profile for user: ${userId}`);
 
             await session.run(
                 `
@@ -94,7 +94,7 @@ export class ProfileService {
                 { userId, data }
             );
 
-            console.log(`[Profile] Profile updated successfully for user: ${userId}`);
+            console.debug(`[Profile] Profile updated successfully for user: ${userId}`);
             return { success: true };
         } catch (error) {
             console.error(`[Profile] Error updating profile:`, error);
@@ -107,7 +107,7 @@ export class ProfileService {
     async getProfileGraph(userId: string): Promise<ProfileGraph> {
         const session = getSession();
         try {
-            console.log(`[Profile:Graph] Fetching graph for user ${userId}`);
+            console.debug(`[Profile:Graph] Fetching graph for user ${userId}`);
 
             const result = await session.run(
                 `
@@ -118,7 +118,7 @@ export class ProfileService {
                 { userId }
             );
 
-            console.log(`[Profile:Graph] Query returned ${result.records.length} records`);
+            console.debug(`[Profile:Graph] Query returned ${result.records.length} records`);
 
             const nodes: ProfileNode[] = [];
             const links: ProfileLink[] = [];
@@ -135,7 +135,7 @@ export class ProfileService {
                     };
                     nodeMap.set(node.id, node);
                     nodes.push(node);
-                    console.log(`[Profile:Graph] User node added:`, userNode.properties);
+                    console.debug(`[Profile:Graph] User node added:`, userNode.properties);
                 }
 
                 // Add connected nodes and relationships
@@ -148,7 +148,7 @@ export class ProfileService {
                         connectedNode.properties.title ||
                         connectedNode.identity.toString();
 
-                    console.log(`[Profile:Graph] Record ${index}: Relationship ${rel.type} -> ${connectedNode.labels[0]} (id: ${nodeId})`);
+                    console.debug(`[Profile:Graph] Record ${index}: Relationship ${rel.type} -> ${connectedNode.labels[0]} (id: ${nodeId})`);
 
                     if (!nodeMap.has(nodeId)) {
                         const node: ProfileNode = {
@@ -169,7 +169,7 @@ export class ProfileService {
                 }
             });
 
-            console.log(`[Profile:Graph] Returning ${nodes.length} nodes and ${links.length} links`);
+            console.debug(`[Profile:Graph] Returning ${nodes.length} nodes and ${links.length} links`);
             return { nodes, links };
         } catch (error) {
             console.error(`[Profile] Error fetching graph:`, error);
@@ -182,7 +182,7 @@ export class ProfileService {
     async saveAgentProfile(userId: string, profileData: AgentProfileData): Promise<ProfileGraph> {
         const session = getSession();
         try {
-            console.log(`[Agent] Saving profile for user: ${userId}`, profileData);
+            console.debug(`[Agent] Saving profile for user: ${userId}`, profileData);
 
             // Create or update User node
             if (profileData.name || profileData.email) {
@@ -200,7 +200,7 @@ export class ProfileService {
                         email: profileData.email,
                     }
                 );
-                console.log(`[Agent] User node created/updated`);
+                console.debug(`[Agent] User node created/updated`);
             }
 
             // Add Skills
@@ -215,7 +215,7 @@ export class ProfileService {
                         { userId, skillName: skill }
                     );
                 }
-                console.log(`[Agent] Added ${profileData.skills.length} skills`);
+                console.debug(`[Agent] Added ${profileData.skills.length} skills`);
             }
 
             // Add Experience
@@ -242,7 +242,7 @@ export class ProfileService {
                         }
                     );
                 }
-                console.log(`[Agent] Added/Updated ${profileData.experience.length} experiences`);
+                console.debug(`[Agent] Added/Updated ${profileData.experience.length} experiences`);
             }
 
             // Add Education
@@ -269,12 +269,12 @@ export class ProfileService {
                         }
                     );
                 }
-                console.log(`[Agent] Added/Updated ${profileData.education.length} education entries`);
+                console.debug(`[Agent] Added/Updated ${profileData.education.length} education entries`);
             }
 
             // Return the updated graph
             const graph = await this.getProfileGraph(userId);
-            console.log(`[Agent] Profile saved successfully. Graph has ${graph.nodes.length} nodes`);
+            console.debug(`[Agent] Profile saved successfully. Graph has ${graph.nodes.length} nodes`);
             return graph;
         } catch (error) {
             console.error(`[Agent] Error saving profile:`, error);

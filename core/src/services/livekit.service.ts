@@ -41,7 +41,7 @@ export class LiveKitService {
             agentConfigId,
         } = params;
 
-        console.log(`[LiveKit] Generating token for user: ${userId}, room: ${roomName}`);
+        console.debug(`[LiveKit] Generating token for user: ${userId}, room: ${roomName}`);
 
         const token = new AccessToken(
             livekitConfig.apiKey,
@@ -77,7 +77,7 @@ export class LiveKitService {
 
         const jwt = await token.toJwt();
 
-        console.log(`[LiveKit] Token generated successfully for room: ${roomName}`);
+        console.debug(`[LiveKit] Token generated successfully for room: ${roomName}`);
 
         return {
             token: jwt,
@@ -94,7 +94,7 @@ export class LiveKitService {
     async dispatchAgent(params: DispatchAgentParams): Promise<{ dispatchId: string; roomName: string; agentName: string }> {
         const { roomName, agentName, metadata } = params;
 
-        console.log(`[LiveKit] Dispatching agent "${agentName}" to room: ${roomName}`);
+        console.debug(`[LiveKit] Dispatching agent "${agentName}" to room: ${roomName}`);
 
         const client = new AgentDispatchClient(
             livekitConfig.url,
@@ -104,7 +104,7 @@ export class LiveKitService {
 
         const dispatch = await client.createDispatch(roomName, agentName, { metadata });
 
-        console.log(`[LiveKit] Agent dispatched with id: ${dispatch.id}`);
+        console.debug(`[LiveKit] Agent dispatched with id: ${dispatch.id}`);
 
         return {
             dispatchId: dispatch.id,
@@ -120,7 +120,7 @@ export class LiveKitService {
     async generateInviteToken(params: InviteParticipantParams): Promise<TokenResponse> {
         const { roomName, participantIdentity, participantName } = params;
 
-        console.log(`[LiveKit] Generating invite token for participant: ${participantIdentity}, room: ${roomName}`);
+        console.debug(`[LiveKit] Generating invite token for participant: ${participantIdentity}, room: ${roomName}`);
 
         const token = new AccessToken(
             livekitConfig.apiKey,
@@ -142,7 +142,7 @@ export class LiveKitService {
 
         const jwt = await token.toJwt();
 
-        console.log(`[LiveKit] Invite token generated for room: ${roomName}`);
+        console.debug(`[LiveKit] Invite token generated for room: ${roomName}`);
 
         return {
             token: jwt,
