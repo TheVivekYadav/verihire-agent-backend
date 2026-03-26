@@ -71,11 +71,26 @@ export async function POST(req: Request) {
     }
 
     // In Next.js App Router we need to import auth dynamically or at top-level
-    const { auth } = await import('@clerk/nextjs/server');
+    const { auth, clerkClient } = await import('@clerk/nextjs/server');
     const { userId, getToken } = await auth();
 
-    let participantName = 'user';
+    let participantName = 'Participant';
     const participantIdentity = userId || `voice_assistant_user_${Math.floor(Math.random() * 10_000)}`;
+
+    // Fetch the actual user name from Clerk so the room shows real names
+    if (userId) {
+      try {
+        const clerk = await clerkClient();
+        const clerkUser = await clerk.users.getUser(userId);
+        participantName =
+          clerkUser.fullName ||
+          [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(' ') ||
+          clerkUser.username ||
+          'Participant';
+      } catch {
+        // Non-fatal – fall back to generic name
+      }
+    }
     
     // Core fix: Format room name to match Python pipeline.py regex
     // <userId>-interview-<topic>[-<timestamp>]
