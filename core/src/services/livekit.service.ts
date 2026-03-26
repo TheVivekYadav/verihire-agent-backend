@@ -1,5 +1,7 @@
-import { AccessToken, AgentDispatchClient, RoomConfiguration } from 'livekit-server-sdk';
+import { AccessToken, AgentDispatchClient, RoomConfiguration, RoomServiceClient } from 'livekit-server-sdk';
 import { livekitConfig } from '../config/livekit';
+
+export type ParticipantRole = 'candidate' | 'interviewer' | 'observer';
 
 export interface GenerateTokenParams {
     userId: string;
@@ -10,6 +12,16 @@ export interface GenerateTokenParams {
      *  worker will fetch this config at runtime and use its model settings
      *  and optional custom instructions instead of the built-in defaults. */
     agentConfigId?: string;
+    /** Room role embedded in participant metadata. Defaults to "candidate". */
+    role?: ParticipantRole;
+}
+
+export interface RoomParticipantInfo {
+    identity: string;
+    name: string;
+    metadata: string;
+    isAgent: boolean;
+    joinedAt: string;
 }
 
 export interface TokenResponse {
@@ -29,6 +41,8 @@ export interface InviteParticipantParams {
     roomName: string;
     participantIdentity: string;
     participantName: string;
+    /** Room role for the invited participant. Defaults to "candidate". */
+    role?: ParticipantRole;
 }
 
 export class LiveKitService {
@@ -39,9 +53,12 @@ export class LiveKitService {
             roomName = `${userId}-profile`,
             agentName,
             agentConfigId,
+            role = 'candidate',
         } = params;
 
         console.debug(`[LiveKit] Generating token for user: ${userId}, room: ${roomName}`);
+
+        const participantMetadata = JSON.stringify({ role });
 
         const token = new AccessToken(
             livekitConfig.apiKey,
@@ -50,6 +67,7 @@ export class LiveKitService {
                 identity: userId,
                 name: userName,
                 ttl: '15m',
+                metadata: participantMetadata,
             }
         );
 
@@ -118,9 +136,11 @@ export class LiveKitService {
      * existing room as an additional participant.
      */
     async generateInviteToken(params: InviteParticipantParams): Promise<TokenResponse> {
-        const { roomName, participantIdentity, participantName } = params;
+        const { roomName, participantIdentity, participantName, role = 'candidate' } = params;
 
         console.debug(`[LiveKit] Generating invite token for participant: ${participantIdentity}, room: ${roomName}`);
+
+        const participantMetadata = JSON.stringify({ role });
 
         const token = new AccessToken(
             livekitConfig.apiKey,
@@ -129,6 +149,7 @@ export class LiveKitService {
                 identity: participantIdentity,
                 name: participantName,
                 ttl: '15m',
+                metadata: participantMetadata,
             }
         );
 
@@ -150,6 +171,57 @@ export class LiveKitService {
             roomName,
             participantName,
         };
+    }
+
+    private getRoomServiceClient(): RoomServiceClient {
+        return new RoomServiceClient(
+            livekitConfig.url,
+            livekitConfig.apiKey,
+            livekitConfig.apiSecret,
+        );
+    }
+
+    /**
+     * List all (non-agent) participants currently in a room.
+     */
+    async listRoomParticipants(roomName: string): Promise<RoomParticipantInfo[]> {
+        const client = this.getRoomServiceClient();
+        const participants = await client.listParticipants(roomName);
+        return participants.map((p) => ({
+            identity: p.identity,
+            name: p.name,
+            metadata: p.metadata,
+            isAgent: p.isPublisher === false,
+            joinedAt: new Date(Number(p.joinedAt) * 1000).toISOString(),
+        }));
+    }
+
+    /**
+     * Remove (kick) a participant from a room.
+     */
+    async removeRoomParticipant(roomName: string, identity: string): Promise<void> {
+        const client = this.getRoomServiceClient();
+        await client.removeParticipant(roomName, identity);
+    }
+
+    /**
+     * Mute or unmute a participant by revoking/granting their canPublish permission.
+     */
+    async setParticipantMuted(roomName: string, identity: string, muted: boolean): Promise<void> {
+        const client = this.getRoomServiceClient();
+        await client.updateParticipant(roomName, identity, undefined, {
+            canPublish: !muted,
+            canSubscribe: true,
+            canPublishData: true,
+        });
+    }
+
+    /**
+     * Update a participant's in-room role by overwriting their metadata.
+     */
+    async updateParticipantRole(roomName: string, identity: string, role: ParticipantRole): Promise<void> {
+        const client = this.getRoomServiceClient();
+        await client.updateParticipant(roomName, identity, JSON.stringify({ role }));
     }
 }
 

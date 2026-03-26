@@ -76,6 +76,22 @@ export async function POST(req: Request) {
 
     let participantName = 'user';
     const participantIdentity = userId || `voice_assistant_user_${Math.floor(Math.random() * 10_000)}`;
+
+    // Determine room role: admins join as interviewer, everyone else as candidate
+    let participantRole: 'candidate' | 'interviewer' = 'candidate';
+    if (userId) {
+      try {
+        const { clerkClient } = await import('@clerk/nextjs/server');
+        const client = await clerkClient();
+        const clerkUser = await client.users.getUser(userId);
+        if (clerkUser.publicMetadata?.role === 'admin') {
+          participantRole = 'interviewer';
+        }
+      } catch {
+        // Non-critical: fall back to candidate role
+      }
+    }
+    const participantMetadata = JSON.stringify({ role: participantRole });
     
     // Core fix: Format room name to match Python pipeline.py regex
     // <userId>-interview-<topic>[-<timestamp>]
@@ -90,7 +106,7 @@ export async function POST(req: Request) {
     // New self-started interview sessions are credit-gated via backend.
     if (requestedRoomName?.trim()) {
       participantToken = await createParticipantToken(
-        { identity: participantIdentity, name: participantName },
+        { identity: participantIdentity, name: participantName, metadata: participantMetadata },
         roomName,
         undefined,
         undefined
