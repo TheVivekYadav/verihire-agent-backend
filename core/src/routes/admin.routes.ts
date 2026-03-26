@@ -333,17 +333,23 @@ router.delete('/knowledge-base/:id', async (req, res) => {
  * Search knowledge base entries for a given interview type and query.
  * Query params: interviewTypeId (required), q (required), topK (optional)
  */
-// TODO: 
-// router.get('/knowledge-base/search', async (req, res) => {
-//     try {
-//         const interviewTypeId = (req.query.interviewTypeId as string | undefined)?.trim();
-//         const query = (req.query.q as string | undefined)?.trim();
+router.get('/knowledge-base/search', async (req, res) => {
+    try {
+        const interviewTypeId = (req.query.interviewTypeId as string | undefined)?.trim();
+        const query = (req.query.q as string | undefined)?.trim();
 
-//         if (!interviewTypeId || !query) {
-//             return res.status(400).json({ error: 'interviewTypeId and q are required' });
-//         }
+        if (!interviewTypeId || !query) {
+            return res.status(400).json({ error: 'interviewTypeId and q are required' });
+        }
 
-//         const topK = Math.min(Math.max(Number(req.query.topK) || 5, 1), 20);
+        const topK = Math.min(Math.max(Number(req.query.topK) || 5, 1), 20);
+        const results = await adminService.searchKnowledgeBase(interviewTypeId, query, topK);
+        res.json({ results });
+    } catch (error) {
+        console.error('[Admin] Error searching knowledge base:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
 
 // ── Interview Visibility ──────────────────────────────────────────────────────
 

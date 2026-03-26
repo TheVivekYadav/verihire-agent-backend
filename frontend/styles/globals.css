@@ -122,6 +122,76 @@
   }
 }
 
+/* ─── Peach theme (warm light) ───────────────────────────────────────────── */
+[data-theme='peach'] {
+  --background: oklch(0.99 0.012 55);
+  --foreground: oklch(0.18 0.025 30);
+  --card: oklch(1 0.006 50);
+  --card-foreground: oklch(0.18 0.025 30);
+  --popover: oklch(1 0.006 50);
+  --popover-foreground: oklch(0.18 0.025 30);
+  --primary: oklch(0.5 0.2 22);
+  --primary-foreground: oklch(0.98 0.005 50);
+  --secondary: oklch(0.95 0.025 48);
+  --secondary-foreground: oklch(0.28 0.04 30);
+  --muted: oklch(0.94 0.02 48);
+  --muted-foreground: oklch(0.52 0.04 35);
+  --accent: oklch(0.91 0.04 42);
+  --accent-foreground: oklch(0.28 0.05 30);
+  --destructive: oklch(0.55 0.22 25);
+  --border: oklch(0.87 0.035 48);
+  --input: oklch(0.87 0.035 48);
+  --ring: oklch(0.5 0.15 28);
+  --chart-1: oklch(0.5 0.2 22);
+  --chart-2: oklch(0.55 0.17 38);
+  --chart-3: oklch(0.62 0.13 55);
+  --chart-4: oklch(0.67 0.1 70);
+  --chart-5: oklch(0.45 0.19 10);
+  --sidebar: oklch(0.97 0.015 50);
+  --sidebar-foreground: oklch(0.22 0.03 30);
+  --sidebar-primary: oklch(0.5 0.2 22);
+  --sidebar-primary-foreground: oklch(0.98 0.005 50);
+  --sidebar-accent: oklch(0.91 0.04 42);
+  --sidebar-accent-foreground: oklch(0.28 0.05 30);
+  --sidebar-border: oklch(0.87 0.035 48);
+  --sidebar-ring: oklch(0.5 0.15 28);
+}
+
+/* ─── Emerald theme (dark green — pairs with .dark class) ────────────────── */
+[data-theme='emerald'] {
+  --background: oklch(0.13 0.02 158);
+  --foreground: oklch(0.92 0.014 155);
+  --card: oklch(0.18 0.022 158);
+  --card-foreground: oklch(0.92 0.014 155);
+  --popover: oklch(0.21 0.022 158);
+  --popover-foreground: oklch(0.92 0.014 155);
+  --primary: oklch(0.62 0.19 160);
+  --primary-foreground: oklch(0.1 0.01 160);
+  --secondary: oklch(0.22 0.028 158);
+  --secondary-foreground: oklch(0.88 0.012 155);
+  --muted: oklch(0.21 0.022 158);
+  --muted-foreground: oklch(0.62 0.04 158);
+  --accent: oklch(0.27 0.034 158);
+  --accent-foreground: oklch(0.92 0.014 155);
+  --destructive: oklch(0.65 0.22 25);
+  --border: oklch(0.3 0.04 158 / 70%);
+  --input: oklch(0.3 0.04 158 / 70%);
+  --ring: oklch(0.62 0.19 160);
+  --chart-1: oklch(0.62 0.19 160);
+  --chart-2: oklch(0.68 0.14 185);
+  --chart-3: oklch(0.57 0.18 143);
+  --chart-4: oklch(0.73 0.1 200);
+  --chart-5: oklch(0.52 0.2 170);
+  --sidebar: oklch(0.15 0.022 158);
+  --sidebar-foreground: oklch(0.92 0.014 155);
+  --sidebar-primary: oklch(0.62 0.19 160);
+  --sidebar-primary-foreground: oklch(0.1 0.01 160);
+  --sidebar-accent: oklch(0.25 0.032 158);
+  --sidebar-accent-foreground: oklch(0.92 0.014 155);
+  --sidebar-border: oklch(0.3 0.04 158 / 70%);
+  --sidebar-ring: oklch(0.62 0.19 160);
+}
+
 @layer utils {
   .animate-text-shimmer {
     animation-delay: 0.5s;

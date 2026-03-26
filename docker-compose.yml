@@ -149,5 +149,4 @@ volumes:
 # network sharing
 networks:
   default:
-    external: true
-    name: verihire-agent-backend_default
+    driver: bridge
