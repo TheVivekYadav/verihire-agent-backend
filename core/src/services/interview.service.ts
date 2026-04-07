@@ -7,6 +7,7 @@ export interface InterviewResultData {
     score?: number;
     summary?: string;
     details?: Record<string, unknown>;
+    startedAt?: Date;
 }
 
 export class InterviewService {
@@ -60,7 +61,7 @@ export class InterviewService {
                     rating: d.rating ?? 0,
                     feedback: d.feedback ?? '',
                 })),
-                startedAt: now,
+                startedAt: data.startedAt ?? now,
                 endedAt: now,
             });
 

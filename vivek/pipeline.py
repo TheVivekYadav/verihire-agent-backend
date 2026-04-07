@@ -104,6 +104,7 @@ def build_session(
     vad: Any,
     agent_config: Optional[dict] = None,
     interview_type_id: Optional[str] = None,
+    agent_role: str = "primary",
 ) -> Tuple[AgentSession, object]:
     """Build the ``(session, agent)`` pair for the given room.
 
@@ -122,6 +123,9 @@ def build_session(
         Optional MongoDB InterviewType ``id`` string.  When provided the
         agent's on-enter webhook will forward it so the backend can inject
         the correct knowledge base entries into the session context.
+    agent_role:
+        ``"primary"`` (default) or ``"secondary"``.  Secondary agents wait
+        for a ``floor_cede`` data-channel message before speaking.
 
     The caller is responsible for calling ``session.start()``.
     """
@@ -135,11 +139,12 @@ def build_session(
     interview_type_id: Optional[str] = (agent_config or {}).get("interviewTypeId")
 
     logger.info(
-        "Creating GenericAgent for user=%s topic=%s llm=%s interviewTypeId=%s",
+        "Creating GenericAgent for user=%s topic=%s llm=%s interviewTypeId=%s role=%s",
         room_info.user_id,
         room_info.topic,
         llm_model,
         interview_type_id,
+        agent_role,
     )
 
     session = AgentSession[dict](
@@ -149,7 +154,7 @@ def build_session(
         tts=openai.TTS(voice=tts_voice),
         userdata={},
     )
-    
+
     agent = GenericAgent(
         user_id=room_info.user_id,
         session_id=str(id(session)),
@@ -158,6 +163,7 @@ def build_session(
         tools_config=tools_config,
         on_enter_webhook=on_enter_webhook,
         interview_type_id=interview_type_id,
+        agent_role=agent_role,
     )
 
     return session, agent

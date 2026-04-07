@@ -6,6 +6,21 @@ dotenv.config();
 
 const BACKEND_URL = (process.env.BACKEND_URL || 'http://core:8000').replace(/\/+$/, '');
 
+const INJECTED_PARAMS = ['userId', 'sessionId', 'topic', 'interviewTypeId'] as const;
+
+/**
+ * Strip parameters that the Python agent injects automatically (userId, sessionId, topic,
+ * interviewTypeId) from a tool's `required` array.  The LLM should never be asked to
+ * supply these fields — it doesn't know them and the model will get confused.
+ */
+function stripInjectedRequired(parameters: Record<string, unknown>): Record<string, unknown> {
+  if (!parameters || typeof parameters !== 'object') return parameters;
+  const required = (parameters as any).required;
+  if (!Array.isArray(required)) return parameters;
+  const cleaned = required.filter((f: string) => !INJECTED_PARAMS.includes(f as any));
+  return { ...parameters, required: cleaned };
+}
+
 const BUILT_IN_TOOLS = [
   {
     name: 'saveBasicInfo',
@@ -14,11 +29,10 @@ const BUILT_IN_TOOLS = [
     parameters: {
       type: 'object',
       properties: {
-        userId: { type: 'string' },
-        name: { type: 'string' },
-        email: { type: 'string' }
+        name: { type: 'string', description: 'Full name of the candidate' },
+        email: { type: 'string', description: 'Email address of the candidate' }
       },
-      required: ['userId', 'name', 'email']
+      required: ['name', 'email']
     }
   },
   {
@@ -28,10 +42,9 @@ const BUILT_IN_TOOLS = [
     parameters: {
       type: 'object',
       properties: {
-        userId: { type: 'string' },
-        skill: { type: 'string' }
+        skill: { type: 'string', description: 'Skill name (e.g. "Python", "React")' }
       },
-      required: ['userId', 'skill']
+      required: ['skill']
     }
   },
   {
@@ -41,13 +54,12 @@ const BUILT_IN_TOOLS = [
     parameters: {
       type: 'object',
       properties: {
-        userId: { type: 'string' },
-        company: { type: 'string' },
-        role: { type: 'string' },
-        duration: { type: 'string' },
-        description: { type: 'string' }
+        company: { type: 'string', description: 'Company name' },
+        role: { type: 'string', description: 'Job title or role' },
+        duration: { type: 'string', description: 'Employment duration (e.g. "2 years")' },
+        description: { type: 'string', description: 'Brief description of responsibilities' }
       },
-      required: ['userId', 'company', 'role']
+      required: ['company', 'role']
     }
   },
   {
@@ -57,67 +69,60 @@ const BUILT_IN_TOOLS = [
     parameters: {
       type: 'object',
       properties: {
-        userId: { type: 'string' },
-        institution: { type: 'string' },
-        degree: { type: 'string' },
-        field: { type: 'string' },
-        year: { type: 'string' }
+        institution: { type: 'string', description: 'School or university name' },
+        degree: { type: 'string', description: 'Degree type (e.g. "Bachelor\'s")' },
+        field: { type: 'string', description: 'Field of study' },
+        year: { type: 'string', description: 'Graduation year' }
       },
-      required: ['userId', 'institution', 'degree']
+      required: ['institution', 'degree']
     }
   },
   {
     name: 'finalizeProfile',
-    description: 'Finalize the candidate\'s profile once all information has been gathered.',
+    description: 'Finalize the candidate\'s profile once all information has been gathered. Call this after you have collected name, email, skills, experience and education.',
     webhookUrl: `${BACKEND_URL}/api/webhooks/profile/finalize`,
     parameters: {
       type: 'object',
-      properties: {
-        userId: { type: 'string' }
-      },
-      required: ['userId']
+      properties: {}
     }
   },
   {
     name: 'endInterview',
-    description: 'End the interview and save the final score and feedback.',
+    description: 'End the interview, save the final score and feedback, and say goodbye to the candidate. You MUST call this tool when: the candidate asks to be scored, the candidate says "end the interview", or you have asked all planned questions. Provide a score from 0-100, a written summary, and the list of questions asked with answers and per-question ratings.',
     webhookUrl: `${BACKEND_URL}/api/webhooks/interview/end`,
     parameters: {
       type: 'object',
       properties: {
-        userId: { type: 'string' },
-        topic: { type: 'string' },
-        score: { type: 'number', description: 'Score from 0 to 100' },
-        summary: { type: 'string' },
+        score: { type: 'number', description: 'Overall score from 0 to 100' },
+        summary: { type: 'string', description: 'Written feedback summary for the candidate' },
         questions_asked: {
           type: 'array',
+          description: 'All questions asked during the interview with answers and ratings',
           items: {
             type: 'object',
             properties: {
               question: { type: 'string' },
               answer: { type: 'string' },
-              rating: { type: 'number' },
+              rating: { type: 'number', description: 'Per-question rating 1-10' },
               feedback: { type: 'string' }
-            }
+            },
+            required: ['question', 'answer', 'rating', 'feedback']
           }
         }
       },
-      required: ['userId', 'topic', 'score', 'summary']
+      required: ['score', 'summary', 'questions_asked']
     }
   },
   {
     name: 'searchKnowledge',
-    description: 'Search the knowledge base for specific company context or technical guidelines.',
+    description: 'Search the knowledge base for specific company context or technical guidelines relevant to the interview.',
     webhookUrl: `${BACKEND_URL}/api/webhooks/knowledge-search`,
     parameters: {
       type: 'object',
       properties: {
-        userId: { type: 'string' },
-        sessionId: { type: 'string' },
-        interviewTypeId: { type: 'string' },
-        query: { type: 'string' }
+        query: { type: 'string', description: 'Search query to find relevant knowledge base entries' }
       },
-      required: ['userId', 'sessionId', 'interviewTypeId', 'query']
+      required: ['query']
     }
   }
 ];

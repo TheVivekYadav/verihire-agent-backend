@@ -3,6 +3,7 @@
 import type { AppConfig } from '@/app-config';
 import { PreConnectMessage } from '@/components/app/preconnect-message';
 import { useSession } from '@/components/app/session-provider';
+import { ToolActivityPanel } from '@/components/app/tool-activity-panel';
 import {
   AgentControlBar,
   type ControlBarControls,
@@ -21,15 +22,20 @@ import {
 } from '@livekit/components-react';
 import { useUser } from '@clerk/nextjs';
 import { AnimatePresence, motion } from 'motion/react';
+import { RoomEvent } from 'livekit-client';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { MicOffIcon, MicIcon, UserXIcon, ShieldIcon } from 'lucide-react';
+import { MicOffIcon, MicIcon, UserXIcon, ShieldIcon, Users, CheckCircle2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 const IN_DEVELOPMENT = process.env.NODE_ENV !== 'production';
 
 /** How long the "Agent has joined" toast is shown (ms). */
 const JOINED_NOTICE_DURATION_MS = 4_000;
+/** How long to show the "Interview complete" overlay before redirecting (ms). */
+const INTERVIEW_ENDED_REDIRECT_MS = 4_000;
 
-function agentStateLabel(state: AgentState | undefined): string {
+function agentStateLabel(state: AgentState | undefined, isWaiting?: boolean): string {
+  if (isWaiting) return 'Waiting for turn…';
   switch (state) {
     case 'speaking':
       return 'Speaking…';
@@ -44,6 +50,14 @@ function agentStateLabel(state: AgentState | undefined): string {
     default:
       return 'Ready';
   }
+}
+
+function sessionModeLabel(agentCount: number, humanCount: number): string {
+  if (agentCount >= 2) return 'Panel Interview';
+  if (humanCount >= 2) return 'Panel Interview';
+  if (humanCount === 1 && agentCount === 1) return '1-on-1 Interview';
+  if (humanCount > 1) return 'Observed Interview';
+  return '1-on-1 Interview';
 }
 
 /** Derive initials from a name string for the avatar fallback. */
@@ -64,6 +78,7 @@ function ParticipantTile({
   isMicOn,
   isSpeaking = false,
   isAgent = false,
+  isWaiting = false,
   agentState,
   agentAudioTrack,
   identity,
@@ -73,6 +88,7 @@ function ParticipantTile({
   isMicOn?: boolean;
   isSpeaking?: boolean;
   isAgent?: boolean;
+  isWaiting?: boolean;
   agentState?: AgentState;
   agentAudioTrack?: Parameters<typeof BarVisualizer>[0]['trackRef'];
   identity: string;
@@ -83,7 +99,8 @@ function ParticipantTile({
         'relative flex flex-col items-center justify-center gap-3 rounded-2xl border p-6 transition-all duration-300',
         'bg-card border-border',
         isSpeaking && !isAgent && 'border-primary/60 shadow-primary/10 shadow-md',
-        isAgent && agentState === 'speaking' && 'border-primary/60 shadow-primary/10 shadow-lg',
+        isAgent && agentState === 'speaking' && !isWaiting && 'border-primary/60 shadow-primary/10 shadow-lg',
+        isWaiting && 'opacity-50',
       )}
     >
       {/* Avatar */}
@@ -165,15 +182,31 @@ export const SessionView = ({
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
   const room = useRoomContext();
   const { user } = useUser();
+  const router = useRouter();
 
   const isAdmin = user?.publicMetadata?.role === 'admin';
-  const agentJoined = remoteParticipants.some((p) => p.isAgent);
+
+  // Separate agents from human participants
+  const agentParticipants = remoteParticipants.filter((p) => p.isAgent);
   const humanParticipants = remoteParticipants.filter((p) => !p.isAgent);
-  const participantCount = 1 + humanParticipants.length + (agentJoined ? 1 : 0);
+  const agentJoined = agentParticipants.length > 0;
+  const participantCount = 1 + humanParticipants.length + agentParticipants.length;
+  const totalRemote = humanParticipants.length + agentParticipants.length;
+
   const [showJoinedNotice, setShowJoinedNotice] = useState(false);
   const prevAgentJoined = useRef(false);
   const [adminPanelOpen, setAdminPanelOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Secondary agents that are "waiting for floor"
+  const [waitingAgentIdentities, setWaitingAgentIdentities] = useState<Set<string>>(new Set());
+
+  // Interview-ended overlay
+  const [interviewEnded, setInterviewEnded] = useState(false);
+
+  // Panel-ready banner: show once all expected participants have joined (2+)
+  const [showPanelReady, setShowPanelReady] = useState(false);
+  const prevTotalRemote = useRef(0);
 
   // Get current room name from the LiveKit Room context
   const roomName = room?.name ?? '';
@@ -189,6 +222,58 @@ export const SessionView = ({
       prevAgentJoined.current = false;
     }
   }, [agentJoined]);
+
+  // Panel-ready banner: trigger when a second remote participant joins
+  useEffect(() => {
+    if (totalRemote >= 2 && prevTotalRemote.current < 2) {
+      setShowPanelReady(true);
+      const timer = setTimeout(() => setShowPanelReady(false), 4_000);
+      return () => clearTimeout(timer);
+    }
+    prevTotalRemote.current = totalRemote;
+  }, [totalRemote]);
+
+  // Data-channel listener for tool events and interview_ended
+  useEffect(() => {
+    if (!room) return;
+
+    const handleData = (payload: Uint8Array) => {
+      try {
+        const msg = JSON.parse(new TextDecoder().decode(payload)) as Record<string, unknown>;
+        const type = msg.type as string | undefined;
+
+        if (type === 'interview_ended') {
+          setInterviewEnded(true);
+          setTimeout(() => router.push('/history'), INTERVIEW_ENDED_REDIRECT_MS);
+        }
+
+        if (type === 'agent_ready' && msg.role === 'secondary') {
+          const identity = String(msg.identity ?? '');
+          if (identity) {
+            setWaitingAgentIdentities((prev) => new Set([...prev, identity]));
+          }
+        }
+
+        if (type === 'floor_taken') {
+          const identity = String(msg.by ?? '');
+          if (identity) {
+            setWaitingAgentIdentities((prev) => {
+              const next = new Set(prev);
+              next.delete(identity);
+              return next;
+            });
+          }
+        }
+      } catch {
+        // Ignore non-JSON / unrelated messages
+      }
+    };
+
+    room.on(RoomEvent.DataReceived, handleData);
+    return () => {
+      room.off(RoomEvent.DataReceived, handleData);
+    };
+  }, [room, router]);
 
   const controls: ControlBarControls = {
     leave: true,
@@ -252,12 +337,32 @@ export const SessionView = ({
   );
 
   const localName = localParticipant?.name || localParticipant?.identity || 'You';
+  const modeLabel = sessionModeLabel(agentParticipants.length, humanParticipants.length);
 
   return (
     <section
       className="bg-background relative z-10 flex h-full w-full flex-col overflow-hidden"
       {...props}
     >
+      {/* Interview-ended full-screen overlay */}
+      <AnimatePresence>
+        {interviewEnded && (
+          <motion.div
+            key="interview-ended"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-background/95 backdrop-blur-sm"
+          >
+            <CheckCircle2 className="h-16 w-16 text-green-500" />
+            <h2 className="text-foreground text-2xl font-bold">Interview Complete!</h2>
+            <p className="text-muted-foreground text-center text-sm">
+              Your results have been saved. Redirecting to your interview history…
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Agent-joined toast */}
       <AnimatePresence>
         {showJoinedNotice && (
@@ -270,6 +375,23 @@ export const SessionView = ({
             className="absolute top-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-green-500 px-6 py-2 text-sm font-semibold text-white shadow-xl"
           >
             🎙️ AI Interviewer has joined
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Panel-ready banner */}
+      <AnimatePresence>
+        {showPanelReady && (
+          <motion.div
+            key="panel-ready"
+            initial={{ opacity: 0, y: -48 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -48 }}
+            transition={{ duration: 0.35 }}
+            className="absolute top-16 left-1/2 z-50 -translate-x-1/2 flex items-center gap-2 rounded-full bg-blue-600 px-6 py-2 text-sm font-semibold text-white shadow-xl"
+          >
+            <Users className="h-4 w-4" />
+            Panel is ready — you may begin
           </motion.div>
         )}
       </AnimatePresence>
@@ -300,7 +422,7 @@ export const SessionView = ({
           <div>
             <p className="text-foreground text-sm font-semibold leading-tight">VeriHire Interview</p>
             <p className="text-muted-foreground text-xs leading-tight">
-              {participantCount} participant{participantCount !== 1 ? 's' : ''}
+              {modeLabel} · {participantCount} participant{participantCount !== 1 ? 's' : ''}
             </p>
           </div>
         </div>
@@ -356,90 +478,179 @@ export const SessionView = ({
               Participants
             </p>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {/* Local participant (interviewee) */}
-              <div className="group">
-                <ParticipantTile
-                  identity={localParticipant?.identity ?? 'you'}
-                  name={localName}
-                  label={isMicrophoneEnabled ? 'Microphone on' : 'Microphone off'}
-                  isMicOn={isMicrophoneEnabled}
-                />
-              </div>
-
-              {/* Remote human participants */}
-              {humanParticipants.map((p) => {
-                const audioPublication = Array.from(p.trackPublications.values()).find(
-                  (t) => t.kind === 'audio',
-                );
-                return (
-                  <div key={p.identity} className="group relative">
+            {/* Spotlight layout when 3+ participants, otherwise standard grid */}
+            {participantCount >= 3 ? (
+              <div className="flex flex-col gap-4">
+                {/* The currently speaking participant gets the large spotlight tile */}
+                <div className="grid grid-cols-1 gap-4">
+                  {/* Local participant (interviewee) */}
+                  <div className="group">
                     <ParticipantTile
-                      identity={p.identity}
-                      name={p.name || p.identity}
-                      label="Interviewer"
-                      isMicOn={!audioPublication?.isMuted}
+                      identity={localParticipant?.identity ?? 'you'}
+                      name={localName}
+                      label="Candidate"
+                      isMicOn={isMicrophoneEnabled}
                     />
-                    {/* Admin hover overlay – shown on tile hover when admin */}
-                    {isAdmin && (
-                      <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                        <button
-                          onClick={() => handleMuteParticipant(p.identity)}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-yellow-500/20 text-yellow-500 hover:bg-yellow-500/30 transition-colors"
-                          title={audioPublication?.isMuted ? 'Unmute' : 'Mute'}
-                        >
-                          {audioPublication?.isMuted ? (
-                            <MicIcon className="h-3.5 w-3.5" />
-                          ) : (
-                            <MicOffIcon className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                        <button
-                          onClick={() => handleKickParticipant(p.identity)}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-500/20 text-red-500 hover:bg-red-500/30 transition-colors"
-                          title="Remove participant"
-                        >
-                          <UserXIcon className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )}
                   </div>
-                );
-              })}
-            </div>
+                </div>
+                {/* Secondary participants row */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {humanParticipants.map((p) => {
+                    const audioPublication = Array.from(p.trackPublications.values()).find(
+                      (t) => t.kind === 'audio',
+                    );
+                    const isAdminObserver = p.identity.startsWith('admin-');
+                    return (
+                      <div key={p.identity} className="group relative">
+                        <ParticipantTile
+                          identity={p.identity}
+                          name={p.name || p.identity}
+                          label={isAdminObserver ? 'Admin Observer' : 'Interviewer'}
+                          isMicOn={!audioPublication?.isMuted}
+                        />
+                        {isAdmin && (
+                          <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                            <button
+                              onClick={() => handleMuteParticipant(p.identity)}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg bg-yellow-500/20 text-yellow-500 hover:bg-yellow-500/30 transition-colors"
+                              title={audioPublication?.isMuted ? 'Unmute' : 'Mute'}
+                            >
+                              {audioPublication?.isMuted ? (
+                                <MicIcon className="h-3.5 w-3.5" />
+                              ) : (
+                                <MicOffIcon className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                            <button
+                              onClick={() => handleKickParticipant(p.identity)}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-500/20 text-red-500 hover:bg-red-500/30 transition-colors"
+                              title="Remove participant"
+                            >
+                              <UserXIcon className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {agentParticipants.map((p, idx) => {
+                    const isWaiting = waitingAgentIdentities.has(p.identity);
+                    return (
+                      <div key={p.identity} className="flex flex-col gap-1">
+                        <ParticipantTile
+                          identity={p.identity}
+                          name={p.name || `AI Interviewer ${agentParticipants.length > 1 ? idx + 1 : ''}`}
+                          label={agentStateLabel(agentState, isWaiting)}
+                          isAgent
+                          isWaiting={isWaiting}
+                          agentState={isWaiting ? undefined : agentState}
+                          agentAudioTrack={agentAudioTrack}
+                          isSpeaking={agentState === 'speaking'}
+                        />
+                        <ToolActivityPanel compact />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {/* Local participant (interviewee) */}
+                <div className="group">
+                  <ParticipantTile
+                    identity={localParticipant?.identity ?? 'you'}
+                    name={localName}
+                    label="Candidate"
+                    isMicOn={isMicrophoneEnabled}
+                  />
+                </div>
+
+                {/* Remote human participants */}
+                {humanParticipants.map((p) => {
+                  const audioPublication = Array.from(p.trackPublications.values()).find(
+                    (t) => t.kind === 'audio',
+                  );
+                  const isAdminObserver = p.identity.startsWith('admin-');
+                  return (
+                    <div key={p.identity} className="group relative">
+                      <ParticipantTile
+                        identity={p.identity}
+                        name={p.name || p.identity}
+                        label={isAdminObserver ? 'Admin Observer' : 'Interviewer'}
+                        isMicOn={!audioPublication?.isMuted}
+                      />
+                      {/* Admin hover overlay */}
+                      {isAdmin && (
+                        <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                          <button
+                            onClick={() => handleMuteParticipant(p.identity)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-yellow-500/20 text-yellow-500 hover:bg-yellow-500/30 transition-colors"
+                            title={audioPublication?.isMuted ? 'Unmute' : 'Mute'}
+                          >
+                            {audioPublication?.isMuted ? (
+                              <MicIcon className="h-3.5 w-3.5" />
+                            ) : (
+                              <MicOffIcon className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                          <button
+                            onClick={() => handleKickParticipant(p.identity)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-500/20 text-red-500 hover:bg-red-500/30 transition-colors"
+                            title="Remove participant"
+                          >
+                            <UserXIcon className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* AI Interviewer panel */}
-          <div>
-            <p className="text-muted-foreground mb-3 text-xs font-semibold uppercase tracking-wider">
-              AI Interviewer
-            </p>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {agentJoined ? (
-                <ParticipantTile
-                  identity="agent"
-                  name="AI Interviewer"
-                  label={agentStateLabel(agentState)}
-                  isAgent
-                  agentState={agentState}
-                  agentAudioTrack={agentAudioTrack}
-                  isSpeaking={agentState === 'speaking'}
-                />
-              ) : (
-                <div className="border-border bg-card flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed p-6 opacity-50">
-                  <div className="bg-muted flex h-20 w-20 items-center justify-center rounded-full text-4xl">
-                    🤖
+          {participantCount < 3 && (
+            <div>
+              <p className="text-muted-foreground mb-3 text-xs font-semibold uppercase tracking-wider">
+                AI Interviewer
+              </p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {agentJoined ? (
+                  agentParticipants.map((p, idx) => {
+                    const isWaiting = waitingAgentIdentities.has(p.identity);
+                    return (
+                      <div key={p.identity} className="flex flex-col gap-2">
+                        <ParticipantTile
+                          identity={p.identity}
+                          name={p.name || `AI Interviewer ${agentParticipants.length > 1 ? idx + 1 : ''}`}
+                          label={agentStateLabel(agentState, isWaiting)}
+                          isAgent
+                          isWaiting={isWaiting}
+                          agentState={isWaiting ? undefined : agentState}
+                          agentAudioTrack={agentAudioTrack}
+                          isSpeaking={!isWaiting && agentState === 'speaking'}
+                        />
+                        <ToolActivityPanel compact />
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="border-border bg-card flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed p-6 opacity-50">
+                    <div className="bg-muted flex h-20 w-20 items-center justify-center rounded-full text-4xl">
+                      🤖
+                    </div>
+                    <div className="text-center">
+                      <p className="text-foreground text-sm font-semibold">AI Interviewer</p>
+                      <p className="text-muted-foreground text-xs">
+                        {isRoomJoinMode ? 'No agent in this room' : 'Joining session…'}
+                      </p>
+                    </div>
                   </div>
-                  <div className="text-center">
-                    <p className="text-foreground text-sm font-semibold">AI Interviewer</p>
-                    <p className="text-muted-foreground text-xs">
-                      {isRoomJoinMode ? 'No agent in this room' : 'Joining session…'}
-                    </p>
-                  </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* ── Admin Panel (right sidebar) ─────────────────────────────── */}
@@ -448,7 +659,7 @@ export const SessionView = ({
             <motion.aside
               key="admin-panel"
               initial={{ width: 0, opacity: 0 }}
-              animate={{ width: 280, opacity: 1 }}
+              animate={{ width: 300, opacity: 1 }}
               exit={{ width: 0, opacity: 0 }}
               transition={{ duration: 0.25 }}
               className="border-border bg-card hidden shrink-0 overflow-hidden border-l md:flex md:flex-col"
@@ -471,7 +682,7 @@ export const SessionView = ({
                     </div>
                     <div className="min-w-0">
                       <p className="text-foreground truncate text-xs font-medium">{localName}</p>
-                      <p className="text-muted-foreground text-xs">You</p>
+                      <p className="text-muted-foreground text-xs">You (Admin)</p>
                     </div>
                   </div>
                   <div className={cn('h-2 w-2 rounded-full shrink-0', isMicrophoneEnabled ? 'bg-green-500' : 'bg-red-400')} />
@@ -483,6 +694,7 @@ export const SessionView = ({
                     (t) => t.kind === 'audio',
                   );
                   const micOn = !audioPublication?.isMuted;
+                  const isAdminObserver = p.identity.startsWith('admin-');
                   return (
                     <div key={p.identity} className="flex items-center justify-between rounded-lg bg-secondary/50 px-3 py-2">
                       <div className="flex min-w-0 items-center gap-2">
@@ -491,7 +703,7 @@ export const SessionView = ({
                         </div>
                         <div className="min-w-0">
                           <p className="text-foreground truncate text-xs font-medium">{p.name || p.identity}</p>
-                          <p className="text-muted-foreground text-xs">Interviewer</p>
+                          <p className="text-muted-foreground text-xs">{isAdminObserver ? 'Admin Observer' : 'Interviewer'}</p>
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
@@ -519,19 +731,31 @@ export const SessionView = ({
                   );
                 })}
 
-                {/* AI agent row */}
-                {agentJoined && (
-                  <div className="flex items-center justify-between rounded-lg bg-secondary/50 px-3 py-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <div className="from-primary to-primary/60 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-xs text-white">
-                        AI
+                {/* AI agent rows */}
+                {agentParticipants.map((p, idx) => {
+                  const isWaiting = waitingAgentIdentities.has(p.identity);
+                  return (
+                    <div key={p.identity} className="flex items-center justify-between rounded-lg bg-secondary/50 px-3 py-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="from-primary to-primary/60 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-xs text-white">
+                          AI
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-foreground truncate text-xs font-medium">
+                            {p.name || `AI Interviewer${agentParticipants.length > 1 ? ` ${idx + 1}` : ''}`}
+                          </p>
+                          <p className="text-muted-foreground text-xs">{agentStateLabel(agentState, isWaiting)}</p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-foreground truncate text-xs font-medium">AI Interviewer</p>
-                        <p className="text-muted-foreground text-xs">{agentStateLabel(agentState)}</p>
-                      </div>
+                      <div className={cn('h-2 w-2 rounded-full shrink-0', isWaiting ? 'bg-yellow-400' : agentState === 'speaking' ? 'bg-primary animate-pulse' : 'bg-green-500')} />
                     </div>
-                    <div className={cn('h-2 w-2 rounded-full shrink-0', agentState === 'speaking' ? 'bg-primary animate-pulse' : 'bg-green-500')} />
+                  );
+                })}
+
+                {/* Tool activity for admins */}
+                {agentJoined && (
+                  <div className="mt-2 border-t border-border pt-3">
+                    <ToolActivityPanel />
                   </div>
                 )}
               </div>

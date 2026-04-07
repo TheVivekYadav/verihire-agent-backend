@@ -37,7 +37,11 @@ function statusColor(code?: number) {
 
 function getAgentEventIcon(event: string) {
   switch (event) {
-    case 'agent_tool_call': return <Wrench className="h-4 w-4 text-blue-500" />;
+    case 'agent_tool_call':
+    case 'agent_tool_invoke': return <Wrench className="h-4 w-4 text-blue-500" />;
+    case 'agent_tool_success': return <CheckCircle className="h-4 w-4 text-emerald-500" />;
+    case 'agent_tool_error':
+    case 'agent_tool_exception': return <Wrench className="h-4 w-4 text-red-500" />;
     case 'agent_kb_search': return <BookOpen className="h-4 w-4 text-purple-500" />;
     case 'agent_context_fetch': return <MessageSquare className="h-4 w-4 text-emerald-500" />;
     case 'agent_interview_end': return <CheckCircle className="h-4 w-4 text-amber-500" />;
@@ -47,7 +51,11 @@ function getAgentEventIcon(event: string) {
 
 function getAgentEventLabel(event: string) {
     switch (event) {
-        case 'agent_tool_call': return 'Tool Call';
+        case 'agent_tool_call':
+        case 'agent_tool_invoke': return 'Tool Call';
+        case 'agent_tool_success': return 'Tool Success';
+        case 'agent_tool_error': return 'Tool Error';
+        case 'agent_tool_exception': return 'Tool Exception';
         case 'agent_kb_search': return 'Knowledge Search';
         case 'agent_context_fetch': return 'Context Fetch';
         case 'agent_interview_end': return 'Interview Ended';
@@ -361,20 +369,51 @@ export default function AdminActivityPage() {
                             </div>
                         )}
 
-                        {log.event === 'agent_tool_call' && (
+                        {(log.event === 'agent_tool_call' || log.event === 'agent_tool_invoke') && (
                             <div className="space-y-3">
                                 <div>
                                     <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tool Invoked</span>
                                     <div className="mt-1 font-mono text-sm inline-block bg-muted px-2 py-1 rounded-md text-primary">{log.details?.tool}</div>
                                 </div>
                                 <div>
-                                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Arguments</span>
+                                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Details</span>
                                     <pre className="mt-1 text-xs bg-muted/50 p-3 rounded-md border border-border/50 text-foreground overflow-x-auto">
                                         {JSON.stringify(Object.fromEntries(
                                             Object.entries(log.details || {}).filter(([k]) => k !== 'tool' && k !== 'sessionId')
                                         ), null, 2)}
                                     </pre>
                                 </div>
+                            </div>
+                        )}
+
+                        {log.event === 'agent_tool_success' && (
+                            <div className="space-y-3">
+                                <div>
+                                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tool</span>
+                                    <div className="mt-1 font-mono text-sm inline-block bg-muted px-2 py-1 rounded-md text-emerald-500">{log.details?.tool}</div>
+                                </div>
+                                {log.details?.statusCode !== undefined && (
+                                    <p className="text-xs text-muted-foreground">Status: {String(log.details.statusCode)}</p>
+                                )}
+                            </div>
+                        )}
+
+                        {(log.event === 'agent_tool_error' || log.event === 'agent_tool_exception') && (
+                            <div className="space-y-3">
+                                <div>
+                                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tool</span>
+                                    <div className="mt-1 font-mono text-sm inline-block bg-muted px-2 py-1 rounded-md text-red-500">{log.details?.tool}</div>
+                                </div>
+                                {(log.details?.response || log.details?.error) && (
+                                    <div>
+                                        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                                            {log.event === 'agent_tool_error' ? 'Response' : 'Exception'}
+                                        </span>
+                                        <pre className="mt-1 text-xs bg-red-500/10 p-3 rounded-md border border-red-500/20 text-red-400 overflow-x-auto whitespace-pre-wrap break-words">
+                                            {String(log.details?.response ?? log.details?.error ?? '')}
+                                        </pre>
+                                    </div>
+                                )}
                             </div>
                         )}
 

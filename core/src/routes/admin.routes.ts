@@ -5,6 +5,30 @@ import { adminService } from '../services/admin.service';
 import { livekitService } from '../services/livekit.service';
 import { mongoDBService } from '../services/mongodb.service';
 
+/** Parameters injected automatically by the Python agent wrapper – the LLM should
+ *  never be asked to supply them.  Strip them from each tool's `required` array
+ *  before persisting so the model schema stays clean. */
+const AGENT_INJECTED_PARAMS = new Set(['userId', 'sessionId', 'topic', 'interviewTypeId']);
+
+function sanitizeToolsForLLM(
+    tools: import('../services/mongodb.service').VoiceAgentTool[] | undefined
+): import('../services/mongodb.service').VoiceAgentTool[] | undefined {
+    if (!Array.isArray(tools)) return tools;
+    return tools.map((t) => {
+        const params = t.parameters;
+        if (!params || typeof params !== 'object') return t;
+        const required = (params as any).required;
+        if (!Array.isArray(required)) return t;
+        return {
+            ...t,
+            parameters: {
+                ...params,
+                required: required.filter((f: string) => !AGENT_INJECTED_PARAMS.has(f)),
+            },
+        };
+    });
+}
+
 const router = Router();
 
 // All admin routes require Clerk authentication first, then admin role check
@@ -549,6 +573,31 @@ router.post('/rooms/:roomName/invite-link', async (req, res) => {
 });
 
 /**
+ * POST /api/admin/rooms/:roomName/join
+ * Generate a short-lived access token for the requesting admin to join a live room directly.
+ * No interview credit is consumed — admin join is always free.
+ */
+router.post('/rooms/:roomName/join', async (req, res) => {
+    try {
+        const adminUserId = req.auth?.userId;
+        if (!adminUserId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const { roomName } = req.params;
+        if (!roomName) return res.status(400).json({ error: 'roomName is required' });
+
+        const link = await adminService.createRoomInviteLink(
+            roomName,
+            `admin-${adminUserId}`,
+            'Admin'
+        );
+        res.json(link);
+    } catch (error) {
+        console.error('[Admin] Error generating admin join token:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
  * POST /api/admin/rooms/dispatch
  * Dispatch a LiveKit agent worker into an existing room.
  * Body: { roomName: string, agentName: string, metadata?: string }
@@ -735,7 +784,7 @@ router.post('/agents', async (req, res) => {
             sttModel: sttModel ?? 'nova-3',
             ttsVoice: ttsVoice ?? 'alloy',
             customInstructions,
-            tools,
+            tools: sanitizeToolsForLLM(tools),
             onEnterWebhook,
             isActive: isActive !== false,
             createdBy: adminUserId,
@@ -812,7 +861,7 @@ router.put('/agents/:id', async (req, res) => {
             ...(sttModel !== undefined && { sttModel }),
             ...(ttsVoice !== undefined && { ttsVoice }),
             ...(customInstructions !== undefined && { customInstructions }),
-            ...(tools !== undefined && { tools }),
+            ...(tools !== undefined && { tools: sanitizeToolsForLLM(tools) }),
             ...(onEnterWebhook !== undefined && { onEnterWebhook }),
             ...(isActive !== undefined && { isActive }),
         });

@@ -116,14 +116,15 @@ export class WebhookController {
     async endInterview(req: Request, res: Response) {
         try {
             // questions_asked should be an array of { question, answer, rating, feedback }
-            const { userId, topic, score, summary, questions_asked } = req.body;
+            const { userId, topic, score, summary, questions_asked, started_at } = req.body;
             if (!userId || !topic) return res.status(400).json({ error: 'userId and topic are required' });
 
             await interviewService.saveInterviewResult(userId, {
                 topic,
                 score: score || 0,
                 summary: summary || "",
-                details: questions_asked || []
+                details: questions_asked || [],
+                startedAt: started_at ? new Date(started_at) : undefined,
             });
 
             this.logAgentEvent('agent_interview_end', userId, req.body.sessionId, req, { topic, score });
