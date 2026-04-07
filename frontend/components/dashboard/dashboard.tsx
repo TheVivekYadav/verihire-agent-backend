@@ -1,11 +1,14 @@
 'use client';
 
 import { useUser } from '@clerk/nextjs';
-import { BarChart3, FileText, Github, Mic, TrendingUp, Trophy, Users } from 'lucide-react';
+import { BarChart3, Brain, FileText, Github, Mic, TrendingUp, Trophy, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { GitHubSection } from './github-section';
 import { ResumeSection } from './resume-section';
+import { MemoryPanel } from './memory-panel';
+import { SkillGapCard } from './skill-gap-card';
+import { RadarChart } from './radar-chart';
 
 interface DashboardStats {
   totalInterviews: number;
@@ -195,8 +198,9 @@ export function Dashboard() {
       )}
 
       {/* Hero greeting */}
-      <div className="border-border bg-card border-b px-6 py-8">
-        <div className="mx-auto max-w-6xl">
+      <div className="border-border bg-card relative overflow-hidden border-b px-6 py-8">
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-blue-500/8 via-transparent to-violet-500/8" />
+        <div className="relative mx-auto max-w-6xl">
           <div className="flex flex-col gap-1">
             <p className="text-muted-foreground text-sm font-medium">Welcome back,</p>
             <h1 className="text-foreground text-3xl font-bold tracking-tight">{firstName} 👋</h1>
@@ -247,6 +251,12 @@ export function Dashboard() {
             value={String(accessInfo.credits ?? 0)}
             bg="bg-violet-500/10"
           />
+        </div>
+
+        {/* AI Memory panel + Skill gap row */}
+        <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <MemoryPanel compact />
+          <SkillGapCard />
         </div>
 
         {/* Credit pack selector */}
@@ -356,7 +366,7 @@ function StatCard({
   bg: string;
 }) {
   return (
-    <div className="border-border bg-card flex items-center gap-4 rounded-xl border p-5 shadow-sm">
+    <div className="border-border bg-card/80 dark:backdrop-blur-sm flex items-center gap-4 rounded-xl border p-5 shadow-sm transition-shadow hover:shadow-md">
       <div className={`flex h-11 w-11 items-center justify-center rounded-lg ${bg}`}>{icon}</div>
       <div>
         <p className="text-muted-foreground text-xs font-medium">{label}</p>
@@ -438,7 +448,35 @@ function OverviewPanel({
           <BarChart3 className="h-5 w-5 text-purple-500" />
           Domain Proficiency
         </h2>
-        {stats?.proficiency && stats.proficiency.length > 0 ? (
+        {stats?.proficiency && stats.proficiency.length >= 3 ? (
+          <div className="flex flex-col items-center gap-4">
+            <RadarChart
+              data={stats.proficiency.map((p) => ({ label: p.domain, score: Math.min(p.score, 100) }))}
+              size={210}
+            />
+            <ul className="w-full space-y-2">
+              {stats.proficiency.map((item, i) => (
+                <li key={i}>
+                  <div className="mb-1 flex items-center justify-between">
+                    <span className="text-foreground text-sm font-medium capitalize">
+                      {item.domain}
+                    </span>
+                    <span className="text-muted-foreground text-xs">{item.score}%</span>
+                  </div>
+                  <div className="bg-muted h-1.5 overflow-hidden rounded-full">
+                    <div
+                      className="h-full rounded-full transition-all duration-700"
+                      style={{
+                        width: `${Math.min(item.score, 100)}%`,
+                        background: item.score >= 70 ? '#10b981' : item.score >= 50 ? '#f59e0b' : '#ef4444',
+                      }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : stats?.proficiency && stats.proficiency.length > 0 ? (
           <ul className="space-y-3">
             {stats.proficiency.map((item, i) => (
               <li key={i}>
@@ -448,10 +486,13 @@ function OverviewPanel({
                   </span>
                   <span className="text-muted-foreground text-xs">{item.score}%</span>
                 </div>
-                <div className="bg-muted h-2 overflow-hidden rounded-full">
+                <div className="bg-muted h-1.5 overflow-hidden rounded-full">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-700"
-                    style={{ width: `${Math.min(item.score, 100)}%` }}
+                    className="h-full rounded-full transition-all duration-700"
+                    style={{
+                      width: `${Math.min(item.score, 100)}%`,
+                      background: item.score >= 70 ? '#10b981' : item.score >= 50 ? '#f59e0b' : '#ef4444',
+                    }}
                   />
                 </div>
               </li>

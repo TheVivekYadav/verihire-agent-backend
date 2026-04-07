@@ -210,6 +210,10 @@ export const SessionView = ({
   // Interview-ended overlay
   const [interviewEnded, setInterviewEnded] = useState(false);
 
+  // Memory toast
+  const [memoryToast, setMemoryToast] = useState<{ hint: string; count: number } | null>(null);
+  const [memorySavedToast, setMemorySavedToast] = useState<number | null>(null);
+
   // Panel-ready banner: show once all expected participants have joined (2+)
   const [showPanelReady, setShowPanelReady] = useState(false);
   const prevTotalRemote = useRef(0);
@@ -251,6 +255,23 @@ export const SessionView = ({
         if (type === 'interview_ended') {
           setInterviewEnded(true);
           setTimeout(() => router.push('/history'), INTERVIEW_ENDED_REDIRECT_MS);
+        }
+
+        if (type === 'memory_recalled') {
+          const hint = String(msg.hint ?? '');
+          const count = Number(msg.count ?? 1);
+          if (hint || count > 0) {
+            setMemoryToast({ hint, count });
+            setTimeout(() => setMemoryToast(null), 6_000);
+          }
+        }
+
+        if (type === 'memory_saved') {
+          const count = Number(msg.count ?? 0);
+          if (count > 0) {
+            setMemorySavedToast(count);
+            setTimeout(() => setMemorySavedToast(null), 4_000);
+          }
         }
 
         if (type === 'agent_ready' && msg.role === 'secondary') {
@@ -365,6 +386,43 @@ export const SessionView = ({
             <p className="text-muted-foreground text-center text-sm">
               Your results have been saved. Redirecting to your interview history…
             </p>
+          </motion.div>
+        )}
+
+        {/* Memory recalled toast */}
+        {memoryToast && (
+          <motion.div
+            key="memory-recalled"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            className="absolute bottom-24 left-1/2 z-50 -translate-x-1/2"
+          >
+            <div className="flex items-start gap-2.5 rounded-xl border border-violet-400/30 bg-violet-500/10 px-4 py-3 text-sm text-violet-300 shadow-lg backdrop-blur-sm">
+              <span className="text-base">🧠</span>
+              <div>
+                <p className="font-semibold">Picking up where we left off</p>
+                {memoryToast.hint && (
+                  <p className="text-violet-400/80 mt-0.5 text-xs line-clamp-2">{memoryToast.hint}</p>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Memory saved toast */}
+        {memorySavedToast !== null && (
+          <motion.div
+            key="memory-saved"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            className="absolute bottom-24 left-1/2 z-50 -translate-x-1/2"
+          >
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300 shadow-lg backdrop-blur-sm">
+              <span>✅</span>
+              <p>Session saved to AI memory ({memorySavedToast} insight{memorySavedToast !== 1 ? 's' : ''})</p>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

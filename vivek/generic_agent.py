@@ -73,6 +73,78 @@ async def _log_agent_event(
 
 
 # ---------------------------------------------------------------------------
+# Memory write helper
+# ---------------------------------------------------------------------------
+
+async def _save_interview_memories(
+    user_id: str,
+    topic: str,
+    raw_arguments: dict,
+    room: Optional[Any] = None,
+) -> None:
+    """Persist structured memories after an interview ends.
+
+    Writes a top-level summary plus per-question insights so the agent has
+    rich, searchable context in future sessions.
+    """
+    if _memory_service is None:
+        return
+
+    try:
+        score = raw_arguments.get("score", 0)
+        summary = raw_arguments.get("summary", "")
+        questions_asked = raw_arguments.get("questions_asked") or raw_arguments.get("questionsAsked") or []
+
+        memories_written = 0
+
+        # 1. Overall session summary
+        if summary:
+            await _memory_service.add(
+                user_id,
+                f"Interview on {topic}: scored {score}/100. {summary}",
+            )
+            memories_written += 1
+
+        # 2. Per-question skill-level insights (high-rated and low-rated only)
+        if isinstance(questions_asked, list):
+            for q in questions_asked:
+                if not isinstance(q, dict):
+                    continue
+                rating = q.get("rating")
+                question = q.get("question", "")
+                feedback = q.get("feedback", "")
+                if rating is None or not question:
+                    continue
+                if rating >= 8:
+                    await _memory_service.add(
+                        user_id,
+                        f"Strong on '{question[:120]}' in {topic} interview (rated {rating}/10). {feedback[:200]}",
+                    )
+                    memories_written += 1
+                elif rating <= 4:
+                    await _memory_service.add(
+                        user_id,
+                        f"Struggles with '{question[:120]}' in {topic} interview (rated {rating}/10). {feedback[:200]}",
+                    )
+                    memories_written += 1
+
+        logger.info(
+            "Saved %d memories for user %s (topic=%s score=%s)",
+            memories_written, user_id, topic, score,
+        )
+
+        # Notify the frontend that memories were saved
+        if room and memories_written > 0:
+            await _publish_room_event(
+                room,
+                {"type": "memory_saved", "count": memories_written},
+            )
+
+    except Exception as exc:
+        logger.warning("Failed to save interview memories for user %s: %s", user_id, exc)
+
+
+# ---------------------------------------------------------------------------
 # Dynamic tool builder
 # ---------------------------------------------------------------------------
 
@@ -216,6 +288,17 @@ def _build_dynamic_tools(
                                 if room:
                                     await _publish_room_event(
                                         room, {"type": "interview_ended"}
+                                    )
+
+                                # ── Write memories after interview ends ────────────────
+                                if _memory_service is not None:
+                                    asyncio.ensure_future(
+                                        _save_interview_memories(
+                                            user_id=user_id,
+                                            topic=topic,
+                                            raw_arguments=raw_arguments,
+                                            room=room,
+                                        )
                                     )
 
                             return data.get("message", "Success")
@@ -500,15 +583,29 @@ class GenericAgent(Agent):
         # ── Inject past-session memories ─────────────────────────────────
         try:
             if _memory_service is not None:
-                memories = await _memory_service.search(self.user_id, self.topic, limit=3)
+                memories = await _memory_service.search(self.user_id, self.topic, limit=5)
                 if memories:
                     memory_lines = "\n".join(
                         f"- {m.get('memory', str(m))}" for m in memories
                     )
-                    memory_ctx = f"\nPast session context for this candidate:\n{memory_lines}\n"
+                    memory_ctx = (
+                        "\n\n## What I remember about this candidate from past sessions:\n"
+                        f"{memory_lines}\n"
+                        "→ Use this context to personalise your questions and skip re-covering strong areas.\n"
+                    )
                     merged = f"{self.instructions}{memory_ctx}"
                     await self.update_instructions(merged)
                     logger.info("Injected %d past memories for user %s", len(memories), self.user_id)
+
+                    # Tell the frontend we're recalling memory so it can show a toast
+                    room = getattr(self.session, "room", None)
+                    if room:
+                        # Build a short human-readable hint from the first memory
+                        hint_text = memories[0].get("memory", "")[:120] if memories else ""
+                        await _publish_room_event(
+                            room,
+                            {"type": "memory_recalled", "hint": hint_text, "count": len(memories)},
+                        )
         except Exception as mem_exc:
             logger.debug("Could not load past memories: %s", mem_exc)
 

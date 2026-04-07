@@ -142,6 +142,34 @@ class MemoryService:
             logger.error("Error searching memories for user %s: %s", user_id, exc)
             return []
 
+    async def list_all(self, user_id: str) -> List[Dict[str, Any]]:
+        """Return all memories stored for *user_id*.
+
+        Always returns a list (empty on error).
+        """
+        mem = _get_mem0()
+        if mem is None:
+            return []
+        try:
+            raw = await asyncio.to_thread(mem.get_all, user_id=user_id)
+            return _normalise_results(raw)
+        except Exception as exc:  # pragma: no cover
+            logger.error("Error listing memories for user %s: %s", user_id, exc)
+            return []
+
+    async def delete(self, memory_id: str) -> None:
+        """Delete a specific memory by its ID.
+
+        Fire-and-forget; failures are logged but not raised.
+        """
+        mem = _get_mem0()
+        if mem is None:
+            return
+        try:
+            await asyncio.to_thread(mem.delete, memory_id)
+        except Exception as exc:  # pragma: no cover
+            logger.error("Error deleting memory %s: %s", memory_id, exc)
+
 
 def _normalise_results(raw: Any) -> List[Dict[str, Any]]:
     """Convert mem0 search output to a uniform ``[{"memory": str, ...}]`` list.
