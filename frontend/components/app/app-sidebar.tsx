@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Home, Mic, Shield, User, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardList, Home, Mic, Shield, User, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from './theme-toggle';
 
@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', Icon: Home, exact: true },
   { href: '/interview', label: 'Interview', Icon: Mic, exact: false },
   { href: '/profile', label: 'Profile', Icon: User, exact: false },
+  { href: '/history', label: 'History', Icon: ClipboardList, exact: false },
 ] as const;
 
 interface AppSidebarProps {

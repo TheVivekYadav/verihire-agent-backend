@@ -10,6 +10,9 @@ export interface GenerateTokenParams {
      *  worker will fetch this config at runtime and use its model settings
      *  and optional custom instructions instead of the built-in defaults. */
     agentConfigId?: string;
+    /** ID of the InterviewType whose knowledge base should be injected into
+     *  the agent's context via the on-enter webhook. */
+    interviewTypeId?: string;
 }
 
 export interface TokenResponse {
@@ -39,6 +42,7 @@ export class LiveKitService {
             roomName = `${userId}-profile`,
             agentName,
             agentConfigId,
+            interviewTypeId,
         } = params;
 
         console.debug(`[LiveKit] Generating token for user: ${userId}, room: ${roomName}`);
@@ -62,8 +66,15 @@ export class LiveKitService {
         });
 
         // Embed agent configuration in room metadata so the Python worker can
-        // fetch the right VoiceAgentConfig at session start.
-        const roomMetadata = agentConfigId ? JSON.stringify({ agentConfigId }) : undefined;
+        // fetch the right VoiceAgentConfig at session start.  Include
+        // interviewTypeId so the on-enter webhook can load the correct
+        // knowledge base entries.
+        const metadataPayload: Record<string, string> = {};
+        if (agentConfigId) metadataPayload.agentConfigId = agentConfigId;
+        if (interviewTypeId) metadataPayload.interviewTypeId = interviewTypeId;
+        const roomMetadata = Object.keys(metadataPayload).length > 0
+            ? JSON.stringify(metadataPayload)
+            : undefined;
 
         // Request agent dispatch only when an agentName is provided
         if (agentName) {

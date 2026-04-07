@@ -14,7 +14,18 @@ export interface AppConfig {
   logoDark?: string;
   accentDark?: string;
 
-  interviewMode?: 'general' | 'dsa' | 'dbms' | 'os' | 'cn' | 'system-design';
+  /** Widened to string so custom interview type IDs (UUIDs) are accepted */
+  interviewMode?: string;
+
+  /** ID of the VoiceAgentConfig to use for this session.
+   *  Set from the URL `agentConfigId` param in interview/page.tsx so that
+   *  ViewController can forward it to the token request instead of using the
+   *  hardcoded default. */
+  initialAgentConfigId?: string;
+
+  /** ID of the MongoDB InterviewType whose knowledge base should be injected
+   *  into the session context.  Threaded all the way to the Python agent. */
+  interviewTypeId?: string;
 
   // for LiveKit Cloud Sandbox
   sandboxId?: string;

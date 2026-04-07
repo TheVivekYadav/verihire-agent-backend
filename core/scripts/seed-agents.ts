@@ -168,6 +168,18 @@ async function seedAgents() {
                         }
                     }
                 }
+            },
+            {
+                name: 'knowledge_search',
+                description: 'Search the knowledge base for topic-specific information that was added by the admins. Use this at the start of the interview and whenever you need more context about the topic being evaluated.',
+                webhookUrl: `${BACKEND_URL}/api/webhooks/knowledge-search`,
+                parameters: {
+                    type: "object",
+                    properties: {
+                        interviewTypeId: { type: "string", description: "The ID of the interview type" },
+                        query: { type: "string", description: "The search query to find relevant knowledge base content" }
+                    }
+                }
             }
         ]
     };

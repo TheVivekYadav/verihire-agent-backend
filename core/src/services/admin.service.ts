@@ -184,16 +184,28 @@ export class AdminService {
             await this.db.collection<KnowledgeBaseEntry>('knowledge_base').insertOne(entry);
         }
 
-        // Index in vector store for semantic retrieval by the agent
-        const vectorId = `knowledge:${entry.id}`;
-        const vectorText = `${entry.title}\n\n${entry.content}`;
-        await vectorService.upsert(vectorId, vectorText, {
+        // Chunk long content before indexing to avoid blowing out the LLM
+        // context window.  Each chunk is indexed as a separate vector with the
+        // same metadata so search still surfaces the correct entry.
+        const KB_CHUNK_SIZE = 1500; // ~300-400 tokens; keeps individual chunks within model context limits
+        const text = `${entry.title}\n\n${entry.content}`;
+        const chunks: string[] = [];
+        for (let i = 0; i < text.length; i += KB_CHUNK_SIZE) {
+            chunks.push(text.slice(i, i + KB_CHUNK_SIZE));
+        }
+
+        const baseMetadata = {
             type: 'knowledge_base',
             interviewTypeId: entry.interviewTypeId,
             contentType: entry.contentType,
             title: entry.title,
             sourceUrl: entry.sourceUrl ?? null,
-        });
+        };
+
+        for (let i = 0; i < chunks.length; i++) {
+            const chunkId = chunks.length === 1 ? `knowledge:${entry.id}` : `knowledge:${entry.id}:${i}`;
+            await vectorService.upsert(chunkId, chunks[i], baseMetadata);
+        }
 
         return entry;
     }

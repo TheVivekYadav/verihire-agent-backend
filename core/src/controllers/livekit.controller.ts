@@ -14,7 +14,7 @@ export class LiveKitController {
             const userAccess = await authService.checkUserAccess(userId);
 
             // Extract parameters from request
-            const { roomName, agentName, agentConfigId } = req.body;
+            const { roomName, agentName, agentConfigId, interviewTypeId } = req.body;
 
             if (!roomName) {
                 return res.status(400).json({ error: 'roomName is required' });
@@ -27,6 +27,9 @@ export class LiveKitController {
                 });
             }
 
+            // Consume credit BEFORE generating the token but roll back on
+            // any subsequent failure so the user is not charged for a broken
+            // session.
             const creditResult = await authService.consumeInterviewCredit(userId);
             if (!creditResult.success) {
                 return res.status(402).json({
@@ -35,14 +38,27 @@ export class LiveKitController {
                 });
             }
 
-            // Generate LiveKit token
-            const tokenData = await livekitService.generateToken({
-                userId,
-                userName: userAccess.name,
-                roomName,
-                agentName,
-                agentConfigId,
-            });
+            let tokenData;
+            try {
+                // Generate LiveKit token
+                tokenData = await livekitService.generateToken({
+                    userId,
+                    userName: userAccess.name,
+                    roomName,
+                    agentName,
+                    agentConfigId,
+                    interviewTypeId,
+                });
+            } catch (tokenError: any) {
+                // Refund the credit since the session never started
+                try {
+                    await authService.addInterviewCredits(userId, 1);
+                    console.warn(`[LiveKit] Refunded 1 credit to ${userId} after token generation failure`);
+                } catch (refundError) {
+                    console.error(`[LiveKit] Failed to refund credit to ${userId}:`, refundError);
+                }
+                throw tokenError;
+            }
 
             res.json({
                 ...tokenData,
