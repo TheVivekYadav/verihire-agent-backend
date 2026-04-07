@@ -1,5 +1,5 @@
 services:
-  # ─── Qdrant Vector Database  ────────────────────────────────────
+  # ─── Qdrant ────────────────────────────────────
   qdrant:
     image: qdrant/qdrant:latest
     restart: unless-stopped
@@ -7,8 +7,10 @@ services:
       - db
     volumes:
       - qdrant_data:/qdrant/storage
+    networks:
+      - shared-net
 
-  # ─── Neo4j Database ────────────────────────────────────────────────────────
+  # ─── Neo4j ─────────────────────────────────────
   neo4j:
     image: neo4j:5
     profiles:
@@ -18,8 +20,10 @@ services:
       NEO4J_AUTH: ${NEO4J_USERNAME:-neo4j}/${NEO4J_PASSWORD:?NEO4J_PASSWORD is required}
     volumes:
       - neo4j_data:/data
+    networks:
+      - shared-net
 
-  # ─── MongoDB Database ──────────────────────────────────────────────────────
+  # ─── MongoDB ───────────────────────────────────
   mongodb:
     image: mongo:6
     profiles:
@@ -27,8 +31,10 @@ services:
     restart: unless-stopped
     volumes:
       - mongodb_data:/data/db
+    networks:
+      - shared-net
 
-  # ─── Core Backend ──────────────────────────────────────────────────────────
+  # ─── Core Backend ──────────────────────────────
   core:
     build:
       context: ./core
@@ -66,8 +72,10 @@ services:
       CREDITS_PER_PURCHASE: ${CREDITS_PER_PURCHASE:-10}
     expose:
       - "8000"
+    networks:
+      - shared-net
 
-  # ─── Voice Agent ───────────────────────────────────────────────────────────
+  # ─── Agent ─────────────────────────────────────
   agent:
     build:
       context: ./vivek
@@ -91,8 +99,10 @@ services:
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
       LANGFUSE_HOST: ${LANGFUSE_HOST:-https://cloud.langfuse.com}
+    networks:
+      - shared-net
 
-  # ─── Frontend ─────────────────────────────────────────────────────────────
+  # ─── Frontend ──────────────────────────────────
   frontend:
     build:
       context: ./frontend
@@ -118,26 +128,32 @@ services:
       NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-${SENTRY_DSN:-}}
     expose:
       - "3000"
+    networks:
+      - shared-net
 
-  # ─── Caddy (ONLY MAIN ENV) ────────────────────────────────────────────────
+  # ─── Caddy (MASTER PROXY) ──────────────────────
   caddy:
     image: caddy:2
     restart: unless-stopped
     profiles:
       - main
     ports:
-      - "80:80"
-      - "443:443"
+      - "80:80"     
+      - "443:443"   
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile
       - caddy_data:/data
       - caddy_config:/config
+    env_file:
+      - .env        
     environment:
       DOMAIN: ${DOMAIN:?DOMAIN is required}
       API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required}
     depends_on:
       - frontend
       - core
+    networks:
+      - shared-net
 
 volumes:
   neo4j_data:
@@ -146,7 +162,6 @@ volumes:
   caddy_config:
   mongodb_data:
 
-# network sharing
 networks:
-  default:
-    driver: bridge
+  shared-net:
+    external: true

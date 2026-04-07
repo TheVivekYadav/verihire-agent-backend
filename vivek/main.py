@@ -44,6 +44,16 @@ def _extract_agent_config_id(raw_metadata: str | None, source: str) -> str | Non
         return None
 
 
+def _extract_interview_type_id(raw_metadata: str | None) -> str | None:
+    if not raw_metadata:
+        return None
+    try:
+        parsed = json.loads(raw_metadata)
+        return parsed.get("interviewTypeId") if isinstance(parsed, dict) else None
+    except Exception:
+        return None
+
+
 def _fallback_agent_config_id(kind: RoomKind) -> str:
     if DEFAULT_AGENT_CONFIG_ID:
         return DEFAULT_AGENT_CONFIG_ID
@@ -143,11 +153,19 @@ async def entrypoint(ctx: JobContext):
     room_metadata = ctx.room.metadata
 
     agent_config_id = _extract_agent_config_id(job_metadata, "Job")
+    interview_type_id: str | None = _extract_interview_type_id(job_metadata)
+
     if not agent_config_id:
         if room_metadata:
             agent_config_id = _extract_agent_config_id(room_metadata, "Room")
         else:
             logger.info("No job/room metadata found")
+
+    if not interview_type_id and room_metadata:
+        interview_type_id = _extract_interview_type_id(room_metadata)
+
+    if interview_type_id:
+        logger.info("Resolved interviewTypeId: %s", interview_type_id)
 
     if not agent_config_id:
         agent_config_id = _fallback_agent_config_id(room_info.kind)
@@ -173,7 +191,12 @@ async def entrypoint(ctx: JobContext):
     else:
         logger.warning("Agent config %s not found; using hardcoded defaults", agent_config_id)
 
-    session, agent = build_session(room_info, ctx.proc.userdata["vad"], agent_config)
+    session, agent = build_session(
+        room_info,
+        ctx.proc.userdata["vad"],
+        agent_config,
+        interview_type_id=interview_type_id,
+    )
 
     # Set up metrics collection
     usage_collector = metrics.UsageCollector()
@@ -188,6 +211,35 @@ async def entrypoint(ctx: JobContext):
         logger.info("Session usage summary: %s", summary)
 
     ctx.add_shutdown_callback(log_usage)
+
+    # ── Incomplete-session guard ──────────────────────────────────────────────
+    # If the browser is closed mid-session or the agent crashes before
+    # end_interview is called, record a minimal entry so the credit isn't
+    # silently lost.
+    async def _on_shutdown_check_incomplete():
+        if not getattr(agent, "interview_ended", False):
+            logger.warning(
+                "Session ended without end_interview for user=%s topic=%s; recording incomplete.",
+                room_info.user_id,
+                room_info.topic,
+            )
+            try:
+                async with httpx.AsyncClient() as client:
+                    await client.post(
+                        f"{BACKEND_URL}/api/webhooks/interview/incomplete",
+                        json={
+                            "userId": room_info.user_id,
+                            "topic": room_info.topic,
+                            "sessionId": getattr(agent, "session_id", None),
+                            "reason": "agent_shutdown_before_end_interview",
+                        },
+                        headers={"X-Agent-Secret": AGENT_SECRET},
+                        timeout=5.0,
+                    )
+            except Exception as exc:
+                logger.error("Failed to record incomplete session: %s", exc)
+
+    ctx.add_shutdown_callback(_on_shutdown_check_incomplete)
 
     # Start the session
     await session.start(

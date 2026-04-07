@@ -11,24 +11,26 @@ router.use(requireAgentAuth);
 // Profile Webhooks
 // ────────────────────────────────────────────
 
-router.post('/profile/save-basic-info', webhookController.saveBasicInfo);
-router.post('/profile/add-skill', webhookController.addSkill);
-router.post('/profile/add-experience', webhookController.addExperience);
-router.post('/profile/add-education', webhookController.addEducation);
-router.post('/profile/finalize', webhookController.finalizeProfile);
+router.post('/profile/save-basic-info', webhookController.saveBasicInfo.bind(webhookController));
+router.post('/profile/add-skill', webhookController.addSkill.bind(webhookController));
+router.post('/profile/add-experience', webhookController.addExperience.bind(webhookController));
+router.post('/profile/add-education', webhookController.addEducation.bind(webhookController));
+router.post('/profile/finalize', webhookController.finalizeProfile.bind(webhookController));
 
 // ────────────────────────────────────────────
 // Interview Webhooks
 // ────────────────────────────────────────────
 
-router.post('/interview/end', webhookController.endInterview);
-router.post('/agent/event', webhookController.logAgentEventExternal);
+router.post('/interview/end', webhookController.endInterview.bind(webhookController));
+router.post('/interview/incomplete', webhookController.recordIncompleteInterview.bind(webhookController));
+router.post('/agent/event', webhookController.logAgentEventExternal.bind(webhookController));
+
 // ────────────────────────────────────────────
 // Context Webhooks
 // ────────────────────────────────────────────
 
-router.post('/context/profile', webhookController.getProfileContext);
-router.post('/context/interview', webhookController.getInterviewContext);
-router.post('/knowledge-search', webhookController.searchKnowledge);
+router.post('/context/profile', webhookController.getProfileContext.bind(webhookController));
+router.post('/context/interview', webhookController.getInterviewContext.bind(webhookController));
+router.post('/knowledge-search', webhookController.searchKnowledge.bind(webhookController));
 
 export default router;

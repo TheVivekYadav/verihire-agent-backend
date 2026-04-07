@@ -9,14 +9,18 @@ interface InterviewTypeOption {
   agentConfigId?: string;
 }
 
-// Built-in hardcoded options (always available even without a backend)
+// Built-in hardcoded options (always available even without a backend).
+// Intentionally no hardcoded agentConfigId — the backend token endpoint will
+// fall back to DEFAULT_AGENT_CONFIG_ID (env) so changing the env var changes
+// ALL built-in types at once.  Admins can override per-type via the admin
+// panel by creating a matching custom interview type with an agentConfigId.
 const BUILTIN_OPTIONS: InterviewTypeOption[] = [
-  { value: 'general', label: 'General Interview', agentConfigId: 'agent_interview_sys123' },
-  { value: 'dsa', label: 'Data Structures & Algorithms', agentConfigId: 'agent_interview_sys123' },
-  { value: 'dbms', label: 'Database Management Systems', agentConfigId: 'agent_interview_sys123' },
-  { value: 'os', label: 'Operating Systems', agentConfigId: 'agent_interview_sys123' },
-  { value: 'cn', label: 'Computer Networks', agentConfigId: 'agent_interview_sys123' },
-  { value: 'system-design', label: 'System Design', agentConfigId: 'agent_interview_sys123' },
+  { value: 'general', label: 'General Interview' },
+  { value: 'dsa', label: 'Data Structures & Algorithms' },
+  { value: 'dbms', label: 'Database Management Systems' },
+  { value: 'os', label: 'Operating Systems' },
+  { value: 'cn', label: 'Computer Networks' },
+  { value: 'system-design', label: 'System Design' },
 ];
 
 interface InterviewModeSelectorProps {

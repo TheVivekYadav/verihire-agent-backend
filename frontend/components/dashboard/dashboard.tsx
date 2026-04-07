@@ -3,6 +3,7 @@
 import { useUser } from '@clerk/nextjs';
 import { BarChart3, FileText, Github, Mic, TrendingUp, Trophy, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { GitHubSection } from './github-section';
 import { ResumeSection } from './resume-section';
 
@@ -29,6 +30,7 @@ interface InterviewType {
   description: string;
   category: 'core' | 'dev' | 'custom';
   subtopics: string[];
+  agentConfigId?: string;
 }
 
 interface PublicRoom {
@@ -42,8 +44,15 @@ interface UserAccessInfo {
   credits: number;
 }
 
+const CREDIT_PACKS = [
+  { id: 'small' as const, label: '10 Credits', description: 'Starter pack' },
+  { id: 'medium' as const, label: '30 Credits', description: 'Most popular' },
+  { id: 'large' as const, label: '100 Credits', description: 'Best value' },
+];
+
 export function Dashboard() {
   const { user } = useUser();
+  const searchParams = useSearchParams();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -54,8 +63,23 @@ export function Dashboard() {
   const [accessInfo, setAccessInfo] = useState<UserAccessInfo>({ isPaid: false, credits: 0 });
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [billingError, setBillingError] = useState<string | null>(null);
+  const [selectedPack, setSelectedPack] = useState<'small' | 'medium' | 'large'>('small');
+  const [billingToast, setBillingToast] = useState<'success' | 'cancel' | null>(null);
+  const [profileScore, setProfileScore] = useState<number | null>(null);
 
-  const startCheckout = async (pack: 'small' | 'medium' | 'large' = 'small') => {
+  // Show a toast when Stripe redirects back with ?billing=success / ?billing=cancel
+  useEffect(() => {
+    const billing = searchParams.get('billing');
+    if (billing === 'success') {
+      setBillingToast('success');
+      setTimeout(() => setBillingToast(null), 6000);
+    } else if (billing === 'cancel') {
+      setBillingToast('cancel');
+      setTimeout(() => setBillingToast(null), 6000);
+    }
+  }, [searchParams]);
+
+  const startCheckout = async (pack: 'small' | 'medium' | 'large') => {
     setCheckoutLoading(true);
     setBillingError(null);
     try {
@@ -135,16 +159,41 @@ export function Dashboard() {
       }
     }
 
+    async function fetchProfileScore() {
+      try {
+        const res = await fetch('/api/profile/completeness');
+        if (res.ok) {
+          const data = await res.json();
+          setProfileScore(Number(data.score ?? 0));
+        }
+      } catch {
+        // Non-critical
+      }
+    }
+
     fetchStats();
     fetchInterviewTypes();
     fetchPublicRooms();
     fetchAccessInfo();
+    fetchProfileScore();
   }, []);
 
   const firstName = user?.firstName ?? user?.username ?? 'there';
 
   return (
     <div className="bg-background min-h-screen">
+      {/* Billing toast */}
+      {billingToast === 'success' && (
+        <div className="fixed top-4 right-4 z-50 rounded-lg border border-emerald-300 bg-emerald-50 px-5 py-3 text-sm font-medium text-emerald-800 shadow-lg dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+          🎉 Payment successful! Your credits have been added.
+        </div>
+      )}
+      {billingToast === 'cancel' && (
+        <div className="fixed top-4 right-4 z-50 rounded-lg border border-amber-300 bg-amber-50 px-5 py-3 text-sm font-medium text-amber-800 shadow-lg dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
+          Checkout was cancelled — no charge was made.
+        </div>
+      )}
+
       {/* Hero greeting */}
       <div className="border-border bg-card border-b px-6 py-8">
         <div className="mx-auto max-w-6xl">
@@ -159,6 +208,19 @@ export function Dashboard() {
       </div>
 
       <div className="mx-auto max-w-6xl px-6 py-8">
+        {/* Profile completeness nudge */}
+        {profileScore !== null && profileScore < 40 && (
+          <div className="mb-6 rounded-xl border border-blue-300 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-950">
+            <p className="text-sm font-medium text-blue-700 dark:text-blue-300">
+              Your profile is {profileScore}% complete.
+            </p>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Completing your profile lets the AI ask personalized questions during interviews.{' '}
+              <a href="/profile" className="underline">Complete your profile →</a>
+            </p>
+          </div>
+        )}
+
         {/* Stats row */}
         <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
@@ -187,26 +249,45 @@ export function Dashboard() {
           />
         </div>
 
-        <div className="mb-6 flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground text-sm">Need more credits?</span>
-          <button
-            onClick={() => void startCheckout('small')}
-            disabled={checkoutLoading}
-            className="bg-primary text-primary-foreground inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold hover:opacity-90 disabled:opacity-60"
-          >
-            {checkoutLoading ? 'Redirecting…' : 'Buy / Top-up Credits'}
-          </button>
-          {process.env.NEXT_PUBLIC_CREDITS_PURCHASE_URL && (
-            <a
-              href={process.env.NEXT_PUBLIC_CREDITS_PURCHASE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-muted-foreground rounded-lg border px-3 py-1.5 text-xs"
+        {/* Credit pack selector */}
+        <div className="mb-6 rounded-xl border border-border bg-card p-5 shadow-sm">
+          <p className="text-foreground mb-3 text-sm font-semibold">Buy Interview Credits</p>
+          <div className="flex flex-wrap gap-3">
+            {CREDIT_PACKS.map((pack) => (
+              <button
+                key={pack.id}
+                onClick={() => setSelectedPack(pack.id)}
+                className={`flex flex-col items-start rounded-lg border px-4 py-3 text-left text-sm transition-all ${
+                  selectedPack === pack.id
+                    ? 'border-primary bg-primary/10 text-primary font-semibold'
+                    : 'border-border text-muted-foreground hover:border-primary/40'
+                }`}
+              >
+                <span className="font-medium">{pack.label}</span>
+                <span className="text-xs">{pack.description}</span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => void startCheckout(selectedPack)}
+              disabled={checkoutLoading}
+              className="bg-primary text-primary-foreground inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold hover:opacity-90 disabled:opacity-60"
             >
-              Use hosted billing page
-            </a>
-          )}
-          {billingError && <span className="text-xs text-red-500">{billingError}</span>}
+              {checkoutLoading ? 'Redirecting…' : `Buy ${CREDIT_PACKS.find((p) => p.id === selectedPack)?.label}`}
+            </button>
+            {process.env.NEXT_PUBLIC_CREDITS_PURCHASE_URL && (
+              <a
+                href={process.env.NEXT_PUBLIC_CREDITS_PURCHASE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-muted-foreground rounded-lg border px-3 py-2 text-xs"
+              >
+                Use hosted billing page
+              </a>
+            )}
+            {billingError && <span className="text-xs text-red-500">{billingError}</span>}
+          </div>
         </div>
 
         {(accessInfo.credits ?? 0) <= 0 && (
@@ -217,16 +298,6 @@ export function Dashboard() {
             <p className="text-muted-foreground mt-1 text-sm">
               You can still join public/admin rooms, but you cannot start your own interview session.
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                onClick={() => void startCheckout('small')}
-                disabled={checkoutLoading}
-                className="bg-primary text-primary-foreground inline-flex items-center rounded-lg px-3 py-2 text-xs font-semibold hover:opacity-90 disabled:opacity-60"
-              >
-                {checkoutLoading ? 'Redirecting…' : 'Buy Credits'}
-              </button>
-              {billingError && <span className="text-xs text-red-500">{billingError}</span>}
-            </div>
           </div>
         )}
 
@@ -391,7 +462,7 @@ function OverviewPanel({
         )}
       </div>
 
-      {/* Quick start section */}
+      {/* Public rooms section */}
       <div className="md:col-span-2 mt-2">
         <h2 className="text-foreground mb-4 text-xl font-bold flex items-center gap-2">
           <Users className="h-5 w-5 text-primary" />
@@ -425,7 +496,7 @@ function OverviewPanel({
         )}
       </div>
 
-      {/* Quick start section */}
+      {/* Interview types section */}
       <div className="md:col-span-2 mt-2">
         <h2 className="text-foreground mb-4 text-xl font-bold flex items-center gap-2">
           <Mic className="h-5 w-5 text-primary" />
@@ -438,45 +509,48 @@ function OverviewPanel({
           </div>
         ) : interviewTypes.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {interviewTypes.map((type) => (
-              <div
-                key={type.id}
-                className="border-primary/20 from-primary/5 to-transparent rounded-xl border bg-gradient-to-br p-5 shadow-sm transition-all hover:shadow-md hover:border-primary/50 group flex flex-col h-full"
-              >
-                <div className="mb-2 flex items-center gap-2">
-                  <div className="bg-primary/10 rounded-md p-1.5">
-                    <FileText className="h-4 w-4 text-primary" />
-                  </div>
-                  <h3 className="text-foreground font-semibold">{type.name}</h3>
-                </div>
-                <p className="text-muted-foreground text-sm flex-grow mb-4 line-clamp-2">
-                  {type.description}
-                </p>
-
-                {type.subtopics && type.subtopics.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mb-4">
-                    {type.subtopics.slice(0, 3).map((topic, i) => (
-                      <span key={i} className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">
-                        {topic}
-                      </span>
-                    ))}
-                    {type.subtopics.length > 3 && (
-                      <span className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">
-                        +{type.subtopics.length - 3}
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                <a
-                  href={`/interview?topic=${encodeURIComponent(type.name)}`}
-                  className="bg-primary text-primary-foreground inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 w-full mt-auto"
+            {interviewTypes.map((type) => {
+              const interviewUrl = `/interview?topic=${encodeURIComponent(type.name)}&interviewTypeId=${encodeURIComponent(type.id)}${type.agentConfigId ? `&agentConfigId=${encodeURIComponent(type.agentConfigId)}` : ''}`;
+              return (
+                <div
+                  key={type.id}
+                  className="border-primary/20 from-primary/5 to-transparent rounded-xl border bg-gradient-to-br p-5 shadow-sm transition-all hover:shadow-md hover:border-primary/50 group flex flex-col h-full"
                 >
-                  <Mic className="h-4 w-4" />
-                  Start Interview
-                </a>
-              </div>
-            ))}
+                  <div className="mb-2 flex items-center gap-2">
+                    <div className="bg-primary/10 rounded-md p-1.5">
+                      <FileText className="h-4 w-4 text-primary" />
+                    </div>
+                    <h3 className="text-foreground font-semibold">{type.name}</h3>
+                  </div>
+                  <p className="text-muted-foreground text-sm flex-grow mb-4 line-clamp-2">
+                    {type.description}
+                  </p>
+
+                  {type.subtopics && type.subtopics.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mb-4">
+                      {type.subtopics.slice(0, 3).map((topic, i) => (
+                        <span key={i} className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">
+                          {topic}
+                        </span>
+                      ))}
+                      {type.subtopics.length > 3 && (
+                        <span className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">
+                          +{type.subtopics.length - 3}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <a
+                    href={interviewUrl}
+                    className="bg-primary text-primary-foreground inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 w-full mt-auto"
+                  >
+                    <Mic className="h-4 w-4" />
+                    Start Interview
+                  </a>
+                </div>
+              );
+            })}
 
             {/* General fallback option just in case */}
             <div className="border-border bg-card rounded-xl border border-dashed p-5 flex flex-col items-center justify-center text-center gap-3">
@@ -499,7 +573,7 @@ function OverviewPanel({
           <div className="border-primary/30 from-primary/5 to-primary/10 rounded-xl border bg-gradient-to-br p-8 shadow-sm text-center">
             <h3 className="text-foreground mb-2 text-lg font-semibold">No custom interview types found</h3>
             <p className="text-muted-foreground mb-6 text-sm">
-              Your admins haven't created any custom interview types yet, but you can still do a general practice run.
+              Your admins haven&apos;t created any custom interview types yet, but you can still do a general practice run.
             </p>
             <a
               href="/interview?topic=general"
@@ -522,3 +596,4 @@ function EmptyState({ message }: { message: string }) {
     </div>
   );
 }
+

@@ -134,6 +134,27 @@ export class WebhookController {
         }
     }
 
+    async recordIncompleteInterview(req: Request, res: Response) {
+        try {
+            const { userId, topic, sessionId, reason } = req.body;
+            if (!userId || !topic) return res.status(400).json({ error: 'userId and topic are required' });
+
+            // Save a minimal record so the credit is not silently lost
+            await interviewService.saveInterviewResult(userId, {
+                topic,
+                score: 0,
+                summary: `Session ended without completion. Reason: ${reason || 'unknown'}`,
+                details: {},
+            });
+
+            this.logAgentEvent('agent_interview_incomplete', userId, sessionId, req, { topic, reason });
+            res.json({ ok: true, message: 'Incomplete session recorded.' });
+        } catch (error: any) {
+            console.error('[Webhook Error]', error);
+            res.status(500).json({ error: error.message });
+        }
+    }
+
     // ────────────────────────────────────────────
     // Context Providers (onEnterWebhook)
     // ────────────────────────────────────────────
@@ -199,7 +220,7 @@ export class WebhookController {
             const { userId } = req.body;
             if (!userId) return res.status(400).json({ error: 'userId is required' });
             
-            const profile = await profileService.getProfile(userId);
+            const profile = await profileService.getFullProfile(userId);
             if (!profile) return res.json({ context: "No existing profile data." });
             
             let contextStr = `Candidate Profile Context:\n`;
@@ -207,6 +228,28 @@ export class WebhookController {
             if (profile.email) contextStr += `Email: ${profile.email}\n`;
             if (profile.linkedinUrl) contextStr += `LinkedIn: ${profile.linkedinUrl}\n`;
             if (profile.githubUrl) contextStr += `GitHub: ${profile.githubUrl}\n`;
+
+            if (profile.skills.length > 0) {
+                contextStr += `Skills: ${profile.skills.join(', ')}\n`;
+            }
+
+            if (profile.experience.length > 0) {
+                contextStr += `Work Experience:\n`;
+                for (const exp of profile.experience) {
+                    contextStr += `  - ${exp.role} at ${exp.company} (${exp.duration})`;
+                    if (exp.description) contextStr += `: ${exp.description}`;
+                    contextStr += `\n`;
+                }
+            }
+
+            if (profile.education.length > 0) {
+                contextStr += `Education:\n`;
+                for (const edu of profile.education) {
+                    contextStr += `  - ${edu.degree} in ${edu.field} from ${edu.institution}`;
+                    if (edu.year) contextStr += ` (${edu.year})`;
+                    contextStr += `\n`;
+                }
+            }
 
             const webhookThis = webhookController || this;
             webhookThis.logAgentEvent('agent_context_fetch', userId, req.body.sessionId, req, { contextType: 'profile' });
@@ -219,22 +262,37 @@ export class WebhookController {
     
     async getInterviewContext(req: Request, res: Response) {
         try {
-            const { userId, topic } = req.body;
+            const { userId, topic, interviewTypeId } = req.body;
             if (!userId || !topic) return res.status(400).json({ error: 'userId and topic are required' });
             
-            // To provide context, we fetch the profile to give some basic info
-            const profile = await profileService.getProfile(userId);
+            const profile = await profileService.getFullProfile(userId);
             let contextStr = ``;
             
-            if (profile && profile.name) {
+            if (profile?.name) {
                 contextStr += `Candidate Name: ${profile.name}\n`;
+            }
+            if (profile?.skills && profile.skills.length > 0) {
+                contextStr += `Candidate Skills: ${profile.skills.join(', ')}\n`;
             }
             contextStr += `Topic to evaluate: ${topic}\n`;
 
-            // If we have past interviews, we might include their past score.
-            // But this is simple enough for context right now.
+            // Inject relevant knowledge base entries when an interviewTypeId is available
+            if (interviewTypeId) {
+                try {
+                    const kbResults = await adminService.searchKnowledgeBase(interviewTypeId, topic, 3);
+                    if (kbResults.length > 0) {
+                        contextStr += `\nRelevant Knowledge Base Context:\n`;
+                        for (const kb of kbResults) {
+                            contextStr += `--- [${kb.title}] ---\n${kb.content}\n\n`;
+                        }
+                    }
+                } catch (kbErr) {
+                    console.warn('[Webhook] KB lookup failed, proceeding without KB context:', kbErr);
+                }
+            }
+
             const webhookThis = webhookController || this;
-            webhookThis.logAgentEvent('agent_context_fetch', userId, req.body.sessionId, req, { contextType: 'interview', topic });
+            webhookThis.logAgentEvent('agent_context_fetch', userId, req.body.sessionId, req, { contextType: 'interview', topic, interviewTypeId });
             res.json({ context: contextStr.trim() });
         } catch (error: any) {
              console.error('[Webhook Error]', error);
