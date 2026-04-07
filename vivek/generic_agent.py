@@ -73,6 +73,27 @@ async def _log_agent_event(
 
 
 # ---------------------------------------------------------------------------
+# End-interview tool detection
+# ---------------------------------------------------------------------------
+
+_END_INTERVIEW_WEBHOOK_SUFFIX = "/api/webhooks/interview/end"
+_END_INTERVIEW_TOOL_NAMES = frozenset({"endInterview", "end_interview", "end-interview"})
+
+
+def _is_end_interview_tool(tool_cfg: Dict[str, Any]) -> bool:
+    """Return True if *tool_cfg* represents the 'end interview' action.
+
+    Matches both the canonical built-in tool name (``endInterview``) and any
+    tool whose webhook URL calls the interview-end endpoint, so that custom
+    agents whose admins chose a different function name (e.g. ``end_interview``)
+    still trigger the correct interview-ended state and frontend redirect.
+    """
+    name = tool_cfg.get("name", "")
+    webhook = tool_cfg.get("webhookUrl", "")
+    return name in _END_INTERVIEW_TOOL_NAMES or webhook.endswith(_END_INTERVIEW_WEBHOOK_SUFFIX)
+
+
+# ---------------------------------------------------------------------------
 # Dynamic tool builder
 # ---------------------------------------------------------------------------
 
@@ -146,6 +167,7 @@ def _build_dynamic_tools(
             webhook_url: str,
             function_name: str,
             _interview_type_id: Optional[str] = interview_type_id,
+            _ends_interview: bool = _is_end_interview_tool(tool_cfg),
         ):
             async def _webhook_tool_impl(raw_arguments: dict):
                 try:
@@ -176,7 +198,7 @@ def _build_dynamic_tools(
                     payload["interviewTypeId"] = _interview_type_id
 
                 # Pass session start time so the backend can record it accurately
-                if function_name == "endInterview" and agent_state.get("session_start_time"):
+                if _ends_interview and agent_state.get("session_start_time"):
                     payload["started_at"] = agent_state["session_start_time"].isoformat()
 
                 agent_secret = os.getenv("AGENT_SECRET")
@@ -210,8 +232,10 @@ def _build_dynamic_tools(
                                     {"type": "tool_success", "tool": function_name},
                                 )
 
-                            # Mark interview as ended so the shutdown guard is skipped
-                            if function_name == "endInterview":
+                            # Mark interview as ended so the shutdown guard is skipped.
+                            # Detected by tool name OR by the webhook URL so that custom
+                            # agents using a non-standard function name still work.
+                            if _ends_interview:
                                 agent_state["interview_ended"] = True
                                 if room:
                                     await _publish_room_event(
@@ -338,12 +362,18 @@ class GenericAgent(Agent):
             session_ref=self._session_ref,
         )
 
-        # Append tool usage guidance to instructions for interview agents
+        # Append tool usage guidance to instructions for interview agents.
+        # Detected by tool name OR by webhook URL so that custom agents whose
+        # admins chose a non-standard function name still get the guidance.
         effective_instructions = base_instructions or "You are a helpful assistant."
-        if any(t for t in (tools_config or []) if t.get("name") == "endInterview"):
+        end_interview_tool = next(
+            (t for t in (tools_config or []) if _is_end_interview_tool(t)), None
+        )
+        if end_interview_tool:
+            tool_fn_name = end_interview_tool.get("name", "endInterview")
             effective_instructions += (
                 "\n\n## Tool Usage Instructions\n"
-                "- You MUST call the `endInterview` tool when: the candidate asks to be scored, "
+                f"- You MUST call the `{tool_fn_name}` tool when: the candidate asks to be scored, "
                 "says 'end the interview', 'score me', or you have finished all planned questions.\n"
                 "- Provide `score` (0-100), `summary` (written feedback), and `questions_asked` "
                 "(list of every question with `question`, `answer`, `rating` 1-10, `feedback`).\n"
