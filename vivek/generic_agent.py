@@ -9,6 +9,11 @@ from livekit.agents import (
 )
 from livekit.agents.llm import function_tool
 
+try:
+    from memory_service import memory_service as _memory_service  # type: ignore[import]
+except Exception:  # memory_service deps may not be installed in all envs
+    _memory_service = None
+
 logger = logging.getLogger("generic-agent")
 
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
@@ -208,16 +213,16 @@ class GenericAgent(Agent):
 
         # ── Inject past-session memories so returning users get continuity ──
         try:
-            from memory_service import memory_service  # imported lazily to avoid circular deps
-            memories = await memory_service.search(self.user_id, self.topic, limit=3)
-            if memories:
-                memory_lines = "\n".join(
-                    f"- {m.get('memory', str(m))}" for m in memories
-                )
-                memory_ctx = f"\nPast session context for this candidate:\n{memory_lines}\n"
-                merged = f"{self.instructions}{memory_ctx}"
-                await self.update_instructions(merged)
-                logger.info("Injected %d past memories for user %s", len(memories), self.user_id)
+            if _memory_service is not None:
+                memories = await _memory_service.search(self.user_id, self.topic, limit=3)
+                if memories:
+                    memory_lines = "\n".join(
+                        f"- {m.get('memory', str(m))}" for m in memories
+                    )
+                    memory_ctx = f"\nPast session context for this candidate:\n{memory_lines}\n"
+                    merged = f"{self.instructions}{memory_ctx}"
+                    await self.update_instructions(merged)
+                    logger.info("Injected %d past memories for user %s", len(memories), self.user_id)
         except Exception as mem_exc:
             logger.debug("Could not load past memories: %s", mem_exc)
         

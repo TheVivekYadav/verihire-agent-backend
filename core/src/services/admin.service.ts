@@ -187,11 +187,11 @@ export class AdminService {
         // Chunk long content before indexing to avoid blowing out the LLM
         // context window.  Each chunk is indexed as a separate vector with the
         // same metadata so search still surfaces the correct entry.
-        const CHUNK_SIZE = 1500;
+        const KB_CHUNK_SIZE = 1500; // ~300-400 tokens; keeps individual chunks within model context limits
         const text = `${entry.title}\n\n${entry.content}`;
         const chunks: string[] = [];
-        for (let i = 0; i < text.length; i += CHUNK_SIZE) {
-            chunks.push(text.slice(i, i + CHUNK_SIZE));
+        for (let i = 0; i < text.length; i += KB_CHUNK_SIZE) {
+            chunks.push(text.slice(i, i + KB_CHUNK_SIZE));
         }
 
         const baseMetadata = {

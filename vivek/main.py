@@ -217,7 +217,7 @@ async def entrypoint(ctx: JobContext):
     # end_interview is called, record a minimal entry so the credit isn't
     # silently lost.
     async def _on_shutdown_check_incomplete():
-        if not getattr(agent, "interview_ended", True):
+        if not getattr(agent, "interview_ended", False):
             logger.warning(
                 "Session ended without end_interview for user=%s topic=%s; recording incomplete.",
                 room_info.user_id,

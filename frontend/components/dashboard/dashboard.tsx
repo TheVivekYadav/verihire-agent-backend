@@ -215,7 +215,7 @@ export function Dashboard() {
               Your profile is {profileScore}% complete.
             </p>
             <p className="text-muted-foreground mt-1 text-sm">
-              Completing your profile lets the AI ask personalised questions during interviews.{' '}
+              Completing your profile lets the AI ask personalized questions during interviews.{' '}
               <a href="/profile" className="underline">Complete your profile →</a>
             </p>
           </div>
