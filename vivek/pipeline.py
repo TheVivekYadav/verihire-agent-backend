@@ -131,6 +131,8 @@ def build_session(
     custom_instructions: Optional[str] = (agent_config or {}).get("customInstructions")
     tools_config: list = (agent_config or {}).get("tools", [])
     on_enter_webhook: Optional[str] = (agent_config or {}).get("onEnterWebhook")
+    # interviewTypeId from the agent config is used for RAG knowledge-base lookups
+    interview_type_id: Optional[str] = (agent_config or {}).get("interviewTypeId")
 
     logger.info(
         "Creating GenericAgent for user=%s topic=%s llm=%s interviewTypeId=%s",

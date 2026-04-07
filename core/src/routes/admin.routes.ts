@@ -582,6 +582,85 @@ router.post('/rooms/dispatch', async (req, res) => {
     }
 });
 
+/**
+ * GET /api/admin/rooms/:roomName/participants
+ * List all participants in a LiveKit room.
+ */
+router.get('/rooms/:roomName/participants', async (req, res) => {
+    try {
+        const roomName = (req.params.roomName || '').trim();
+        if (!roomName) {
+            return res.status(400).json({ error: 'roomName is required' });
+        }
+
+        const participants = await adminService.listParticipants(roomName);
+        res.json({ participants });
+    } catch (error) {
+        console.error('[Admin] Error listing participants:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/admin/rooms/:roomName/remove-participant
+ * Remove (kick) a participant from a LiveKit room.
+ * Body: { participantIdentity: string }
+ */
+router.post('/rooms/:roomName/remove-participant', async (req, res) => {
+    try {
+        const roomName = (req.params.roomName || '').trim();
+        const { participantIdentity } = req.body as { participantIdentity?: string };
+
+        if (!roomName) {
+            return res.status(400).json({ error: 'roomName is required' });
+        }
+        if (!participantIdentity) {
+            return res.status(400).json({ error: 'participantIdentity is required' });
+        }
+
+        const result = await adminService.removeParticipant(roomName, participantIdentity);
+        res.json(result);
+    } catch (error) {
+        console.error('[Admin] Error removing participant:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/admin/rooms/:roomName/mute-participant
+ * Mute or unmute a participant's audio track in a LiveKit room.
+ * Body: { participantIdentity: string, trackSid: string, muted: boolean }
+ */
+router.post('/rooms/:roomName/mute-participant', async (req, res) => {
+    try {
+        const roomName = (req.params.roomName || '').trim();
+        const { participantIdentity, trackSid, muted } = req.body as {
+            participantIdentity?: string;
+            trackSid?: string;
+            muted?: boolean;
+        };
+
+        if (!roomName) {
+            return res.status(400).json({ error: 'roomName is required' });
+        }
+        if (!participantIdentity) {
+            return res.status(400).json({ error: 'participantIdentity is required' });
+        }
+        if (!trackSid) {
+            return res.status(400).json({ error: 'trackSid is required' });
+        }
+        if (muted === undefined) {
+            return res.status(400).json({ error: 'muted is required' });
+        }
+
+        const result = await adminService.muteParticipantTrack(roomName, participantIdentity, trackSid, muted);
+        res.json(result);
+    } catch (error) {
+        console.error('[Admin] Error muting participant track:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 // ── Voice Agent Configs ───────────────────────────────────────────────────────
 
 /**

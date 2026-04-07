@@ -155,6 +155,9 @@ class GenericAgent(Agent):
     """A generic, configuration-driven voice agent.
     
     Its instructions and tools are entirely dictated by the backend configuration.
+    On session start it automatically retrieves relevant knowledge-base entries
+    (RAG) and injects them into the system prompt so the agent can give
+    context-aware, topic-grounded answers during interviews.
     """
     
     def __init__(
@@ -193,6 +196,8 @@ class GenericAgent(Agent):
         self.session_id = session_id
         self.topic = topic
         self.on_enter_webhook = on_enter_webhook
+        # interview_type_id used for RAG knowledge-base lookup; falls back to topic
+        self.interview_type_id = interview_type_id or topic
 
         # Set to True by the end_interview tool closure so the shutdown callback
         # can detect incomplete sessions and persist a minimal record.
@@ -200,6 +205,70 @@ class GenericAgent(Agent):
         
         logger.info("GenericAgent initialized for user: %s, topic: %s, interviewTypeId: %s",
                     user_id, topic, interview_type_id)
+
+    async def _fetch_rag_context(self) -> str:
+        """Fetch relevant knowledge-base entries for the current topic (RAG).
+
+        Calls ``POST /api/webhooks/knowledge-search`` which requires the
+        agent secret and returns a ``context`` string built from the top
+        matching knowledge-base documents.
+
+        Returns an empty string when no relevant entries are found or when
+        the backend is unavailable.
+        """
+        agent_secret = os.getenv("AGENT_SECRET")
+        if not agent_secret:
+            logger.warning("RAG: AGENT_SECRET not set – skipping knowledge-base lookup")
+            return ""
+
+        backend_url = BACKEND_URL.rstrip("/")
+        headers = {
+            "Content-Type": "application/json",
+            "X-Agent-Secret": agent_secret,
+        }
+        payload = {
+            "userId": self.user_id,
+            "sessionId": self.session_id,
+            "interviewTypeId": self.interview_type_id,
+            "query": f"Key concepts, questions, and knowledge for {self.topic} interview",
+        }
+
+        try:
+            async with httpx.AsyncClient() as client:
+                rsp = await client.post(
+                    f"{backend_url}/api/webhooks/knowledge-search",
+                    json=payload,
+                    headers=headers,
+                    timeout=8.0,
+                )
+
+            if rsp.status_code == 200:
+                context = rsp.json().get("context", "").strip()
+                if context:
+                    logger.info(
+                        "RAG: loaded %d chars of knowledge-base context for topic '%s'",
+                        len(context),
+                        self.topic,
+                    )
+                    await _log_agent_event(
+                        self.user_id,
+                        self.session_id,
+                        "agent_rag_loaded",
+                        {"topic": self.topic, "contextLength": len(context)},
+                    )
+                else:
+                    logger.info("RAG: no knowledge-base entries found for topic '%s'", self.topic)
+                return context
+            else:
+                logger.warning(
+                    "RAG: knowledge-search returned %s – %s",
+                    rsp.status_code,
+                    rsp.text[:200],
+                )
+        except Exception as exc:
+            logger.warning("RAG: error fetching knowledge context: %s", exc)
+
+        return ""
 
     async def on_enter(self):
         """Called when agent enters the session"""
@@ -211,6 +280,11 @@ class GenericAgent(Agent):
             {"topic": self.topic}
         )
 
+        # ── RAG: inject knowledge-base context into instructions ──────────
+        rag_context = await self._fetch_rag_context()
+        if rag_context:
+            merged = f"{self.instructions}\n\n## Relevant Knowledge Base Context\n{rag_context}"
+            await self.update_instructions(merged)
         # ── Inject past-session memories so returning users get continuity ──
         try:
             if _memory_service is not None:

@@ -534,6 +534,65 @@ export class AdminService {
             destroyed: true,
         };
     }
+
+    /**
+     * Remove (kick/ban) a participant from a room.
+     */
+    async removeParticipant(roomName: string, participantIdentity: string): Promise<{ roomName: string; participantIdentity: string; removed: boolean }> {
+        const client = new RoomServiceClient(
+            livekitConfig.url,
+            livekitConfig.apiKey,
+            livekitConfig.apiSecret
+        );
+
+        await client.removeParticipant(roomName, participantIdentity);
+
+        return { roomName, participantIdentity, removed: true };
+    }
+
+    /**
+     * Mute (or unmute) a specific published track for a participant.
+     * Passing muted=true silences them; muted=false un-mutes.
+     */
+    async muteParticipantTrack(
+        roomName: string,
+        participantIdentity: string,
+        trackSid: string,
+        muted: boolean
+    ): Promise<{ roomName: string; participantIdentity: string; trackSid: string; muted: boolean }> {
+        const client = new RoomServiceClient(
+            livekitConfig.url,
+            livekitConfig.apiKey,
+            livekitConfig.apiSecret
+        );
+
+        await client.mutePublishedTrack(roomName, participantIdentity, trackSid, muted);
+
+        return { roomName, participantIdentity, trackSid, muted };
+    }
+
+    /**
+     * List all participants in a room.
+     */
+    async listParticipants(roomName: string): Promise<{ identity: string; name: string; joinedAt: string; tracks: { sid: string; source: string; muted: boolean }[] }[]> {
+        const client = new RoomServiceClient(
+            livekitConfig.url,
+            livekitConfig.apiKey,
+            livekitConfig.apiSecret
+        );
+
+        const participants = await client.listParticipants(roomName);
+        return participants.map((p) => ({
+            identity: p.identity,
+            name: p.name,
+            joinedAt: new Date(Number(p.joinedAt) * 1000).toISOString(),
+            tracks: p.tracks.map((t) => ({
+                sid: t.sid,
+                source: t.source.toString(),
+                muted: t.muted,
+            })),
+        }));
+    }
 }
 
 export const adminService = new AdminService();
