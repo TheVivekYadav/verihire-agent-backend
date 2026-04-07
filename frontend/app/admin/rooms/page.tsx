@@ -770,7 +770,7 @@ export default function RoomsPage() {
                 )}
                 <button
                   onClick={() => void joinAsAdmin(room.name)}
-                  className="border-border text-muted-foreground hover:bg-accent flex-1 rounded-lg border py-1.5 text-xs font-medium text-green-600 transition-colors hover:border-green-500/40"
+                  className="flex-1 rounded-lg border border-green-500/30 py-1.5 text-xs font-medium text-green-600 transition-colors hover:bg-green-500/10"
                   title="Join this room as an admin observer"
                 >
                   <LogIn className="mr-1 inline h-3 w-3" />

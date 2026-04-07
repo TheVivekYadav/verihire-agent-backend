@@ -88,7 +88,7 @@ const BUILT_IN_TOOLS = [
   },
   {
     name: 'endInterview',
-    description: 'End the interview, save the final score and feedback, and say goodbye to the candidate. You MUST call this tool when: the candidate asks to be scored, the candidate says "end the interview", or you have asked all planned questions. Provide a score from 0-100, a written summary, and the list of questions asked with answers and per-question ratings.',
+    description: 'End the interview and save the final score, summary, and per-question feedback. Call this when the candidate asks to be scored or you have asked all planned questions.',
     webhookUrl: `${BACKEND_URL}/api/webhooks/interview/end`,
     parameters: {
       type: 'object',

@@ -67,6 +67,12 @@ function nameInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+/** Derive a display name for an agent tile. */
+function agentDisplayName(name: string | undefined, index: number, totalAgents: number): string {
+  if (name) return name;
+  return totalAgents > 1 ? `AI Interviewer ${index + 1}` : 'AI Interviewer';
+}
+
 interface SessionViewProps {
   appConfig: AppConfig;
 }
@@ -539,7 +545,7 @@ export const SessionView = ({
                       <div key={p.identity} className="flex flex-col gap-1">
                         <ParticipantTile
                           identity={p.identity}
-                          name={p.name || `AI Interviewer ${agentParticipants.length > 1 ? idx + 1 : ''}`}
+                          name={agentDisplayName(p.name, idx, agentParticipants.length)}
                           label={agentStateLabel(agentState, isWaiting)}
                           isAgent
                           isWaiting={isWaiting}
@@ -623,7 +629,7 @@ export const SessionView = ({
                       <div key={p.identity} className="flex flex-col gap-2">
                         <ParticipantTile
                           identity={p.identity}
-                          name={p.name || `AI Interviewer ${agentParticipants.length > 1 ? idx + 1 : ''}`}
+                          name={agentDisplayName(p.name, idx, agentParticipants.length)}
                           label={agentStateLabel(agentState, isWaiting)}
                           isAgent
                           isWaiting={isWaiting}
@@ -742,7 +748,7 @@ export const SessionView = ({
                         </div>
                         <div className="min-w-0">
                           <p className="text-foreground truncate text-xs font-medium">
-                            {p.name || `AI Interviewer${agentParticipants.length > 1 ? ` ${idx + 1}` : ''}`}
+                            {agentDisplayName(p.name, idx, agentParticipants.length)}
                           </p>
                           <p className="text-muted-foreground text-xs">{agentStateLabel(agentState, isWaiting)}</p>
                         </div>

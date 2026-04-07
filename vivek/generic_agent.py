@@ -148,8 +148,6 @@ def _build_dynamic_tools(
             _interview_type_id: Optional[str] = interview_type_id,
         ):
             async def _webhook_tool_impl(**kwargs):
-                room = getattr(getattr(session_ref[0], "room", None), None, None) if session_ref[0] else None
-                # Try to get room from session
                 try:
                     room = session_ref[0].room if session_ref[0] else None
                 except Exception:
@@ -245,15 +243,16 @@ def _build_dynamic_tools(
                     except Exception as exc:
                         last_exc = exc
                         if attempt == 0:
+                            # Only retry once (attempt 0 → retry; attempt 1 → give up)
                             logger.warning(
-                                "Tool '%s' attempt %d failed: %s — retrying",
+                                "Tool '%s' attempt %d failed: %s — retrying once",
                                 function_name,
                                 attempt + 1,
                                 exc,
                             )
                             await asyncio.sleep(0.5)
 
-                # Both attempts failed
+                # Both attempts exhausted
                 reason = str(last_exc)
                 logger.warning("Tool '%s' failed after retries: %s", function_name, reason)
                 await _log_agent_event(
