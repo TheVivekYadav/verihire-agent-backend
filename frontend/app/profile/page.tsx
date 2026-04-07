@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useUser } from '@clerk/nextjs';
 import Link from 'next/link';
-import { Briefcase, Code, GraduationCap, Loader2, Pencil, User } from 'lucide-react';
+import { Briefcase, Code, GraduationCap, Loader2, NetworkIcon, Pencil, User } from 'lucide-react';
 import { motion } from 'motion/react';
+import { SkillGraph } from '@/components/profile/skill-graph';
 
 interface Profile {
   name: string;
@@ -19,10 +21,14 @@ interface Profile {
   }[];
 }
 
+type ProfileTab = 'overview' | 'graph';
+
 export default function ProfilePage() {
+  const { user } = useUser();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<ProfileTab>('overview');
 
   const fetchProfile = async () => {
     setLoading(true);
@@ -83,6 +89,8 @@ export default function ProfilePage() {
     );
   }
 
+  const userId = user?.id ?? '';
+
   return (
     <div className="container mx-auto max-w-4xl p-6 py-12">
       <motion.div
@@ -119,65 +127,110 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Skills */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Code className="text-primary h-5 w-5" />
-            <h2 className="text-xl font-semibold">Skills</h2>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {(profile.skills || []).map((skill, i) => (
-              <span
-                key={i}
-                className="bg-secondary text-secondary-foreground rounded-full px-3 py-1 text-sm font-medium"
-              >
-                {skill}
-              </span>
-            ))}
-            {(profile.skills || []).length === 0 && (
-              <p className="text-muted-foreground text-sm">No skills added yet.</p>
-            )}
-          </div>
+        {/* Tab navigation */}
+        <div className="border-border bg-muted flex gap-1 rounded-xl border p-1">
+          {(
+            [
+              { key: 'overview', label: 'Profile', icon: <User className="h-4 w-4" /> },
+              { key: 'graph', label: 'Skill Graph', icon: <NetworkIcon className="h-4 w-4" /> },
+            ] as { key: ProfileTab; label: string; icon: React.ReactNode }[]
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
+                activeTab === tab.key
+                  ? 'bg-background text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {tab.icon}
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        {/* Experience */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Briefcase className="text-primary h-5 w-5" />
-            <h2 className="text-xl font-semibold">Experience</h2>
-          </div>
-          <div className="grid gap-4">
-            {(profile.experience || []).map((exp, i) => (
-              <div key={i} className="border-input bg-card rounded-lg border p-4 shadow-sm">
-                <h3 className="font-semibold">{exp.title}</h3>
-                <p className="text-muted-foreground">{exp.company}</p>
-                <p className="text-sm text-gray-500">{exp.duration}</p>
+        {activeTab === 'overview' && (
+          <div className="space-y-8">
+            {/* Skills */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <Code className="text-primary h-5 w-5" />
+                <h2 className="text-xl font-semibold">Skills</h2>
               </div>
-            ))}
-            {(profile.experience || []).length === 0 && (
-              <p className="text-muted-foreground text-sm">No experience added yet.</p>
-            )}
-          </div>
-        </div>
+              <div className="flex flex-wrap gap-2">
+                {(profile.skills || []).map((skill, i) => (
+                  <span
+                    key={i}
+                    className="bg-secondary text-secondary-foreground rounded-full px-3 py-1 text-sm font-medium"
+                  >
+                    {skill}
+                  </span>
+                ))}
+                {(profile.skills || []).length === 0 && (
+                  <p className="text-muted-foreground text-sm">No skills added yet.</p>
+                )}
+              </div>
+            </div>
 
-        {/* Education */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <GraduationCap className="text-primary h-5 w-5" />
-            <h2 className="text-xl font-semibold">Education</h2>
-          </div>
-          <div className="grid gap-4">
-            {(profile.education || []).map((edu, i) => (
-              <div key={i} className="border-input bg-card rounded-lg border p-4 shadow-sm">
-                <h3 className="font-semibold">{edu.school}</h3>
-                <p className="text-muted-foreground">{edu.degree}</p>
+            {/* Experience */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <Briefcase className="text-primary h-5 w-5" />
+                <h2 className="text-xl font-semibold">Experience</h2>
               </div>
-            ))}
-            {(profile.education || []).length === 0 && (
-              <p className="text-muted-foreground text-sm">No education added yet.</p>
+              <div className="grid gap-4">
+                {(profile.experience || []).map((exp, i) => (
+                  <div key={i} className="border-input bg-card rounded-lg border p-4 shadow-sm">
+                    <h3 className="font-semibold">{exp.title}</h3>
+                    <p className="text-muted-foreground">{exp.company}</p>
+                    <p className="text-sm text-gray-500">{exp.duration}</p>
+                  </div>
+                ))}
+                {(profile.experience || []).length === 0 && (
+                  <p className="text-muted-foreground text-sm">No experience added yet.</p>
+                )}
+              </div>
+            </div>
+
+            {/* Education */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <GraduationCap className="text-primary h-5 w-5" />
+                <h2 className="text-xl font-semibold">Education</h2>
+              </div>
+              <div className="grid gap-4">
+                {(profile.education || []).map((edu, i) => (
+                  <div key={i} className="border-input bg-card rounded-lg border p-4 shadow-sm">
+                    <h3 className="font-semibold">{edu.school}</h3>
+                    <p className="text-muted-foreground">{edu.degree}</p>
+                  </div>
+                ))}
+                {(profile.education || []).length === 0 && (
+                  <p className="text-muted-foreground text-sm">No education added yet.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'graph' && (
+          <div className="border-border bg-card rounded-xl border p-6 shadow-sm">
+            <h2 className="text-foreground mb-2 flex items-center gap-2 text-lg font-semibold">
+              <NetworkIcon className="h-5 w-5 text-primary" />
+              Skill Knowledge Graph
+            </h2>
+            <p className="text-muted-foreground mb-6 text-sm">
+              Your skills and interview practice history visualised as a graph. Nodes sized by practice
+              frequency; colour indicates proficiency score.
+            </p>
+            {userId ? (
+              <SkillGraph userId={userId} />
+            ) : (
+              <p className="text-muted-foreground text-sm">Loading user data…</p>
             )}
           </div>
-        </div>
+        )}
       </motion.div>
     </div>
   );

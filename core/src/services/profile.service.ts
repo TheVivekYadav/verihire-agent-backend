@@ -372,6 +372,199 @@ export class ProfileService {
 export const profileService = new ProfileService();
 
 // ────────────────────────────────────────────────────────────────────────────
+// Skill graph & learning path
+// ────────────────────────────────────────────────────────────────────────────
+
+export interface SkillGraphNode {
+    id: string;
+    label: string;
+    type: 'user' | 'skill' | 'practiced';
+    avgScore?: number;
+    sessions?: number;
+    lastScore?: number;
+}
+
+export interface SkillGraphLink {
+    source: string;
+    target: string;
+    type: 'HAS_SKILL' | 'PRACTICED';
+    avgScore?: number;
+}
+
+export interface SkillGraph {
+    nodes: SkillGraphNode[];
+    links: SkillGraphLink[];
+}
+
+export interface LearningPathItem {
+    topic: string;
+    currentScore: number;
+    sessions: number;
+    reason: string;
+}
+
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+
+const PROFICIENT_THRESHOLD = 70;
+const WEAK_THRESHOLD = 40;
+
+export class SkillGraphService {
+    /**
+     * Returns a D3-ready skill graph for the user.
+     * Combines HAS_SKILL edges (profile skills) and PRACTICED edges (interview history).
+     */
+    async getSkillGraph(userId: string): Promise<SkillGraph> {
+        const session = getSession();
+        try {
+            const result = await session.run(
+                `
+                MATCH (u:User {userId: $userId})
+                OPTIONAL MATCH (u)-[:HAS_SKILL]->(s:Skill)
+                OPTIONAL MATCH (u)-[p:PRACTICED]->(ps:Skill)
+                RETURN
+                    u.userId AS userId,
+                    u.name   AS userName,
+                    collect(DISTINCT {name: s.name}) AS profileSkills,
+                    collect(DISTINCT {
+                        name:      ps.name,
+                        avgScore:  p.avgScore,
+                        sessions:  p.sessions,
+                        lastScore: p.lastScore
+                    }) AS practicedSkills
+                `,
+                { userId }
+            );
+
+            if (result.records.length === 0) {
+                return { nodes: [], links: [] };
+            }
+
+            const r = result.records[0];
+            const userName: string = r.get('userName') || 'Me';
+
+            const nodes: SkillGraphNode[] = [];
+            const links: SkillGraphLink[] = [];
+            const seen = new Set<string>();
+
+            // User centre node
+            nodes.push({ id: userId, label: userName, type: 'user' });
+
+            // Profile skills (HAS_SKILL)
+            const profileSkills = (r.get('profileSkills') as { name: string | null }[])
+                .filter((s) => s.name);
+            for (const s of profileSkills) {
+                const id = `skill:${s.name}`;
+                if (!seen.has(id)) {
+                    nodes.push({ id, label: s.name!, type: 'skill' });
+                    seen.add(id);
+                }
+                links.push({ source: userId, target: id, type: 'HAS_SKILL' });
+            }
+
+            // Practiced skills (PRACTICED from interview history)
+            const practicedSkills = (r.get('practicedSkills') as {
+                name: string | null;
+                avgScore: number | null;
+                sessions: number | null;
+                lastScore: number | null;
+            }[]).filter((s) => s.name);
+
+            for (const s of practicedSkills) {
+                const id = `skill:${s.name}`;
+                if (!seen.has(id)) {
+                    nodes.push({
+                        id,
+                        label: s.name!,
+                        type: 'practiced',
+                        avgScore: s.avgScore ?? undefined,
+                        sessions: s.sessions ?? undefined,
+                        lastScore: s.lastScore ?? undefined,
+                    });
+                    seen.add(id);
+                } else {
+                    // Enrich existing node with practice data
+                    const existing = nodes.find((n) => n.id === id);
+                    if (existing) {
+                        existing.avgScore = s.avgScore ?? undefined;
+                        existing.sessions = s.sessions ?? undefined;
+                        existing.lastScore = s.lastScore ?? undefined;
+                        if (existing.type === 'skill') existing.type = 'practiced';
+                    }
+                }
+                links.push({
+                    source: userId,
+                    target: id,
+                    type: 'PRACTICED',
+                    avgScore: s.avgScore ?? undefined,
+                });
+            }
+
+            return { nodes, links };
+        } catch (error) {
+            console.error('[SkillGraph] Error:', error);
+            throw error;
+        } finally {
+            await session.close();
+        }
+    }
+
+    /**
+     * Returns 3–5 recommended topics the user should focus on, ordered by
+     * lowest average score first.  Topics the user has never practiced are
+     * included with a score of 0.
+     */
+    async getLearningPath(userId: string): Promise<LearningPathItem[]> {
+        const session = getSession();
+        try {
+            // Fetch practiced topics with their running avg
+            const result = await session.run(
+                `
+                MATCH (u:User {userId: $userId})
+                OPTIONAL MATCH (u)-[p:PRACTICED]->(s:Skill)
+                RETURN
+                    collect({
+                        name:     s.name,
+                        avgScore: p.avgScore,
+                        sessions: p.sessions
+                    }) AS practiced
+                `,
+                { userId }
+            );
+
+            if (result.records.length === 0) return [];
+
+            const practiced = (result.records[0].get('practiced') as {
+                name: string | null;
+                avgScore: number | null;
+                sessions: number | null;
+            }[]).filter((x) => x.name);
+
+            // Weak topics: practiced but avg < 70
+            const weak: LearningPathItem[] = practiced
+                .filter((x) => (x.avgScore ?? 0) < PROFICIENT_THRESHOLD)
+                .map((x) => ({
+                    topic: x.name!,
+                    currentScore: Math.round(x.avgScore ?? 0),
+                    sessions: x.sessions ?? 0,
+                    reason: (x.avgScore ?? 0) < WEAK_THRESHOLD ? 'Needs significant work' : 'Room to improve',
+                }))
+                .sort((a, b) => a.currentScore - b.currentScore);
+
+            return weak.slice(0, 5);
+        } catch (error) {
+            console.error('[LearningPath] Error:', error);
+            throw error;
+        } finally {
+            await session.close();
+        }
+    }
+}
+
+export const skillGraphService = new SkillGraphService();
+
+// ────────────────────────────────────────────────────────────────────────────
 // Profile completeness
 // ────────────────────────────────────────────────────────────────────────────
 

@@ -43,6 +43,32 @@ export class InterviewService {
 
             const interviewProps = result.records[0].get('i').properties;
 
+            // 1b. Upsert PRACTICED relationship with running average for skill-graph queries.
+            // ON MATCH: Cypher evaluates all RHS from the current state before applying SET,
+            // so (totalScore + score) / (sessions + 1) gives the correct new avg even though
+            // sessions hasn't been incremented yet at evaluation time.
+            const score = data.score ?? 0;
+            await session.run(
+                `
+                MATCH (u:User {userId: $userId})
+                MERGE (s:Skill {name: $topic})
+                MERGE (u)-[p:PRACTICED]->(s)
+                ON CREATE SET
+                    p.sessions   = 1,
+                    p.totalScore = $score,
+                    p.lastScore  = $score,
+                    p.avgScore   = toFloat($score),
+                    p.lastAt     = datetime()
+                ON MATCH SET
+                    p.avgScore   = toFloat(p.totalScore + $score) / (p.sessions + 1),
+                    p.totalScore = p.totalScore + $score,
+                    p.sessions   = p.sessions + 1,
+                    p.lastScore  = $score,
+                    p.lastAt     = datetime()
+                `,
+                { userId, topic: data.topic, score }
+            );
+
             // 2. Dual-write to MongoDB for rich querying
             const detailsArray = Array.isArray(data.details)
                 ? data.details as { question: string; answer: string; rating: number; feedback: string }[]
