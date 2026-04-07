@@ -144,7 +144,7 @@ export class WebhookController {
                 topic,
                 score: 0,
                 summary: `Session ended without completion. Reason: ${reason || 'unknown'}`,
-                details: [],
+                details: {},
             });
 
             this.logAgentEvent('agent_interview_incomplete', userId, sessionId, req, { topic, reason });
