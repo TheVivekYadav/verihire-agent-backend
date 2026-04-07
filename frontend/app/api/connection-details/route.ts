@@ -60,6 +60,7 @@ export async function POST(req: Request) {
     const topic: string = body?.topic || 'general'; // Default topic if not provided
     const requestedRoomName: string | undefined = body?.roomName;
     const requestedAgentConfigId: string | undefined = body?.agentConfigId;
+    const interviewTypeId: string | undefined = body?.interviewTypeId;
     // Fallback keeps dynamic agent tools/webhooks active even if client omitted the id.
     const agentConfigId: string | undefined = requestedAgentConfigId || DEFAULT_AGENT_CONFIG_ID;
 
@@ -111,6 +112,7 @@ export async function POST(req: Request) {
           roomName,
           agentName,
           agentConfigId,
+          ...(interviewTypeId ? { interviewTypeId } : {}),
         }),
       });
 

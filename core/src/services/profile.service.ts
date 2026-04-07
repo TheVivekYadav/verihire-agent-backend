@@ -47,6 +47,16 @@ export interface AgentProfileData {
     education?: EducationEntry[];
 }
 
+export interface FullProfile {
+    name?: string;
+    email?: string;
+    linkedinUrl?: string;
+    githubUrl?: string;
+    skills: string[];
+    experience: { company: string; role: string; duration: string; description?: string }[];
+    education: { institution: string; degree: string; field: string; year?: string }[];
+}
+
 export class ProfileService {
     async getProfile(userId: string) {
         const session = getSession();
@@ -73,6 +83,80 @@ export class ProfileService {
             return profile;
         } catch (error) {
             console.error(`[Profile] Error fetching profile:`, error);
+            throw error;
+        } finally {
+            await session.close();
+        }
+    }
+
+    /**
+     * Fetch the user's full profile including connected Skills, Experience,
+     * and Education nodes.  Used by the interview context webhook so the agent
+     * can ask personalised questions.
+     */
+    async getFullProfile(userId: string): Promise<FullProfile | null> {
+        const session = getSession();
+        try {
+            const result = await session.run(
+                `
+                MATCH (u:User {userId: $userId})
+                OPTIONAL MATCH (u)-[:HAS_SKILL]->(s:Skill)
+                OPTIONAL MATCH (u)-[:HAS_EXPERIENCE]->(e:Experience)
+                OPTIONAL MATCH (u)-[:HAS_EDUCATION]->(edu:Education)
+                RETURN u,
+                       collect(DISTINCT s.name)               AS skills,
+                       collect(DISTINCT {
+                           company:     e.company,
+                           role:        e.role,
+                           duration:    e.duration,
+                           description: e.description
+                       })                                      AS experience,
+                       collect(DISTINCT {
+                           institution: edu.institution,
+                           degree:      edu.degree,
+                           field:       edu.field,
+                           year:        edu.year
+                       })                                      AS education
+                `,
+                { userId }
+            );
+
+            if (result.records.length === 0) return null;
+
+            const r = result.records[0];
+            const u = r.get('u')?.properties ?? {};
+
+            const skills: string[] = (r.get('skills') as (string | null)[]).filter(Boolean) as string[];
+
+            const experience = (r.get('experience') as Record<string, unknown>[])
+                .filter((e) => e.company)
+                .map((e) => ({
+                    company: String(e.company ?? ''),
+                    role: String(e.role ?? ''),
+                    duration: String(e.duration ?? ''),
+                    ...(e.description ? { description: String(e.description) } : {}),
+                }));
+
+            const education = (r.get('education') as Record<string, unknown>[])
+                .filter((e) => e.institution)
+                .map((e) => ({
+                    institution: String(e.institution ?? ''),
+                    degree: String(e.degree ?? ''),
+                    field: String(e.field ?? ''),
+                    ...(e.year ? { year: String(e.year) } : {}),
+                }));
+
+            return {
+                name: u.name,
+                email: u.email,
+                linkedinUrl: u.linkedinUrl,
+                githubUrl: u.githubUrl,
+                skills,
+                experience,
+                education,
+            };
+        } catch (error) {
+            console.error(`[Profile] Error fetching full profile:`, error);
             throw error;
         } finally {
             await session.close();

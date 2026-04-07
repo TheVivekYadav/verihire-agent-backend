@@ -47,7 +47,8 @@ def _build_dynamic_tools(
     tools_config: List[Dict[str, Any]],
     user_id: str,
     session_id: str,
-    topic: str
+    topic: str,
+    interview_type_id: Optional[str] = None,
 ) -> list:
     """Dynamically builds a list of RawFunctionTool objects from the backend config."""
     tools = []
@@ -56,25 +57,37 @@ def _build_dynamic_tools(
         fn_name = tool_cfg.get("name")
         desc = tool_cfg.get("description", "")
         webhook = tool_cfg.get("webhookUrl")
-        params = tool_cfg.get("parameters", {}).get("properties", {})
-        
+        raw_params = tool_cfg.get("parameters", {})
+
         if not fn_name or not webhook:
-            logger.warning(f"Skipping invalid tool config: {tool_cfg}")
+            logger.warning("Skipping invalid tool config (missing name or webhookUrl): %s", tool_cfg)
             continue
+
+        # Validate that parameters.properties is a dict before passing to the LLM.
+        # A misconfigured admin tool could break the agent silently otherwise.
+        props = raw_params.get("properties") if isinstance(raw_params, dict) else None
+        if props is not None and not isinstance(props, dict):
+            logger.warning(
+                "Tool '%s' has invalid parameters.properties (expected dict, got %s); "
+                "replacing with empty schema.",
+                fn_name,
+                type(props).__name__,
+            )
+            raw_params = {"type": "object", "properties": {}}
             
         raw_schema = {
             "name": fn_name,
             "description": desc,
             "parameters": {
                 "type": "object",
-                "properties": params
+                "properties": raw_params.get("properties", {}) if isinstance(raw_params, dict) else {},
             }
         }
         
         # Create a closure bound to the current tool's webhook URL
-        def make_tool_func(webhook_url, function_name):
+        def make_tool_func(webhook_url, function_name, _interview_type_id=interview_type_id):
             async def _webhook_tool_impl(**kwargs):
-                logger.info(f"Calling dynamic tool: {function_name}")
+                logger.info("Calling dynamic tool: %s", function_name)
                 await _log_agent_event(
                     user_id,
                     session_id,
@@ -87,7 +100,12 @@ def _build_dynamic_tools(
                     "topic": topic,
                     **kwargs
                 }
-                
+                # Inject interviewTypeId so knowledge_search and similar tools
+                # can look up the correct KB entries without requiring the LLM
+                # to know the ID.
+                if _interview_type_id and "interviewTypeId" not in payload:
+                    payload["interviewTypeId"] = _interview_type_id
+
                 agent_secret = os.getenv("AGENT_SECRET")
                 headers = {"Content-Type": "application/json", "X-Agent-Secret": agent_secret or ""}
                 async with httpx.AsyncClient() as client:
@@ -142,18 +160,22 @@ class GenericAgent(Agent):
         base_instructions: str,
         tools_config: List[Dict[str, Any]] = None,
         on_enter_webhook: Optional[str] = None,
+        interview_type_id: Optional[str] = None,
         **kwargs # Pass along llm, stt, vad, tts, etc
     ) -> None:
         
         if not os.getenv("AGENT_SECRET"):
             logger.warning("GenericAgent: AGENT_SECRET is not set in the environment variables!")
+
+        self.interview_type_id = interview_type_id
             
         # Build raw function tools dynamically
         tools_list = _build_dynamic_tools(
             tools_config or [],
             user_id=user_id,
             session_id=session_id,
-            topic=topic
+            topic=topic,
+            interview_type_id=interview_type_id,
         )
         
         super().__init__(
@@ -166,8 +188,13 @@ class GenericAgent(Agent):
         self.session_id = session_id
         self.topic = topic
         self.on_enter_webhook = on_enter_webhook
+
+        # Set to True by the end_interview tool closure so the shutdown callback
+        # can detect incomplete sessions and persist a minimal record.
+        self.interview_ended: bool = False
         
-        logger.info(f"GenericAgent initialized for user: {user_id}, topic: {topic}")
+        logger.info("GenericAgent initialized for user: %s, topic: %s, interviewTypeId: %s",
+                    user_id, topic, interview_type_id)
 
     async def on_enter(self):
         """Called when agent enters the session"""
@@ -178,15 +205,33 @@ class GenericAgent(Agent):
             "agent_session_start",
             {"topic": self.topic}
         )
+
+        # ── Inject past-session memories so returning users get continuity ──
+        try:
+            from memory_service import memory_service  # imported lazily to avoid circular deps
+            memories = await memory_service.search(self.user_id, self.topic, limit=3)
+            if memories:
+                memory_lines = "\n".join(
+                    f"- {m.get('memory', str(m))}" for m in memories
+                )
+                memory_ctx = f"\nPast session context for this candidate:\n{memory_lines}\n"
+                merged = f"{self.instructions}{memory_ctx}"
+                await self.update_instructions(merged)
+                logger.info("Injected %d past memories for user %s", len(memories), self.user_id)
+        except Exception as mem_exc:
+            logger.debug("Could not load past memories: %s", mem_exc)
         
         # Fetch dynamic context from webhook if configured
         if self.on_enter_webhook:
             try:
-                payload = {
+                payload: Dict[str, Any] = {
                     "userId": self.user_id,
                     "sessionId": self.session_id,
-                    "topic": self.topic
+                    "topic": self.topic,
                 }
+                if self.interview_type_id:
+                    payload["interviewTypeId"] = self.interview_type_id
+
                 agent_secret = os.getenv("AGENT_SECRET")
                 headers = {
                     "Content-Type": "application/json",
@@ -213,7 +258,7 @@ class GenericAgent(Agent):
                                 {"topic": self.topic, "hasContext": True}
                             )
                     else:
-                        logger.warning(f"Failed to fetch context: {rsp.status_code} {rsp.text}")
+                        logger.warning("Failed to fetch context: %s %s", rsp.status_code, rsp.text)
                         await _log_agent_event(
                             self.user_id,
                             self.session_id,
@@ -221,7 +266,7 @@ class GenericAgent(Agent):
                             {"statusCode": rsp.status_code, "response": rsp.text[:300]}
                         )
             except Exception as e:
-                logger.warning(f"Error fetching context from webhook {self.on_enter_webhook}: {e}")
+                logger.warning("Error fetching context from webhook %s: %s", self.on_enter_webhook, e)
                 await _log_agent_event(
                     self.user_id,
                     self.session_id,
@@ -231,3 +276,4 @@ class GenericAgent(Agent):
                 
         # Generate the initial greeting based on the newly updated instructions
         await self.session.generate_reply()
+

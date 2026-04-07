@@ -103,6 +103,7 @@ def build_session(
     room_info: RoomInfo,
     vad: Any,
     agent_config: Optional[dict] = None,
+    interview_type_id: Optional[str] = None,
 ) -> Tuple[AgentSession, object]:
     """Build the ``(session, agent)`` pair for the given room.
 
@@ -117,6 +118,10 @@ def build_session(
         and ``customInstructions`` loaded from a :class:`VoiceAgentConfig`
         stored in MongoDB.  When ``None`` the pipeline-level defaults are
         used (``LLM_MODEL``, ``STT_MODEL``, ``TTS_VOICE``).
+    interview_type_id:
+        Optional MongoDB InterviewType ``id`` string.  When provided the
+        agent's on-enter webhook will forward it so the backend can inject
+        the correct knowledge base entries into the session context.
 
     The caller is responsible for calling ``session.start()``.
     """
@@ -128,10 +133,11 @@ def build_session(
     on_enter_webhook: Optional[str] = (agent_config or {}).get("onEnterWebhook")
 
     logger.info(
-        "Creating GenericAgent for user=%s topic=%s llm=%s",
+        "Creating GenericAgent for user=%s topic=%s llm=%s interviewTypeId=%s",
         room_info.user_id,
         room_info.topic,
         llm_model,
+        interview_type_id,
     )
 
     session = AgentSession[dict](
@@ -149,6 +155,8 @@ def build_session(
         base_instructions=custom_instructions,
         tools_config=tools_config,
         on_enter_webhook=on_enter_webhook,
+        interview_type_id=interview_type_id,
     )
 
     return session, agent
+

@@ -63,6 +63,7 @@ export function useRoom(
               topic: topicRef.current ?? options?.topic,
               roomName: options?.roomName,
               agentConfigId: agentConfigIdRef.current,
+              interviewTypeId: appConfig.interviewTypeId,
               room_config: appConfig.agentName
                 ? {
                     agents: [{ agent_name: appConfig.agentName }],

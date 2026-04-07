@@ -38,7 +38,11 @@ export function ViewController() {
   const [selectedMode, setSelectedMode] = useState<AppConfig['interviewMode']>(
     appConfig.interviewMode ?? 'general'
   );
-  const [selectedAgentConfigId] = useState<string | undefined>(DEFAULT_AGENT_CONFIG_ID);
+  // Use the agentConfigId from the URL params (forwarded via appConfig) when
+  // available so that custom interview types get their configured agent.
+  const [selectedAgentConfigId] = useState<string | undefined>(
+    appConfig.initialAgentConfigId ?? DEFAULT_AGENT_CONFIG_ID
+  );
 
   // animation handler holds a reference to stale isSessionActive value
   isSessionActiveRef.current = isSessionActive;
