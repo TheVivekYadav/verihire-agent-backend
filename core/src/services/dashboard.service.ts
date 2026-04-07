@@ -101,6 +101,11 @@ export const dashboardService = new DashboardService();
 // Stats V2 – enriched graph-powered dashboard data
 // ────────────────────────────────────────────────────────────────────────────
 
+/** Day tolerance for considering consecutive interview days part of the same streak */
+const STREAK_DAY_TOLERANCE = 1.5;
+/** Number of past memories to inject into the agent's system prompt */
+const MEMORY_INJECTION_LIMIT = 5;
+
 export interface StatsV2 {
     totalInterviews: number;
     averageScore: number;
@@ -156,7 +161,7 @@ export class DashboardServiceV2 {
                 sessions: number | null;
             }[]).filter((x) => x.topic);
 
-            const skillGaps = practicedRaw
+        const skillGaps = practicedRaw
                 .filter((x) => (x.avgScore ?? 0) < 60)
                 .sort((a, b) => (a.avgScore ?? 0) - (b.avgScore ?? 0))
                 .slice(0, 5)
@@ -228,7 +233,7 @@ function _computeStreak(rawDates: unknown[]): number {
         const prev = new Date(sorted[i - 1]);
         const curr = new Date(sorted[i]);
         const diff = (prev.getTime() - curr.getTime()) / 86_400_000;
-        if (diff <= 1.5) {
+        if (diff <= STREAK_DAY_TOLERANCE) {
             streak++;
         } else {
             break;

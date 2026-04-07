@@ -224,7 +224,11 @@ export default function ProfilePage() {
               Your skills and interview practice history visualised as a graph. Nodes sized by practice
               frequency; colour indicates proficiency score.
             </p>
-            <SkillGraph userId={userId} />
+            {userId ? (
+              <SkillGraph userId={userId} />
+            ) : (
+              <p className="text-muted-foreground text-sm">Loading user data…</p>
+            )}
           </div>
         )}
       </motion.div>

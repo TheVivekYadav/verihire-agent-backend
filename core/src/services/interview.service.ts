@@ -43,7 +43,10 @@ export class InterviewService {
 
             const interviewProps = result.records[0].get('i').properties;
 
-            // 1b. Upsert PRACTICED relationship with running average for skill-graph queries
+            // 1b. Upsert PRACTICED relationship with running average for skill-graph queries.
+            // ON MATCH: Cypher evaluates all RHS from the current state before applying SET,
+            // so (totalScore + score) / (sessions + 1) gives the correct new avg even though
+            // sessions hasn't been incremented yet at evaluation time.
             const score = data.score ?? 0;
             await session.run(
                 `

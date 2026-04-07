@@ -24,6 +24,8 @@ interface SkillGraphData {
 }
 
 interface Props {
+  /** userId is accepted for future use (e.g. admin viewing another user's graph).
+   *  The current fetch relies on the authenticated session cookie instead. */
   userId: string;
 }
 

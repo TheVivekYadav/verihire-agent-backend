@@ -19,6 +19,12 @@ logger = logging.getLogger("generic-agent")
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
 
 # ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+# Number of past memories to inject into the agent's system prompt per session
+MEMORY_INJECTION_LIMIT = 5
+
+# ---------------------------------------------------------------------------
 # Parameters injected automatically by the Python wrapper – never pass to LLM
 # ---------------------------------------------------------------------------
 _INJECTED_PARAMS = frozenset({"userId", "sessionId", "topic", "interviewTypeId"})
@@ -583,7 +589,7 @@ class GenericAgent(Agent):
         # ── Inject past-session memories ─────────────────────────────────
         try:
             if _memory_service is not None:
-                memories = await _memory_service.search(self.user_id, self.topic, limit=5)
+                memories = await _memory_service.search(self.user_id, self.topic, limit=MEMORY_INJECTION_LIMIT)
                 if memories:
                     memory_lines = "\n".join(
                         f"- {m.get('memory', str(m))}" for m in memories

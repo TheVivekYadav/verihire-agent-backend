@@ -403,6 +403,13 @@ export interface LearningPathItem {
     reason: string;
 }
 
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+
+const PROFICIENT_THRESHOLD = 70;
+const WEAK_THRESHOLD = 40;
+
 export class SkillGraphService {
     /**
      * Returns a D3-ready skill graph for the user.
@@ -536,12 +543,12 @@ export class SkillGraphService {
 
             // Weak topics: practiced but avg < 70
             const weak: LearningPathItem[] = practiced
-                .filter((x) => (x.avgScore ?? 0) < 70)
+                .filter((x) => (x.avgScore ?? 0) < PROFICIENT_THRESHOLD)
                 .map((x) => ({
                     topic: x.name!,
                     currentScore: Math.round(x.avgScore ?? 0),
                     sessions: x.sessions ?? 0,
-                    reason: (x.avgScore ?? 0) < 40 ? 'Needs significant work' : 'Room to improve',
+                    reason: (x.avgScore ?? 0) < WEAK_THRESHOLD ? 'Needs significant work' : 'Room to improve',
                 }))
                 .sort((a, b) => a.currentScore - b.currentScore);
 

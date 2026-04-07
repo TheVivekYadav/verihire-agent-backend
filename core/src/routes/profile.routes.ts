@@ -4,6 +4,9 @@ import { profileController } from '../controllers/profile.controller';
 import { profileCompletenessService, skillService, skillGraphService } from '../services/profile.service';
 import { activityLogger } from '../middleware/activityLogger';
 
+/** Base URL for the mem0 managed cloud API */
+const MEM0_API_BASE_URL = process.env.MEM0_API_BASE_URL || 'https://api.mem0.ai/v1';
+
 const router = Router();
 
 // Log authenticated profile mutations
@@ -177,7 +180,7 @@ router.get('/memories', requireAuth, async (req, res) => {
         if (!mem0ApiKey) {
             return res.json({ memories: [], note: 'Memory cloud not configured (MEM0_API_KEY not set)' });
         }
-        const response = await fetch(`https://api.mem0.ai/v1/memories/?user_id=${encodeURIComponent(userId)}`, {
+        const response = await fetch(`${MEM0_API_BASE_URL}/memories/?user_id=${encodeURIComponent(userId)}`, {
             headers: { Authorization: `Token ${mem0ApiKey}` },
         });
         if (!response.ok) {
@@ -211,7 +214,7 @@ router.delete('/memories/:id', requireAuth, async (req, res) => {
             return res.status(400).json({ error: 'Memory cloud not configured (MEM0_API_KEY not set)' });
         }
         const { id } = req.params;
-        const response = await fetch(`https://api.mem0.ai/v1/memories/${encodeURIComponent(id)}/`, {
+        const response = await fetch(`${MEM0_API_BASE_URL}/memories/${encodeURIComponent(id)}/`, {
             method: 'DELETE',
             headers: { Authorization: `Token ${mem0ApiKey}` },
         });

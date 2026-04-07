@@ -123,7 +123,7 @@ export function MemoryPanel({ compact = true }: MemoryPanelProps) {
       </div>
 
       {note && (
-        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
+        <div className="mb-4 rounded-xl border border-border bg-muted p-4 text-sm text-muted-foreground">
           {note}
         </div>
       )}

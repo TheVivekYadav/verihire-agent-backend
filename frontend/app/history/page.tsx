@@ -40,13 +40,15 @@ export default function HistoryPage() {
   );
 
   // Sparkline: scores in chronological order (oldest first)
-  const sparklineScores = useMemo(
-    () =>
-      [...filtered]
-        .sort((a, b) => new Date(a.startedAt || a.endedAt).getTime() - new Date(b.startedAt || b.endedAt).getTime())
-        .map((s) => s.score ?? 0),
-    [filtered],
-  );
+  const sparklineScores = useMemo(() => {
+    return [...filtered]
+      .sort((a, b) => {
+        const aTime = a.startedAt ? new Date(a.startedAt).getTime() : new Date(a.endedAt).getTime();
+        const bTime = b.startedAt ? new Date(b.startedAt).getTime() : new Date(b.endedAt).getTime();
+        return aTime - bTime;
+      })
+      .map((s) => s.score ?? 0);
+  }, [filtered]);
 
   const avgScore = useMemo(
     () => (filtered.length > 0 ? Math.round(filtered.reduce((sum, s) => sum + (s.score ?? 0), 0) / filtered.length) : 0),
