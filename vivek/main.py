@@ -54,6 +54,17 @@ def _extract_interview_type_id(raw_metadata: str | None) -> str | None:
         return None
 
 
+def _extract_agent_role(raw_metadata: str | None) -> str:
+    """Return 'secondary' if the job metadata requests a secondary role, else 'primary'."""
+    if not raw_metadata:
+        return "primary"
+    try:
+        parsed = json.loads(raw_metadata)
+        return parsed.get("role", "primary") if isinstance(parsed, dict) else "primary"
+    except Exception:
+        return "primary"
+
+
 def _fallback_agent_config_id(kind: RoomKind) -> str:
     if DEFAULT_AGENT_CONFIG_ID:
         return DEFAULT_AGENT_CONFIG_ID
@@ -154,6 +165,7 @@ async def entrypoint(ctx: JobContext):
 
     agent_config_id = _extract_agent_config_id(job_metadata, "Job")
     interview_type_id: str | None = _extract_interview_type_id(job_metadata)
+    agent_role: str = _extract_agent_role(job_metadata)
 
     if not agent_config_id:
         if room_metadata:
@@ -196,6 +208,7 @@ async def entrypoint(ctx: JobContext):
         ctx.proc.userdata["vad"],
         agent_config,
         interview_type_id=interview_type_id,
+        agent_role=agent_role,
     )
 
     # Set up metrics collection

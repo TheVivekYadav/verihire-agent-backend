@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   Link as LinkIcon,
+  LogIn,
   Plus,
   RefreshCw,
   Rocket,
@@ -263,6 +264,26 @@ export default function RoomsPage() {
       setTimeout(() => setSuccess(null), 5000);
     } catch {
       setError('Failed to destroy room');
+    }
+  };
+
+  const joinAsAdmin = async (roomName: string) => {
+    try {
+      const r = await fetch(`/api/admin/rooms/${encodeURIComponent(roomName)}/join`, {
+        method: 'POST',
+      });
+      const data = (await r.json()) as { token?: string; serverUrl?: string; error?: string };
+      if (!r.ok || data.error) {
+        setError(data.error || 'Failed to generate admin join token');
+        return;
+      }
+      // Open the room in a new tab using embedded token params
+      const url = new URL('/interview', window.location.origin);
+      url.searchParams.set('lk_server', data.serverUrl ?? '');
+      url.searchParams.set('lk_token', data.token ?? '');
+      window.open(url.toString(), '_blank');
+    } catch {
+      setError('Failed to join room');
     }
   };
 
@@ -747,6 +768,14 @@ export default function RoomsPage() {
                     Public URL
                   </button>
                 )}
+                <button
+                  onClick={() => void joinAsAdmin(room.name)}
+                  className="flex-1 rounded-lg border border-green-500/30 py-1.5 text-xs font-medium text-green-600 transition-colors hover:bg-green-500/10"
+                  title="Join this room as an admin observer"
+                >
+                  <LogIn className="mr-1 inline h-3 w-3" />
+                  Join
+                </button>
                 <button
                   onClick={() => void destroyRoom(room.name)}
                   className="rounded-lg border border-red-500/30 py-1.5 text-xs font-medium text-red-400 transition-colors hover:bg-red-500/10"

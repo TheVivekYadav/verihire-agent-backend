@@ -22,7 +22,7 @@ export default function HistoryPage() {
   useEffect(() => {
     fetch('/api/interview/history')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((data) => setSessions(data.interviews ?? data ?? []))
+      .then((data) => setSessions(data.sessions ?? data.interviews ?? data ?? []))
       .catch((err) => setError(String(err.message ?? err)))
       .finally(() => setLoading(false));
   }, []);
