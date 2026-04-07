@@ -147,7 +147,7 @@ def _build_dynamic_tools(
             function_name: str,
             _interview_type_id: Optional[str] = interview_type_id,
         ):
-            async def _webhook_tool_impl(**kwargs):
+            async def _webhook_tool_impl(raw_arguments: dict):
                 try:
                     room = session_ref[0].room if session_ref[0] else None
                 except Exception:
@@ -170,7 +170,7 @@ def _build_dynamic_tools(
                     "userId": user_id,
                     "sessionId": session_id,
                     "topic": topic,
-                    **kwargs,
+                    **raw_arguments,
                 }
                 if _interview_type_id and "interviewTypeId" not in payload:
                     payload["interviewTypeId"] = _interview_type_id
