@@ -14,7 +14,8 @@ from typing import Any, Optional, Tuple
 from livekit.agents import AgentSession
 from livekit.plugins import deepgram, openai
 
-from generic_agent import GenericAgent
+from interview_agent import InterviewAgent
+from profile_agent import ProfileBuilderAgent
 
 logger = logging.getLogger("verihire.pipeline")
 
@@ -133,13 +134,12 @@ def build_session(
     stt_model: str = (agent_config or {}).get("sttModel", STT_MODEL)
     tts_voice: str = (agent_config or {}).get("ttsVoice", TTS_VOICE)
     custom_instructions: Optional[str] = (agent_config or {}).get("customInstructions")
-    tools_config: list = (agent_config or {}).get("tools", [])
-    on_enter_webhook: Optional[str] = (agent_config or {}).get("onEnterWebhook")
     # interviewTypeId from the agent config is used for RAG knowledge-base lookups
-    interview_type_id: Optional[str] = (agent_config or {}).get("interviewTypeId")
+    interview_type_id = (agent_config or {}).get("interviewTypeId") or interview_type_id
 
     logger.info(
-        "Creating GenericAgent for user=%s topic=%s llm=%s interviewTypeId=%s role=%s",
+        "Creating %s agent for user=%s topic=%s llm=%s interviewTypeId=%s role=%s",
+        room_info.kind.value,
         room_info.user_id,
         room_info.topic,
         llm_model,
@@ -155,16 +155,13 @@ def build_session(
         userdata={},
     )
 
-    agent = GenericAgent(
-        user_id=room_info.user_id,
-        session_id=str(id(session)),
-        topic=room_info.topic,
-        base_instructions=custom_instructions,
-        tools_config=tools_config,
-        on_enter_webhook=on_enter_webhook,
-        interview_type_id=interview_type_id,
-        agent_role=agent_role,
-    )
+    if room_info.kind == RoomKind.INTERVIEW:
+        agent = InterviewAgent(
+            user_id=room_info.user_id,
+            topic=room_info.topic,
+            custom_instructions=custom_instructions,
+        )
+    else:
+        agent = ProfileBuilderAgent(user_id=room_info.user_id)
 
     return session, agent
-
