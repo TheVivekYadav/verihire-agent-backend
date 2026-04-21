@@ -76,10 +76,13 @@ export class LiveKitService {
             ? JSON.stringify(metadataPayload)
             : undefined;
 
-        // Request agent dispatch only when an agentName is provided
+        // Request agent dispatch only when an agentName is provided.
+        // Embed roomMetadata on both the per-agent entry (ctx.job.metadata in Python)
+        // and the room level (ctx.room.metadata) so the worker can find agentConfigId
+        // regardless of which field the LiveKit SDK populates first.
         if (agentName) {
             token.roomConfig = new RoomConfiguration({
-                agents: [{ agentName }],
+                agents: [{ agentName, ...(roomMetadata && { metadata: roomMetadata }) }],
                 ...(roomMetadata && { metadata: roomMetadata }),
             });
         } else if (roomMetadata) {

@@ -348,6 +348,9 @@ class GenericAgent(Agent):
                 "- Provide `score` (0-100), `summary` (written feedback), and `questions_asked` "
                 "(list of every question with `question`, `answer`, `rating` 1-10, `feedback`).\n"
                 "- Do NOT ask the candidate to wait — call the tool immediately.\n"
+                "- IMPORTANT: Do NOT verbally announce the score, summary, or per-question "
+                "feedback to the candidate. Save everything silently via the tool, then simply "
+                "thank the candidate and say goodbye. They will review their results in the app.\n"
             )
 
         super().__init__(

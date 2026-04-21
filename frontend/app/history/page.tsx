@@ -5,13 +5,13 @@ import Link from 'next/link';
 import { BarChart3, Mic } from 'lucide-react';
 
 interface InterviewSession {
-  _id: string;
-  topic: string;
+  sessionId: string;
+  topicName: string;
   score: number;
   summary: string;
   startedAt: string;
   endedAt: string;
-  questionsAsked: { question: string; answer?: string; rating?: number; feedback?: string }[];
+  questionsAsked: { question: string; userAnswer?: string; rating?: number; feedback?: string }[];
 }
 
 export default function HistoryPage() {
@@ -63,8 +63,8 @@ export default function HistoryPage() {
           <div className="space-y-4">
             {sessions.map((session) => (
               <Link
-                key={session._id}
-                href={`/history/${session._id}`}
+                key={session.sessionId}
+                href={`/history/${session.sessionId}`}
                 className="border-border bg-card group flex items-center justify-between rounded-xl border p-5 shadow-sm transition-all hover:shadow-md hover:border-primary/40"
               >
                 <div className="flex items-center gap-4">
@@ -72,7 +72,7 @@ export default function HistoryPage() {
                     <BarChart3 className="h-5 w-5 text-primary" />
                   </div>
                   <div>
-                    <p className="text-foreground font-semibold capitalize">{session.topic ?? 'Interview'}</p>
+                    <p className="text-foreground font-semibold capitalize">{session.topicName ?? 'Interview'}</p>
                     <p className="text-muted-foreground text-xs">
                       {session.startedAt
                         ? new Date(session.startedAt).toLocaleString()

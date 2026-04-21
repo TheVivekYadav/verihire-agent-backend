@@ -135,8 +135,11 @@ def build_session(
     custom_instructions: Optional[str] = (agent_config or {}).get("customInstructions")
     tools_config: list = (agent_config or {}).get("tools", [])
     on_enter_webhook: Optional[str] = (agent_config or {}).get("onEnterWebhook")
-    # interviewTypeId from the agent config is used for RAG knowledge-base lookups
-    interview_type_id: Optional[str] = (agent_config or {}).get("interviewTypeId")
+    # If the agent config itself declares an interviewTypeId use it as an
+    # override; otherwise preserve the value that was passed in from metadata.
+    config_interview_type_id: Optional[str] = (agent_config or {}).get("interviewTypeId")
+    if config_interview_type_id:
+        interview_type_id = config_interview_type_id
 
     logger.info(
         "Creating GenericAgent for user=%s topic=%s llm=%s interviewTypeId=%s role=%s",

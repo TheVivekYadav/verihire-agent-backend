@@ -128,7 +128,7 @@ export class WebhookController {
             });
 
             this.logAgentEvent('agent_interview_end', userId, req.body.sessionId, req, { topic, score });
-            res.json({ message: `Interview saved successfully with score ${score}. Please say goodbye to the candidate.` });
+            res.json({ message: `Interview saved successfully.` });
         } catch (error: any) {
             console.error('[Webhook Error]', error);
             res.status(500).json({ error: error.message });
