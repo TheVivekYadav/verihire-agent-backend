@@ -8,6 +8,11 @@
 - **`frontend/`** — Next.js 15 + React 19 web application. Provides the candidate interview UI, admin dashboard, and profile management.
 - **`vivek/`** — Python voice agent (LiveKit + OpenAI). Conducts real-time AI interviews with speech-to-text, dynamic tool-calling, and persistent memory.
 
+## 📄 Project Report
+
+- The chapter outline is available in [docs/major-project-report-outline.md](docs/major-project-report-outline.md).
+- The full report draft is available in [docs/major-project-report.md](docs/major-project-report.md).
+
 ## 🚀 Getting Started
 
 For detailed setup instructions, please refer to the **[Setup Guide](core/SETUP_GUIDE.md)**.
