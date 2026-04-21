@@ -1,11 +1,12 @@
 'use client';
 
 import { useUser } from '@clerk/nextjs';
-import { BarChart3, BookOpen, FileText, Github, Mic, TrendingUp, Trophy, Users } from 'lucide-react';
+import { BarChart3, BookOpen, FileText, Github, Mic, TrendingUp, Trophy, Users, AlertTriangle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { GitHubSection } from './github-section';
 import { ResumeSection } from './resume-section';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface DashboardStats {
   totalInterviews: number;
@@ -22,7 +23,19 @@ interface DashboardStats {
   }[];
 }
 
-type ActiveTab = 'overview' | 'resume' | 'github';
+interface TrendPoint {
+  date: string;
+  score: number;
+  topic: string;
+}
+
+interface WeakArea {
+  topic: string;
+  averageScore: number;
+  count: number;
+}
+
+type ActiveTab = 'overview' | 'trends' | 'resume' | 'github';
 
 interface InterviewType {
   id: string;
@@ -66,6 +79,9 @@ export function Dashboard() {
   const [selectedPack, setSelectedPack] = useState<'small' | 'medium' | 'large'>('small');
   const [billingToast, setBillingToast] = useState<'success' | 'cancel' | null>(null);
   const [profileScore, setProfileScore] = useState<number | null>(null);
+  const [trend, setTrend] = useState<TrendPoint[]>([]);
+  const [weakAreas, setWeakAreas] = useState<WeakArea[]>([]);
+  const [loadingTrends, setLoadingTrends] = useState(false);
 
   // Show a toast when Stripe redirects back with ?billing=success / ?billing=cancel
   useEffect(() => {
@@ -177,6 +193,22 @@ export function Dashboard() {
     fetchAccessInfo();
     fetchProfileScore();
   }, []);
+
+  // Fetch trends data when Trends tab is activated
+  useEffect(() => {
+    if (activeTab !== 'trends' || trend.length > 0) return;
+    setLoadingTrends(true);
+    fetch('/api/dashboard/trends')
+      .then((r) => r.ok ? r.json() : null)
+      .then((data) => {
+        if (data) {
+          setTrend(data.trend ?? []);
+          setWeakAreas(data.weakAreas ?? []);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoadingTrends(false));
+  }, [activeTab, trend.length]);
 
   const firstName = user?.firstName ?? user?.username ?? 'there';
 
@@ -306,6 +338,7 @@ export function Dashboard() {
           {(
             [
               { key: 'overview', label: 'Overview', icon: <BarChart3 className="h-4 w-4" /> },
+              { key: 'trends', label: 'Trends', icon: <TrendingUp className="h-4 w-4" /> },
               { key: 'resume', label: 'Resume', icon: <FileText className="h-4 w-4" /> },
               { key: 'github', label: 'GitHub Interview', icon: <Github className="h-4 w-4" /> },
             ] as { key: ActiveTab; label: string; icon: React.ReactNode }[]
@@ -334,6 +367,9 @@ export function Dashboard() {
             publicRooms={publicRooms}
             loadingPublicRooms={loadingPublicRooms}
           />
+        )}
+        {activeTab === 'trends' && (
+          <TrendsPanel trend={trend} weakAreas={weakAreas} loading={loadingTrends} />
         )}
         {activeTab === 'resume' && <ResumeSection />}
         {activeTab === 'github' && <GitHubSection />}
@@ -383,8 +419,21 @@ function OverviewPanel({
 }) {
   if (loading) {
     return (
-      <div className="flex h-48 items-center justify-center">
-        <div className="border-primary h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" />
+      <div className="grid gap-6 md:grid-cols-2">
+        {[0, 1].map((i) => (
+          <div key={i} className="border-border bg-card rounded-xl border p-6 shadow-sm space-y-4">
+            <Skeleton className="h-6 w-40" />
+            {Array.from({ length: 3 }).map((_, j) => (
+              <div key={j} className="flex items-center justify-between rounded-lg px-4 py-3 bg-muted/50">
+                <div className="space-y-1.5">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+                <Skeleton className="h-6 w-14 rounded-full" />
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
     );
   }
@@ -491,8 +540,14 @@ function OverviewPanel({
         </h2>
 
         {loadingPublicRooms ? (
-          <div className="flex h-24 items-center justify-center border-border bg-card rounded-xl border border-dashed">
-            <div className="border-primary h-6 w-6 animate-spin rounded-full border-2 border-t-transparent" />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="border-border bg-card rounded-xl border p-4 shadow-sm space-y-3">
+                <Skeleton className="h-5 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
+                <Skeleton className="h-9 w-full rounded-lg" />
+              </div>
+            ))}
           </div>
         ) : publicRooms.length > 0 ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -525,8 +580,17 @@ function OverviewPanel({
         </h2>
 
         {loadingTypes ? (
-          <div className="flex h-32 items-center justify-center border-border bg-card rounded-xl border border-dashed">
-            <div className="border-primary h-6 w-6 animate-spin rounded-full border-2 border-t-transparent" />
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="border-border bg-card rounded-xl border p-5 shadow-sm space-y-3">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-7 w-7 rounded-md" />
+                  <Skeleton className="h-4 w-28" />
+                </div>
+                <Skeleton className="h-8 w-full" />
+                <Skeleton className="h-9 w-full rounded-lg" />
+              </div>
+            ))}
           </div>
         ) : interviewTypes.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -604,6 +668,131 @@ function OverviewPanel({
               Start General Interview
             </a>
           </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TrendsPanel({
+  trend,
+  weakAreas,
+  loading,
+}: {
+  trend: TrendPoint[];
+  weakAreas: WeakArea[];
+  loading: boolean;
+}) {
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="border-border bg-card rounded-xl border p-6 shadow-sm space-y-4">
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-48 w-full rounded-lg" />
+        </div>
+        <div className="border-border bg-card rounded-xl border p-6 shadow-sm space-y-4">
+          <Skeleton className="h-6 w-36" />
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-6 w-14 rounded-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const maxScore = trend.length > 0 ? Math.max(...trend.map((p) => p.score), 100) : 100;
+
+  return (
+    <div className="space-y-6">
+      {/* Score trend chart */}
+      <div className="border-border bg-card rounded-xl border p-6 shadow-sm">
+        <h2 className="text-foreground mb-4 flex items-center gap-2 text-lg font-semibold">
+          <TrendingUp className="h-5 w-5 text-blue-500" />
+          Score History
+        </h2>
+        {trend.length === 0 ? (
+          <EmptyState message="No interview data yet. Complete interviews to see your score trend." />
+        ) : (
+          <div className="relative">
+            {/* Simple bar chart */}
+            <div className="flex items-end gap-1.5 h-40">
+              {trend.map((point, i) => {
+                const height = Math.max((point.score / maxScore) * 100, 4);
+                const color =
+                  point.score >= 70
+                    ? 'bg-emerald-500'
+                    : point.score >= 50
+                      ? 'bg-amber-500'
+                      : 'bg-red-500';
+                return (
+                  <div key={i} className="group relative flex flex-1 flex-col items-center justify-end h-full">
+                    <div
+                      className={`w-full rounded-t-sm transition-all duration-700 ${color} opacity-80 group-hover:opacity-100`}
+                      style={{ height: `${height}%` }}
+                    />
+                    {/* Tooltip */}
+                    <div className="pointer-events-none absolute bottom-full mb-1.5 hidden group-hover:flex flex-col items-center z-10">
+                      <div className="rounded bg-foreground px-2 py-1 text-center text-xs text-background shadow-lg whitespace-nowrap">
+                        <p className="font-semibold">{point.score}%</p>
+                        <p className="capitalize">{point.topic}</p>
+                        <p className="opacity-75">{new Date(point.date).toLocaleDateString()}</p>
+                      </div>
+                      <div className="h-1.5 w-1.5 rotate-45 bg-foreground" />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {/* X-axis labels (first, middle, last) */}
+            <div className="mt-1 flex justify-between text-xs text-muted-foreground">
+              <span>{trend[0] ? new Date(trend[0].date).toLocaleDateString() : ''}</span>
+              <span>{trend[Math.floor(trend.length / 2)] ? new Date(trend[Math.floor(trend.length / 2)].date).toLocaleDateString() : ''}</span>
+              <span>{trend[trend.length - 1] ? new Date(trend[trend.length - 1].date).toLocaleDateString() : ''}</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Weak areas */}
+      <div className="border-border bg-card rounded-xl border p-6 shadow-sm">
+        <h2 className="text-foreground mb-4 flex items-center gap-2 text-lg font-semibold">
+          <AlertTriangle className="h-5 w-5 text-amber-500" />
+          Weak Areas
+          <span className="text-xs text-muted-foreground font-normal">(avg score &lt; 60)</span>
+        </h2>
+        {weakAreas.length === 0 ? (
+          <EmptyState message="No weak areas found. Great work — or complete more interviews for insights!" />
+        ) : (
+          <ul className="space-y-3">
+            {weakAreas.map((area, i) => (
+              <li key={i}>
+                <div className="mb-1 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-foreground text-sm font-medium capitalize">{area.topic}</span>
+                    <span className="text-muted-foreground text-xs">({area.count} session{area.count !== 1 ? 's' : ''})</span>
+                  </div>
+                  <span className="text-xs font-semibold text-amber-600">{area.averageScore}%</span>
+                </div>
+                <div className="bg-muted h-1.5 rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-amber-500/70 transition-all duration-700"
+                    style={{ width: `${Math.min(area.averageScore, 100)}%` }}
+                  />
+                </div>
+                <div className="mt-1.5">
+                  <a
+                    href={`/history?topic=${encodeURIComponent(area.topic)}`}
+                    className="text-xs text-primary hover:underline"
+                  >
+                    Review {area.topic} sessions →
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>

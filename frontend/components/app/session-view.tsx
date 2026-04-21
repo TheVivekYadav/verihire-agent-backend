@@ -9,6 +9,7 @@ import {
   type ControlBarControls,
 } from '@/components/livekit/agent-control-bar/agent-control-bar';
 import { useChatMessages } from '@/hooks/useChatMessages';
+import { useConfidenceScore } from '@/hooks/useConfidenceScore';
 import { useConnectionTimeout } from '@/hooks/useConnectionTimout';
 import { useDebugMode } from '@/hooks/useDebug';
 import { cn } from '@/lib/utils';
@@ -24,7 +25,7 @@ import { useUser } from '@clerk/nextjs';
 import { AnimatePresence, motion } from 'motion/react';
 import { RoomEvent } from 'livekit-client';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { MicOffIcon, MicIcon, UserXIcon, ShieldIcon, Users, CheckCircle2 } from 'lucide-react';
+import { MicOffIcon, MicIcon, UserXIcon, ShieldIcon, Users, CheckCircle2, MessageSquare, Subtitles, ChevronDown, ChevronUp } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 const IN_DEVELOPMENT = process.env.NODE_ENV !== 'production';
@@ -214,6 +215,16 @@ export const SessionView = ({
   const [showPanelReady, setShowPanelReady] = useState(false);
   const prevTotalRemote = useRef(0);
 
+  // Live transcript panel toggle
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const transcriptEndRef = useRef<HTMLDivElement>(null);
+
+  // Closed Captions toggle
+  const [ccEnabled, setCcEnabled] = useState(false);
+
+  // Confidence score
+  const confidence = useConfidenceScore();
+
   // Get current room name from the LiveKit Room context
   const roomName = room?.name ?? '';
 
@@ -238,6 +249,13 @@ export const SessionView = ({
     }
     prevTotalRemote.current = totalRemote;
   }, [totalRemote]);
+
+  // Auto-scroll transcript to latest message
+  useEffect(() => {
+    if (transcriptOpen) {
+      transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, transcriptOpen]);
 
   // Data-channel listener for tool events and interview_ended
   useEffect(() => {
@@ -466,6 +484,43 @@ export const SessionView = ({
               Admin
             </button>
           )}
+
+          {/* Confidence score pill */}
+          {agentJoined && (
+            <div className={cn('hidden sm:flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold bg-muted', confidence.color)}>
+              Confidence: {confidence.label} ({confidence.score})
+            </div>
+          )}
+
+          {/* CC toggle */}
+          <button
+            onClick={() => setCcEnabled((p) => !p)}
+            title="Toggle closed captions"
+            className={cn(
+              'flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
+              ccEnabled
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
+            )}
+          >
+            <Subtitles className="h-3.5 w-3.5" />
+            CC
+          </button>
+
+          {/* Transcript toggle */}
+          <button
+            onClick={() => setTranscriptOpen((p) => !p)}
+            title="Toggle transcript"
+            className={cn(
+              'flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
+              transcriptOpen
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
+            )}
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            {transcriptOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          </button>
         </div>
       </div>
 
@@ -769,6 +824,65 @@ export const SessionView = ({
           )}
         </AnimatePresence>
       </div>
+
+      {/* ── Live Transcript Drawer ───────────────────────────────────────── */}
+      <AnimatePresence>
+        {transcriptOpen && (
+          <motion.div
+            key="transcript-drawer"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 220, opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            className="border-border bg-card/95 backdrop-blur-sm shrink-0 overflow-hidden border-t"
+          >
+            <div className="flex h-full flex-col px-4 py-3">
+              <p className="text-muted-foreground mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider">
+                <MessageSquare className="h-3.5 w-3.5" />
+                Live Transcript
+              </p>
+              <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+                {messages.length === 0 ? (
+                  <p className="text-muted-foreground text-xs">Transcript will appear here once the interview begins…</p>
+                ) : (
+                  messages.map((msg) => {
+                    const isAgent = msg.from && 'isAgent' in msg.from && (msg.from as { isAgent?: boolean }).isAgent;
+                    return (
+                      <div key={msg.id} className={cn('flex gap-2 text-sm', isAgent ? 'justify-start' : 'justify-end')}>
+                        <div className={cn('max-w-[75%] rounded-xl px-3 py-1.5', isAgent ? 'bg-muted text-foreground' : 'bg-primary/15 text-foreground')}>
+                          <span className="block text-xs font-semibold mb-0.5 text-muted-foreground">
+                            {isAgent ? 'AI Interviewer' : 'You'}
+                          </span>
+                          {msg.message}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+                <div ref={transcriptEndRef} />
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Closed Captions overlay ──────────────────────────────────────── */}
+      <AnimatePresence>
+        {ccEnabled && messages.length > 0 && (
+          <motion.div
+            key="captions"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.2 }}
+            className="pointer-events-none absolute bottom-24 left-1/2 z-40 w-full max-w-2xl -translate-x-1/2 px-4"
+          >
+            <div className="rounded-xl bg-black/70 px-4 py-2 text-center text-sm font-medium text-white backdrop-blur-sm">
+              {messages[messages.length - 1]?.message ?? ''}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ── Control bar ─────────────────────────────────────────────────── */}
       <div className="from-background via-background shrink-0 bg-gradient-to-t to-transparent p-4">

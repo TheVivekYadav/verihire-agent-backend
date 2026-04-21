@@ -1,6 +1,7 @@
 import { RoomServiceClient } from 'livekit-server-sdk';
 import { getSession } from '../config/database';
 import { livekitConfig } from '../config/livekit';
+import { mongoDBService } from './mongodb.service';
 
 export interface PublicRoomInfo {
     name: string;
@@ -92,6 +93,44 @@ export class DashboardService {
                 numParticipants: room.numParticipants,
                 creationTime: new Date(Number(room.creationTime) * 1000).toISOString(),
             }));
+    }
+
+    async getScoreTrend(userId: string) {
+        return mongoDBService.getScoreTrend(userId, 20);
+    }
+
+    async getWeakAreas(userId: string) {
+        return mongoDBService.getWeakAreas(userId, 60);
+    }
+
+    async getBenchmark(userId: string, topic: string) {
+        // User's own average score for this topic
+        const session = getSession();
+        let userScore = 0;
+        try {
+            const result = await session.run(
+                `
+                MATCH (u:User {userId: $userId})-[:COMPLETED]->(i:Interview)
+                WHERE toLower(i.topic) CONTAINS toLower($topic)
+                RETURN avg(i.score) as avgScore
+                `,
+                { userId, topic }
+            );
+            userScore = Math.round(result.records[0]?.get('avgScore') ?? 0);
+        } finally {
+            await session.close();
+        }
+
+        const { platformAverage, total } = await mongoDBService.getTopicAverageScoreAllUsers(topic);
+
+        // Rough percentile: if platform average and user score are known
+        let percentile = 50;
+        if (platformAverage > 0 && userScore > 0) {
+            // Simple linear estimation; a real implementation would need a distribution
+            percentile = Math.min(99, Math.max(1, Math.round((userScore / platformAverage) * 50)));
+        }
+
+        return { userScore, platformAverage, percentile, totalResponses: total };
     }
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BarChart3, Mic } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface InterviewSession {
   sessionId: string;
@@ -36,8 +37,19 @@ export default function HistoryPage() {
         </div>
 
         {loading && (
-          <div className="flex h-48 items-center justify-center">
-            <div className="border-primary h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" />
+          <div className="space-y-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="border-border bg-card flex items-center justify-between rounded-xl border p-5 shadow-sm">
+                <div className="flex items-center gap-4">
+                  <Skeleton className="h-10 w-10 rounded-lg" />
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-48" />
+                  </div>
+                </div>
+                <Skeleton className="h-6 w-14 rounded-full" />
+              </div>
+            ))}
           </div>
         )}
 
