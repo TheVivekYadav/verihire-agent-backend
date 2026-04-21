@@ -63,6 +63,9 @@ const CREDIT_PACKS = [
   { id: 'large' as const, label: '100 Credits', description: 'Best value' },
 ];
 
+/** Topics with average score below this threshold are listed as weak areas */
+const WEAK_AREAS_THRESHOLD = 60;
+
 export function Dashboard() {
   const { user } = useUser();
   const searchParams = useSearchParams();

@@ -7,7 +7,7 @@ const FILLER_WORDS = /\b(um|uh|like|you know|actually|basically|literally|i mean
  * Derives a 0-100 real-time confidence score from the live transcription stream.
  * Scoring heuristics:
  *  - Filler word density (−3 pts each, up to −40)
- *  - Short answers (< 15 words) are penalised slightly
+ *  - Short answers (< 15 words) are penalized slightly
  *  - Baseline is 75; higher means fewer filler words and longer responses
  */
 export function useConfidenceScore(): { score: number; label: string; color: string } {

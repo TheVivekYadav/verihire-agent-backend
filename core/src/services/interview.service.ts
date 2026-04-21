@@ -222,11 +222,17 @@ Respond with ONLY a valid JSON object (no markdown) with this exact structure:
         let parsed: Omit<AiFeedback, 'generatedAt'>;
         try {
             parsed = JSON.parse(rawContent) as Omit<AiFeedback, 'generatedAt'>;
-        } catch {
+        } catch (parseErr) {
+            console.warn('[Interview] Initial JSON parse failed, attempting markdown extraction:', parseErr);
             const jsonMatch = rawContent.match(/```(?:json)?\s*([\s\S]*?)```/);
-            parsed = jsonMatch
-                ? (JSON.parse(jsonMatch[1]) as Omit<AiFeedback, 'generatedAt'>)
-                : { strengths: [], weaknesses: [], recommendations: [], scoreBreakdown: { technical: 0, communication: 0, problemSolving: 0, clarity: 0 } };
+            try {
+                parsed = jsonMatch
+                    ? (JSON.parse(jsonMatch[1]) as Omit<AiFeedback, 'generatedAt'>)
+                    : (() => { throw new Error('No JSON found in response'); })();
+            } catch (fallbackErr) {
+                console.error('[Interview] Failed to parse AI feedback response:', fallbackErr, 'Raw content:', rawContent.slice(0, 200));
+                parsed = { strengths: [], weaknesses: [], recommendations: [], scoreBreakdown: { technical: 0, communication: 0, problemSolving: 0, clarity: 0 } };
+            }
         }
 
         const aiFeedback: AiFeedback = { ...parsed, generatedAt: new Date() };

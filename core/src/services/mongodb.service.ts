@@ -801,8 +801,10 @@ export class MongoDBService {
 
     async getTopicAverageScoreAllUsers(topic: string): Promise<{ platformAverage: number; total: number }> {
         if (!this.db) return { platformAverage: 0, total: 0 };
+        // Escape regex special characters to prevent regex injection
+        const escapedTopic = topic.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const pipeline = [
-            { $match: { topicName: { $regex: new RegExp(topic, 'i') } } },
+            { $match: { topicName: { $regex: new RegExp(escapedTopic, 'i') } } },
             { $group: { _id: null, platformAverage: { $avg: '$score' }, total: { $sum: 1 } } },
         ];
         const results = await this.db
