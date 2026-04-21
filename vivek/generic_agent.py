@@ -39,7 +39,10 @@ def _build_dynamic_tools(
     )
 
 
-def _with_tool_usage_guidance(base_instructions: Optional[str], tools_config: Optional[List[Dict[str, Any]]]) -> str:
+def _with_tool_usage_guidance(
+    base_instructions: Optional[str],
+    tools_config: Optional[List[Dict[str, Any]]],
+) -> str:
     instructions = base_instructions or "You are a helpful assistant."
     if any(_is_end_interview_tool(t.get("name", "")) for t in (tools_config or [])):
         instructions += (

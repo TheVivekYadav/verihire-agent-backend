@@ -86,7 +86,9 @@ async def inject_past_memories(agent: Any, user_id: str, topic: str) -> None:
         if not memories:
             return
 
-        memory_lines = "\n".join(f"- {m.get('memory', str(m))}" for m in memories)
+        memory_lines = "\n".join(
+            f"- {m.get('memory', str(m))}" for m in memories
+        )
         memory_ctx = f"\nPast session context for this candidate:\n{memory_lines}\n"
         await agent.update_instructions(f"{agent.instructions}{memory_ctx}")
         logger.info("Injected %d past memories for user %s", len(memories), user_id)
