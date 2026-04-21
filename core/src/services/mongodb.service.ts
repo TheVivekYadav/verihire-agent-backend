@@ -112,8 +112,76 @@ export type ActivityEventType =
     | 'agent_interview_end'
     | 'agent_context_fetch'
     | 'agent_kb_search'
+    | 'dsa_attempt_start'
+    | 'dsa_pseudo_submit'
+    | 'dsa_hint_request'
+    | 'dsa_solution_view'
+    | 'dsa_mark_understood'
+    | 'dsa_re_attempt'
     | 'error'
     | string;
+
+// ── DSA Interfaces ─────────────────────────────────────────────────────────────
+
+export interface DsaProblem {
+    id: string;
+    title: string;
+    description: string;
+    difficulty: 'easy' | 'medium' | 'hard';
+    category: string;
+    tags: string[];
+    solution: string;
+    solutionExplanation: string;
+    createdBy: string;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export interface DsaAttempt {
+    id: string;
+    userId: string;
+    problemId: string;
+    status: 'in_trial' | 'solution_viewed' | 're_attempt';
+    trialStartedAt: Date;
+    trialEndsAt: Date;
+    solutionViewedAt?: Date;
+    markedUnderstoodAt?: Date;
+    isBlocked: boolean;
+    hintsUsedToday: number;
+    lastHintDate: string;
+    totalHintsUsed: number;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export interface DsaSubmission {
+    id: string;
+    submittedAt: Date;
+    pseudoCode: string;
+    aiFeedback: string;
+    isHintRequest: boolean;
+    aiModel: string;
+}
+
+export interface DsaConversation {
+    id: string;
+    attemptId: string;
+    userId: string;
+    problemId: string;
+    submissions: DsaSubmission[];
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export interface DsaAdminConfig {
+    trialDays: number;
+    maxHintsPerDay: number;
+    aiModel: string;
+    systemPromptFeedback: string;
+    systemPromptHint: string;
+    updatedBy: string;
+    updatedAt: Date;
+}
 
 export interface ActivityLog {
     userId: string;
@@ -448,6 +516,222 @@ export class MongoDBService {
             this.db.collection('activity_logs').countDocuments(filter),
         ]);
         return { logs, total };
+    }
+
+    // ────────────────────────────────────────────
+    // DSA Admin Config (singleton)
+    // ────────────────────────────────────────────
+
+    private readonly DSA_CONFIG_KEY = 'singleton';
+
+    async getDsaAdminConfig(): Promise<DsaAdminConfig> {
+        const defaults: DsaAdminConfig = {
+            trialDays: 3,
+            maxHintsPerDay: 3,
+            aiModel: 'gpt-4o-mini',
+            systemPromptFeedback:
+                'You are an expert DSA mentor. The user has submitted a pseudo-code or plain-English explanation of their approach to a DSA problem. Evaluate correctness, completeness, time/space complexity awareness, and edge-case handling. Be encouraging but honest. Keep feedback under 300 words.',
+            systemPromptHint:
+                'You are an expert DSA mentor. The user is attempting a DSA problem and needs a hint. Do NOT give away the solution. Provide a single, focused hint that nudges them in the right direction without revealing the answer. Keep the hint under 100 words.',
+            updatedBy: 'system',
+            updatedAt: new Date(),
+        };
+        if (!this.db) return defaults;
+        const doc = await this.db
+            .collection<DsaAdminConfig & { _key: string }>('dsa_admin_config')
+            .findOne({ _key: this.DSA_CONFIG_KEY });
+        if (!doc) return defaults;
+        const { _key: _k, ...rest } = doc as DsaAdminConfig & { _key: string; _id?: unknown };
+        void _k;
+        return { ...defaults, ...rest };
+    }
+
+    async updateDsaAdminConfig(
+        data: Partial<Omit<DsaAdminConfig, 'updatedAt'>>,
+        updatedBy: string
+    ): Promise<DsaAdminConfig> {
+        const current = await this.getDsaAdminConfig();
+        const updated: DsaAdminConfig = { ...current, ...data, updatedBy, updatedAt: new Date() };
+        if (this.db) {
+            await this.db
+                .collection<DsaAdminConfig & { _key: string }>('dsa_admin_config')
+                .updateOne(
+                    { _key: this.DSA_CONFIG_KEY },
+                    { $set: { ...updated, _key: this.DSA_CONFIG_KEY } },
+                    { upsert: true }
+                );
+        }
+        return updated;
+    }
+
+    // ────────────────────────────────────────────
+    // DSA Problems
+    // ────────────────────────────────────────────
+
+    async createDsaProblem(problem: DsaProblem): Promise<string> {
+        if (this.db) {
+            await this.db.collection<DsaProblem>('dsa_problems').insertOne(problem);
+        }
+        return problem.id;
+    }
+
+    async getDsaProblemById(id: string): Promise<DsaProblem | null> {
+        if (!this.db) return null;
+        return (await this.db.collection<DsaProblem>('dsa_problems').findOne({ id })) ?? null;
+    }
+
+    async listDsaProblems(filters?: { difficulty?: string; category?: string }): Promise<DsaProblem[]> {
+        if (!this.db) return [];
+        const filter: Record<string, unknown> = {};
+        if (filters?.difficulty) filter.difficulty = filters.difficulty;
+        if (filters?.category) filter.category = filters.category;
+        return this.db
+            .collection<DsaProblem>('dsa_problems')
+            .find(filter)
+            .sort({ createdAt: -1 })
+            .toArray();
+    }
+
+    async updateDsaProblem(
+        id: string,
+        data: Partial<Omit<DsaProblem, 'id' | 'createdBy' | 'createdAt'>>
+    ): Promise<DsaProblem | null> {
+        if (!this.db) return null;
+        return (
+            (await this.db
+                .collection<DsaProblem>('dsa_problems')
+                .findOneAndUpdate(
+                    { id },
+                    { $set: { ...data, updatedAt: new Date() } },
+                    { returnDocument: 'after' }
+                )) ?? null
+        );
+    }
+
+    async deleteDsaProblem(id: string): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db.collection('dsa_problems').deleteOne({ id });
+        return result.deletedCount > 0;
+    }
+
+    // ────────────────────────────────────────────
+    // DSA Attempts
+    // ────────────────────────────────────────────
+
+    async createDsaAttempt(attempt: DsaAttempt): Promise<string> {
+        if (this.db) {
+            await this.db.collection<DsaAttempt>('dsa_attempts').insertOne(attempt);
+        }
+        return attempt.id;
+    }
+
+    async getDsaAttemptById(id: string): Promise<DsaAttempt | null> {
+        if (!this.db) return null;
+        return (await this.db.collection<DsaAttempt>('dsa_attempts').findOne({ id })) ?? null;
+    }
+
+    async getActiveAttemptForUser(userId: string, problemId: string): Promise<DsaAttempt | null> {
+        if (!this.db) return null;
+        return (
+            (await this.db
+                .collection<DsaAttempt>('dsa_attempts')
+                .findOne(
+                    { userId, problemId, isBlocked: false },
+                    { sort: { createdAt: -1 } }
+                )) ?? null
+        );
+    }
+
+    async getLatestAttemptForUser(userId: string, problemId: string): Promise<DsaAttempt | null> {
+        if (!this.db) return null;
+        return (
+            (await this.db
+                .collection<DsaAttempt>('dsa_attempts')
+                .findOne({ userId, problemId }, { sort: { createdAt: -1 } })) ?? null
+        );
+    }
+
+    async updateDsaAttempt(
+        id: string,
+        data: Partial<Omit<DsaAttempt, 'id' | 'userId' | 'problemId' | 'createdAt'>>
+    ): Promise<DsaAttempt | null> {
+        if (!this.db) return null;
+        return (
+            (await this.db
+                .collection<DsaAttempt>('dsa_attempts')
+                .findOneAndUpdate(
+                    { id },
+                    { $set: { ...data, updatedAt: new Date() } },
+                    { returnDocument: 'after' }
+                )) ?? null
+        );
+    }
+
+    async listAllDsaAttemptsPaginated(
+        page: number,
+        limit: number,
+        filters?: { userId?: string; problemId?: string; status?: string }
+    ): Promise<{ attempts: DsaAttempt[]; total: number }> {
+        if (!this.db) return { attempts: [], total: 0 };
+        const filter: Record<string, unknown> = {};
+        if (filters?.userId) filter.userId = filters.userId;
+        if (filters?.problemId) filter.problemId = filters.problemId;
+        if (filters?.status) filter.status = filters.status;
+        const skip = (page - 1) * limit;
+        const [attempts, total] = await Promise.all([
+            this.db
+                .collection<DsaAttempt>('dsa_attempts')
+                .find(filter)
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .toArray(),
+            this.db.collection('dsa_attempts').countDocuments(filter),
+        ]);
+        return { attempts, total };
+    }
+
+    async getUserDsaAttempts(userId: string): Promise<DsaAttempt[]> {
+        if (!this.db) return [];
+        return this.db
+            .collection<DsaAttempt>('dsa_attempts')
+            .find({ userId })
+            .sort({ createdAt: -1 })
+            .toArray();
+    }
+
+    // ────────────────────────────────────────────
+    // DSA Conversations
+    // ────────────────────────────────────────────
+
+    async createDsaConversation(conversation: DsaConversation): Promise<string> {
+        if (this.db) {
+            await this.db.collection<DsaConversation>('dsa_conversations').insertOne(conversation);
+        }
+        return conversation.id;
+    }
+
+    async getDsaConversationByAttemptId(attemptId: string): Promise<DsaConversation | null> {
+        if (!this.db) return null;
+        return (
+            (await this.db
+                .collection<DsaConversation>('dsa_conversations')
+                .findOne({ attemptId })) ?? null
+        );
+    }
+
+    async appendDsaSubmission(
+        attemptId: string,
+        submission: DsaSubmission
+    ): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db
+            .collection<DsaConversation>('dsa_conversations')
+            .updateOne(
+                { attemptId },
+                { $push: { submissions: submission }, $set: { updatedAt: new Date() } }
+            );
+        return result.modifiedCount > 0;
     }
 }
 

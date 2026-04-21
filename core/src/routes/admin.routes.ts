@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { activityLogger } from '../middleware/activityLogger';
 import { requireAdminAuth, requireAuth } from '../middleware/auth';
 import { adminService } from '../services/admin.service';
+import { dsaService } from '../services/dsa.service';
 import { livekitService } from '../services/livekit.service';
 import { mongoDBService } from '../services/mongodb.service';
 
@@ -1174,6 +1175,238 @@ router.get('/db/neo4j', async (req, res) => {
         }
     } catch (error) {
         console.error('[Admin] DB neo4j error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// ── DSA Practice Admin Routes ─────────────────────────────────────────────────
+
+/**
+ * GET /api/admin/dsa/config
+ * Return the current DSA practice configuration (trial days, hint limits, AI prompts).
+ */
+router.get('/dsa/config', async (_req, res) => {
+    try {
+        const config = await dsaService.getAdminConfig();
+        res.json({ config });
+    } catch (error) {
+        console.error('[Admin DSA] Error fetching config:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * PUT /api/admin/dsa/config
+ * Update the DSA practice configuration.
+ * Body: { trialDays?, maxHintsPerDay?, aiModel?, systemPromptFeedback?, systemPromptHint? }
+ */
+router.put('/dsa/config', async (req, res) => {
+    try {
+        const adminId = req.user?.id;
+        if (!adminId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const { trialDays, maxHintsPerDay, aiModel, systemPromptFeedback, systemPromptHint } =
+            req.body as {
+                trialDays?: number;
+                maxHintsPerDay?: number;
+                aiModel?: string;
+                systemPromptFeedback?: string;
+                systemPromptHint?: string;
+            };
+
+        if (trialDays !== undefined && (typeof trialDays !== 'number' || trialDays < 1)) {
+            return res.status(400).json({ error: 'trialDays must be a positive integer' });
+        }
+        if (maxHintsPerDay !== undefined && (typeof maxHintsPerDay !== 'number' || maxHintsPerDay < 0)) {
+            return res.status(400).json({ error: 'maxHintsPerDay must be a non-negative integer' });
+        }
+
+        const config = await dsaService.updateAdminConfig(adminId, {
+            ...(trialDays !== undefined && { trialDays }),
+            ...(maxHintsPerDay !== undefined && { maxHintsPerDay }),
+            ...(aiModel && { aiModel }),
+            ...(systemPromptFeedback && { systemPromptFeedback }),
+            ...(systemPromptHint && { systemPromptHint }),
+        });
+        res.json({ config });
+    } catch (error) {
+        console.error('[Admin DSA] Error updating config:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/dsa/problems
+ * List all DSA problems (includes solution fields).
+ * Optional query params: difficulty, category
+ */
+router.get('/dsa/problems', async (req, res) => {
+    try {
+        const { difficulty, category } = req.query as {
+            difficulty?: string;
+            category?: string;
+        };
+        const problems = await dsaService.listProblems({ difficulty, category });
+        res.json({ problems });
+    } catch (error) {
+        console.error('[Admin DSA] Error listing problems:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/admin/dsa/problems
+ * Create a new DSA problem.
+ * Body: { title, description, difficulty, category, tags, solution, solutionExplanation }
+ */
+router.post('/dsa/problems', activityLogger, async (req, res) => {
+    try {
+        const adminId = req.user?.id;
+        if (!adminId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const {
+            title,
+            description,
+            difficulty,
+            category,
+            tags,
+            solution,
+            solutionExplanation,
+        } = req.body as {
+            title?: string;
+            description?: string;
+            difficulty?: string;
+            category?: string;
+            tags?: string[];
+            solution?: string;
+            solutionExplanation?: string;
+        };
+
+        if (!title || !description || !difficulty || !category || !solution) {
+            return res.status(400).json({
+                error: 'title, description, difficulty, category and solution are required',
+            });
+        }
+        if (!['easy', 'medium', 'hard'].includes(difficulty)) {
+            return res.status(400).json({ error: 'difficulty must be easy, medium or hard' });
+        }
+
+        const problem = await dsaService.createProblem(adminId, {
+            title,
+            description,
+            difficulty: difficulty as 'easy' | 'medium' | 'hard',
+            category,
+            tags: Array.isArray(tags) ? tags : [],
+            solution,
+            solutionExplanation: solutionExplanation ?? '',
+        });
+        res.status(201).json({ problem });
+    } catch (error) {
+        console.error('[Admin DSA] Error creating problem:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * PUT /api/admin/dsa/problems/:id
+ * Update an existing DSA problem.
+ */
+router.put('/dsa/problems/:id', activityLogger, async (req, res) => {
+    try {
+        const { title, description, difficulty, category, tags, solution, solutionExplanation } =
+            req.body as {
+                title?: string;
+                description?: string;
+                difficulty?: string;
+                category?: string;
+                tags?: string[];
+                solution?: string;
+                solutionExplanation?: string;
+            };
+
+        if (difficulty && !['easy', 'medium', 'hard'].includes(difficulty)) {
+            return res.status(400).json({ error: 'difficulty must be easy, medium or hard' });
+        }
+
+        const updated = await dsaService.updateProblem(req.params.id, {
+            ...(title && { title }),
+            ...(description && { description }),
+            ...(difficulty && { difficulty: difficulty as 'easy' | 'medium' | 'hard' }),
+            ...(category && { category }),
+            ...(Array.isArray(tags) && { tags }),
+            ...(solution !== undefined && { solution }),
+            ...(solutionExplanation !== undefined && { solutionExplanation }),
+        });
+
+        if (!updated) return res.status(404).json({ error: 'Problem not found' });
+        res.json({ problem: updated });
+    } catch (error) {
+        console.error('[Admin DSA] Error updating problem:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * DELETE /api/admin/dsa/problems/:id
+ * Delete a DSA problem.
+ */
+router.delete('/dsa/problems/:id', activityLogger, async (req, res) => {
+    try {
+        const deleted = await dsaService.deleteProblem(req.params.id);
+        if (!deleted) return res.status(404).json({ error: 'Problem not found' });
+        res.json({ success: true });
+    } catch (error) {
+        console.error('[Admin DSA] Error deleting problem:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/dsa/attempts
+ * List all user attempts, paginated.
+ * Query params: page?, limit?, userId?, problemId?, status?
+ */
+router.get('/dsa/attempts', async (req, res) => {
+    try {
+        const page = Math.max(parseInt(req.query.page as string) || 1, 1);
+        const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 20, 1), 100);
+        const { userId, problemId, status } = req.query as {
+            userId?: string;
+            problemId?: string;
+            status?: string;
+        };
+
+        const result = await dsaService.listAllAttempts(page, limit, {
+            userId,
+            problemId,
+            status,
+        });
+        res.json({
+            ...result,
+            pagination: {
+                page,
+                limit,
+                total: result.total,
+                totalPages: Math.ceil(result.total / limit),
+            },
+        });
+    } catch (error) {
+        console.error('[Admin DSA] Error listing attempts:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/dsa/conversations/:attemptId
+ * Retrieve the full conversation for a given attempt.
+ */
+router.get('/dsa/conversations/:attemptId', async (req, res) => {
+    try {
+        const conversation = await dsaService.getConversationForAdmin(req.params.attemptId);
+        if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+        res.json({ conversation });
+    } catch (error) {
+        console.error('[Admin DSA] Error fetching conversation:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
