@@ -43,11 +43,8 @@ def _schema_for_llm(raw_params: Any) -> Dict[str, Any]:
     return schema
 
 
-def _tool_arguments(raw_arguments: Optional[dict], kwargs: Dict[str, Any]) -> Dict[str, Any]:
-    if isinstance(raw_arguments, dict):
-        return {**raw_arguments, **kwargs}
-    return {}
-
+def _tool_arguments(raw_arguments: Optional[dict]) -> Dict[str, Any]:
+    return raw_arguments or {}
 
 def _isoformat(value: Any) -> Optional[str]:
     if isinstance(value, datetime):
@@ -103,7 +100,7 @@ def build_dynamic_tools(
 
         def make_tool_func(webhook_url: str, function_name: str, _interview_type_id=interview_type_id):
             async def _webhook_tool_impl(raw_arguments: Optional[dict] = None):
-                arguments = raw_arguments or {}
+                arguments = _tool_arguments(raw_arguments)
                 try:
                     room = session_holder[0].room if session_holder[0] else None
                 except Exception:
