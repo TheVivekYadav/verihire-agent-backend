@@ -28,6 +28,12 @@ function resolveEvent(method: string, path: string): ActivityEventType {
     if (p.includes('/interview') && m === 'DELETE') return 'interview_delete';
     if (p.includes('/interview')) return 'interview_start';
 
+    if (p.includes('/dsa/attempts') && p.includes('/mark-understood')) return 'dsa_mark_understood';
+    if (p.includes('/dsa/attempts') && p.includes('/view-solution')) return 'dsa_solution_view';
+    if (p.includes('/dsa/attempts') && p.includes('/hint')) return 'dsa_hint_request';
+    if (p.includes('/dsa/attempts') && p.includes('/submit')) return 'dsa_pseudo_submit';
+    if (p.includes('/dsa/attempts') && m === 'POST') return 'dsa_attempt_start';
+
     if (p.includes('/admin/users') && p.includes('/role')) return 'admin_role_change';
     if (p.includes('/admin/interview-types') && m === 'POST') return 'admin_type_create';
     if (p.includes('/admin/interview-types') && m === 'PUT') return 'admin_type_update';

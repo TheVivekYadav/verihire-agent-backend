@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Code2,
   Database,
   FileText,
   Grid2x2,
@@ -33,6 +34,12 @@ const CONFIGURE_ITEMS = [
   { href: '/admin/agents', Icon: Bot, label: 'Voice Agents' },
   { href: '/admin/tools', Icon: Wrench, label: 'Tools' },
   { href: '/admin/knowledge-base', Icon: BookOpen, label: 'Knowledge Base' },
+] as const;
+
+const DSA_ITEMS = [
+  { href: '/admin/dsa/problems', Icon: Code2, label: 'Problems' },
+  { href: '/admin/dsa/attempts', Icon: FileText, label: 'Attempts' },
+  { href: '/admin/dsa/config', Icon: Settings, label: 'Config' },
 ] as const;
 
 const MONITOR_ITEMS = [
@@ -271,6 +278,13 @@ export function AdminSidebar({
             label="Configure"
             icon={Settings}
             items={CONFIGURE_ITEMS}
+            collapsed={collapsed}
+            onItemClick={onCloseMobile}
+          />
+          <NavGroup
+            label="DSA Practice"
+            icon={Code2}
+            items={DSA_ITEMS}
             collapsed={collapsed}
             onItemClick={onCloseMobile}
           />

@@ -4,6 +4,7 @@ import agentsRoutes from './agents.routes';
 import authRoutes from './auth.routes';
 import billingRoutes from './billing.routes';
 import dashboardRoutes from './dashboard.routes';
+import dsaRoutes from './dsa.routes';
 import githubRoutes from './github.routes';
 import interviewRoutes from './interview.routes';
 import livekitRoutes from './livekit.routes';
@@ -29,6 +30,7 @@ router.use('/admin', adminRoutes);
 router.use('/agents', agentsRoutes);
 router.use('/webhooks', webhookRoutes);
 router.use('/billing', billingRoutes);
+router.use('/dsa', dsaRoutes);
 
 // Health check endpoint
 router.get('/health', (req, res) => {
@@ -59,6 +61,7 @@ router.get('/', (req, res) => {
             agents: '/api/agents',
             webhooks: '/api/webhooks',
             billing: '/api/billing',
+            dsa: '/api/dsa',
         }
     });
 });

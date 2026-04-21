@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BarChart3, BookOpen, Bot, Database, FolderOpen, Mic, Users, Video } from 'lucide-react';
+import { BarChart3, BookOpen, Bot, Code2, Database, FolderOpen, Mic, Users, Video } from 'lucide-react';
 
 interface AdminStats {
   totalUsers: number;
@@ -125,6 +125,12 @@ export default function AdminPage() {
           icon={<Video className="h-6 w-6 text-indigo-500" />}
           title="Active Rooms"
           description="View live interview rooms and generate invite tokens for observers or agents."
+        />
+        <QuickLink
+          href="/admin/dsa/problems"
+          icon={<Code2 className="h-6 w-6 text-violet-500" />}
+          title="DSA Practice"
+          description="Manage DSA problems, view user attempts, and configure the trial window and hint limits."
         />
       </div>
 
