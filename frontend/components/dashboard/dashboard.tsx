@@ -1,7 +1,7 @@
 'use client';
 
 import { useUser } from '@clerk/nextjs';
-import { BarChart3, FileText, Github, Mic, TrendingUp, Trophy, Users } from 'lucide-react';
+import { BarChart3, BookOpen, FileText, Github, Mic, TrendingUp, Trophy, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { GitHubSection } from './github-section';
@@ -460,6 +460,27 @@ function OverviewPanel({
         ) : (
           <EmptyState message="Complete interviews to see your domain scores." />
         )}
+      </div>
+
+      {/* DSA Practice widget */}
+      <div className="md:col-span-2 mt-2">
+        <div className="border-border bg-card rounded-xl border p-6 shadow-sm">
+          <h2 className="text-foreground mb-3 flex items-center gap-2 text-lg font-semibold">
+            <BookOpen className="h-5 w-5 text-violet-500" />
+            DSA Practice
+          </h2>
+          <p className="text-muted-foreground mb-4 text-sm">
+            Explain your approach in pseudo-code, get AI feedback, and unlock the solution after your
+            trial window. Build understanding, not just muscle memory.
+          </p>
+          <a
+            href="/dsa"
+            className="inline-flex items-center gap-2 rounded-lg bg-violet-500 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-600"
+          >
+            <BookOpen className="h-4 w-4" />
+            Browse Problems
+          </a>
+        </div>
       </div>
 
       {/* Public rooms section */}
