@@ -169,6 +169,31 @@ router.get('/history', requireAuth, async (req, res) => {
 });
 
 /**
+ * GET /api/interview/knowledge-context
+ * Retrieve knowledge base entries relevant to a given interview type.
+ * Called by the voice agent to fetch admin-curated context before/during interviews.
+ * Query params: interviewTypeId (required), q (topic/query, required), topK (optional)
+ * Requires: Agent authentication via X-Agent-Secret header
+ */
+router.get('/knowledge-context', requireAgentAuth, async (req, res) => {
+    try {
+        const interviewTypeId = (req.query.interviewTypeId as string | undefined)?.trim();
+        const query = (req.query.q as string | undefined)?.trim();
+
+        if (!interviewTypeId || !query) {
+            return res.status(400).json({ error: 'interviewTypeId and q are required' });
+        }
+
+        const topK = Math.min(Math.max(Number(req.query.topK) || 5, 1), 10);
+        const results = await adminService.searchKnowledgeBase(interviewTypeId, query, topK);
+        res.json({ interviewTypeId, query, results });
+    } catch (error) {
+        console.error('Error fetching knowledge context:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
  * GET /api/interview/:id
  * Retrieve a specific interview session by ID.
  * Requires: Clerk authentication
@@ -217,31 +242,6 @@ router.delete('/:id', requireAuth, async (req, res) => {
         res.json({ success: true, message: 'Interview deleted successfully' });
     } catch (error) {
         console.error('Error deleting interview:', error);
-        res.status(500).json({ error: 'Internal server error' });
-    }
-});
-
-/**
- * GET /api/interview/knowledge-context
- * Retrieve knowledge base entries relevant to a given interview type.
- * Called by the voice agent to fetch admin-curated context before/during interviews.
- * Query params: interviewTypeId (required), q (topic/query, required), topK (optional)
- * Requires: Agent authentication via X-Agent-Secret header
- */
-router.get('/knowledge-context', requireAgentAuth, async (req, res) => {
-    try {
-        const interviewTypeId = (req.query.interviewTypeId as string | undefined)?.trim();
-        const query = (req.query.q as string | undefined)?.trim();
-
-        if (!interviewTypeId || !query) {
-            return res.status(400).json({ error: 'interviewTypeId and q are required' });
-        }
-
-        const topK = Math.min(Math.max(Number(req.query.topK) || 5, 1), 10);
-        const results = await adminService.searchKnowledgeBase(interviewTypeId, query, topK);
-        res.json({ interviewTypeId, query, results });
-    } catch (error) {
-        console.error('Error fetching knowledge context:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });

@@ -7,14 +7,14 @@ import { ArrowLeft, Mic, MessageSquare } from 'lucide-react';
 
 interface QuestionEntry {
   question: string;
-  answer?: string;
+  userAnswer?: string;
   rating?: number;
   feedback?: string;
 }
 
 interface InterviewDetail {
-  _id: string;
-  topic: string;
+  sessionId: string;
+  topicName: string;
   score: number;
   summary: string;
   startedAt: string;
@@ -69,7 +69,7 @@ export default function HistoryDetailPage() {
                 </div>
                 <div>
                   <h1 className="text-foreground text-xl font-bold capitalize">
-                    {session.topic ?? 'Interview'} Interview
+                    {session.topicName ?? 'Interview'} Interview
                   </h1>
                   <p className="text-muted-foreground text-xs">
                     {session.endedAt
@@ -126,10 +126,10 @@ export default function HistoryDetailPage() {
                           </span>
                         )}
                       </div>
-                      {q.answer && (
+                      {q.userAnswer && (
                         <p className="text-muted-foreground mb-2 text-sm">
                           <span className="font-medium text-foreground">A: </span>
-                          {q.answer}
+                          {q.userAnswer}
                         </p>
                       )}
                       {q.feedback && (

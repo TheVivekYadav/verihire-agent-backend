@@ -13,6 +13,11 @@ export interface GenerateTokenParams {
     /** ID of the InterviewType whose knowledge base should be injected into
      *  the agent's context via the on-enter webhook. */
     interviewTypeId?: string;
+    /** Canonical candidate id for the voice worker. Avoids deriving user ids
+     *  from arbitrary room names. */
+    candidateUserId?: string;
+    /** Canonical interview topic for history and RAG. */
+    topic?: string;
 }
 
 export interface TokenResponse {
@@ -43,6 +48,8 @@ export class LiveKitService {
             agentName,
             agentConfigId,
             interviewTypeId,
+            candidateUserId,
+            topic,
         } = params;
 
         console.debug(`[LiveKit] Generating token for user: ${userId}, room: ${roomName}`);
@@ -72,6 +79,8 @@ export class LiveKitService {
         const metadataPayload: Record<string, string> = {};
         if (agentConfigId) metadataPayload.agentConfigId = agentConfigId;
         if (interviewTypeId) metadataPayload.interviewTypeId = interviewTypeId;
+        if (candidateUserId || userId) metadataPayload.candidateUserId = candidateUserId || userId;
+        if (topic) metadataPayload.topic = topic;
         const roomMetadata = Object.keys(metadataPayload).length > 0
             ? JSON.stringify(metadataPayload)
             : undefined;

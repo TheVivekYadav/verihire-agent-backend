@@ -14,7 +14,14 @@ export class LiveKitController {
             const userAccess = await authService.checkUserAccess(userId);
 
             // Extract parameters from request
-            const { roomName, agentName, agentConfigId, interviewTypeId } = req.body;
+            const {
+                roomName,
+                agentName,
+                agentConfigId,
+                interviewTypeId,
+                candidateUserId,
+                topic,
+            } = req.body;
 
             if (!roomName) {
                 return res.status(400).json({ error: 'roomName is required' });
@@ -48,6 +55,8 @@ export class LiveKitController {
                     agentName,
                     agentConfigId,
                     interviewTypeId,
+                    candidateUserId,
+                    topic,
                 });
             } catch (tokenError: any) {
                 // Refund the credit since the session never started

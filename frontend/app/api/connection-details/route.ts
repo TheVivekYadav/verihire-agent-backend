@@ -127,6 +127,8 @@ export async function POST(req: Request) {
           roomName,
           agentName,
           agentConfigId,
+          candidateUserId: participantIdentity,
+          topic,
           ...(interviewTypeId ? { interviewTypeId } : {}),
         }),
       });

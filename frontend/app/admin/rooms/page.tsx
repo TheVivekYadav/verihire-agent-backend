@@ -31,6 +31,12 @@ interface VoiceAgent {
   isActive: boolean;
 }
 
+interface InterviewType {
+  id: string;
+  name: string;
+  agentConfigId?: string;
+}
+
 interface InviteResult {
   token: string;
   serverUrl: string;
@@ -47,6 +53,7 @@ interface DispatchResult {
 export default function RoomsPage() {
   const [rooms, setRooms] = useState<RoomInfo[]>([]);
   const [agents, setAgents] = useState<VoiceAgent[]>([]);
+  const [interviewTypes, setInterviewTypes] = useState<InterviewType[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -55,6 +62,9 @@ export default function RoomsPage() {
   const [createLoading, setCreateLoading] = useState(false);
   const [newRoomName, setNewRoomName] = useState('');
   const [newRoomAgent, setNewRoomAgent] = useState('');
+  const [newRoomCandidateUserId, setNewRoomCandidateUserId] = useState('');
+  const [newRoomTopic, setNewRoomTopic] = useState('');
+  const [newRoomInterviewTypeId, setNewRoomInterviewTypeId] = useState('');
   const [newRoomEmptyTimeout, setNewRoomEmptyTimeout] = useState(300);
   const [newRoomPublicJoin, setNewRoomPublicJoin] = useState(false);
 
@@ -73,6 +83,9 @@ export default function RoomsPage() {
   const [dispatchResult, setDispatchResult] = useState<DispatchResult | null>(null);
   const [selectedRoomDispatch, setSelectedRoomDispatch] = useState<string>('');
   const [selectedAgentConfigId, setSelectedAgentConfigId] = useState<string>('');
+  const [dispatchCandidateUserId, setDispatchCandidateUserId] = useState('');
+  const [dispatchTopic, setDispatchTopic] = useState('');
+  const [dispatchInterviewTypeId, setDispatchInterviewTypeId] = useState('');
 
   const isPublicJoinRoom = (roomName: string): boolean => {
     const room = rooms.find((r) => r.name === roomName);
@@ -83,6 +96,34 @@ export default function RoomsPage() {
     } catch {
       return false;
     }
+  };
+
+  const getRoomMetadata = (roomName: string): Record<string, unknown> => {
+    const room = rooms.find((r) => r.name === roomName);
+    if (!room?.metadata) return {};
+    try {
+      const parsed = JSON.parse(room.metadata);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  };
+
+  const metadataText = (metadata: Record<string, unknown>, key: string): string => {
+    const value = metadata[key];
+    return typeof value === 'string' ? value : '';
+  };
+
+  const selectRoomForDispatch = (roomName: string) => {
+    setSelectedRoomDispatch(roomName);
+    const metadata = getRoomMetadata(roomName);
+    setDispatchCandidateUserId(
+      metadataText(metadata, 'candidateUserId') || metadataText(metadata, 'userId')
+    );
+    setDispatchTopic(metadataText(metadata, 'topic'));
+    setDispatchInterviewTypeId(metadataText(metadata, 'interviewTypeId'));
+    const metadataAgentConfigId = metadataText(metadata, 'agentConfigId');
+    if (metadataAgentConfigId) setSelectedAgentConfigId(metadataAgentConfigId);
   };
 
   const fetchRooms = () => {
@@ -105,9 +146,36 @@ export default function RoomsPage() {
       .catch(() => { });
   };
 
+  const fetchInterviewTypes = () => {
+    fetch('/api/admin/interview-types')
+      .then((r) => r.json())
+      .then((data) => setInterviewTypes(data.interviewTypes ?? []))
+      .catch(() => { });
+  };
+
+  const getAgentConfigForType = (interviewTypeId: string): string => {
+    return interviewTypes.find((t) => t.id === interviewTypeId)?.agentConfigId ?? '';
+  };
+
+  const buildInterviewMetadata = (
+    candidateUserId: string,
+    topic: string,
+    interviewTypeId: string,
+    agentConfigId: string,
+    extra: Record<string, unknown> = {}
+  ) => ({
+    ...extra,
+    candidateUserId: candidateUserId.trim(),
+    userId: candidateUserId.trim(),
+    topic: topic.trim(),
+    ...(interviewTypeId.trim() && { interviewTypeId: interviewTypeId.trim() }),
+    ...(agentConfigId.trim() && { agentConfigId: agentConfigId.trim() }),
+  });
+
   useEffect(() => {
     fetchRooms();
     fetchAgents();
+    fetchInterviewTypes();
     const interval = setInterval(fetchRooms, 15000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -120,16 +188,29 @@ export default function RoomsPage() {
       setError('Room name is required');
       return;
     }
+    if (!newRoomCandidateUserId.trim() || !newRoomTopic.trim()) {
+      setError('Candidate user ID and topic are required');
+      return;
+    }
     setCreateLoading(true);
     setError(null);
     try {
+      const resolvedAgentConfigId = newRoomAgent.trim() || getAgentConfigForType(newRoomInterviewTypeId);
+      const roomMetadata = buildInterviewMetadata(
+        newRoomCandidateUserId,
+        newRoomTopic,
+        newRoomInterviewTypeId,
+        resolvedAgentConfigId,
+        { publicJoin: newRoomPublicJoin }
+      );
+
       const r = await fetch('/api/admin/rooms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name,
           emptyTimeout: newRoomEmptyTimeout,
-          metadata: JSON.stringify({ publicJoin: newRoomPublicJoin }),
+          metadata: JSON.stringify(roomMetadata),
         }),
       });
       const data = (await r.json()) as { room?: RoomInfo; error?: string };
@@ -139,14 +220,14 @@ export default function RoomsPage() {
         setSuccess(`Room "${name}" created successfully!`);
         setNewRoomName('');
         setNewRoomAgent('');
+        setNewRoomCandidateUserId('');
+        setNewRoomTopic('');
+        setNewRoomInterviewTypeId('');
         setNewRoomEmptyTimeout(300);
         setNewRoomPublicJoin(false);
         fetchRooms();
         // If an agent was selected, dispatch it into the new room
-        if (newRoomAgent.trim()) {
-          const isSelectValidId = agents.some(a => a.id === newRoomAgent.trim());
-          const agentConfigId = isSelectValidId ? newRoomAgent.trim() : undefined;
-
+        if (resolvedAgentConfigId) {
           await fetch('/api/admin/rooms/dispatch', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -155,7 +236,7 @@ export default function RoomsPage() {
               agentName: 'verihire-voice-worker',
               metadata: JSON.stringify({
                 dispatchedByAdmin: true,
-                ...(agentConfigId && { agentConfigId })
+                ...roomMetadata,
               }),
             }),
           });
@@ -201,25 +282,33 @@ export default function RoomsPage() {
   };
 
   const dispatchAgent = async () => {
-    if (!selectedRoomDispatch || !selectedAgentConfigId) {
+    const resolvedAgentConfigId = selectedAgentConfigId.trim() || getAgentConfigForType(dispatchInterviewTypeId);
+    if (!selectedRoomDispatch || !resolvedAgentConfigId) {
       setError('Select a room and an agent to dispatch');
+      return;
+    }
+    if (!dispatchCandidateUserId.trim() || !dispatchTopic.trim()) {
+      setError('Candidate user ID and topic are required');
       return;
     }
     setDispatchLoading(true);
     setDispatchResult(null);
     setError(null);
     try {
-      const selectedDisplayName = agents.find((a) => a.id === selectedAgentConfigId)?.name || selectedAgentConfigId;
+      const selectedDisplayName = agents.find((a) => a.id === resolvedAgentConfigId)?.name || resolvedAgentConfigId;
       const r = await fetch('/api/admin/rooms/dispatch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           roomName: selectedRoomDispatch,
           agentName: 'verihire-voice-worker',
-          metadata: JSON.stringify({
-            agentConfigId: selectedAgentConfigId,
-            dispatchedByAdmin: true
-          }),
+          metadata: JSON.stringify(buildInterviewMetadata(
+            dispatchCandidateUserId,
+            dispatchTopic,
+            dispatchInterviewTypeId,
+            resolvedAgentConfigId,
+            { dispatchedByAdmin: true }
+          )),
         }),
       });
       const data = (await r.json()) as DispatchResult & { error?: string };
@@ -331,7 +420,7 @@ export default function RoomsPage() {
     url.searchParams.set('room', roomName);
     await navigator.clipboard.writeText(url.toString());
     setSelectedRoomInvite(roomName);
-    setSelectedRoomDispatch(roomName);
+    selectRoomForDispatch(roomName);
     setCopiedPublicUrl(true);
     setSuccess(`Public join URL copied for room "${roomName}"`);
     setTimeout(() => {
@@ -354,6 +443,7 @@ export default function RoomsPage() {
           onClick={() => {
             fetchRooms();
             fetchAgents();
+            fetchInterviewTypes();
           }}
           disabled={loading}
           className="border-border bg-card text-foreground hover:bg-accent flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
@@ -403,6 +493,55 @@ export default function RoomsPage() {
                 value={newRoomName}
                 onChange={(e) => setNewRoomName(e.target.value)}
                 placeholder="e.g. interview-room-01"
+                required
+                className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-muted-foreground mb-1 block text-xs font-medium">
+                Candidate User ID *
+              </label>
+              <input
+                value={newRoomCandidateUserId}
+                onChange={(e) => setNewRoomCandidateUserId(e.target.value)}
+                placeholder="e.g. user_2abc123 or HR2"
+                required
+                className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-muted-foreground mb-1 block text-xs font-medium">
+                Interview Type
+              </label>
+              <select
+                value={newRoomInterviewTypeId}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  const selectedType = interviewTypes.find((t) => t.id === value);
+                  setNewRoomInterviewTypeId(value);
+                  if (selectedType) {
+                    setNewRoomTopic(selectedType.name);
+                    if (selectedType.agentConfigId) setNewRoomAgent(selectedType.agentConfigId);
+                  }
+                }}
+                className="border-border bg-background text-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+              >
+                <option value="">No interview type</option>
+                {interviewTypes.map((type) => (
+                  <option key={type.id} value={type.id}>
+                    {type.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-muted-foreground mb-1 block text-xs font-medium">
+                Topic *
+              </label>
+              <input
+                value={newRoomTopic}
+                onChange={(e) => setNewRoomTopic(e.target.value)}
+                placeholder="e.g. HR, JavaScript, System Design"
                 required
                 className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
               />
@@ -462,7 +601,12 @@ export default function RoomsPage() {
           </div>
           <button
             type="submit"
-            disabled={!newRoomName.trim() || createLoading}
+            disabled={
+              !newRoomName.trim()
+              || !newRoomCandidateUserId.trim()
+              || !newRoomTopic.trim()
+              || createLoading
+            }
             className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
           >
             <Plus className="h-4 w-4" />
@@ -634,13 +778,62 @@ export default function RoomsPage() {
               <label className="text-muted-foreground mb-1 block text-xs font-medium">Room *</label>
               <select
                 value={selectedRoomDispatch}
-                onChange={(e) => setSelectedRoomDispatch(e.target.value)}
+                onChange={(e) => selectRoomForDispatch(e.target.value)}
                 className="border-border bg-background text-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
               >
                 <option value="">Choose a room…</option>
                 {rooms.map((r) => (
                   <option key={r.name} value={r.name}>
                     {r.name} ({r.numParticipants} participants)
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-muted-foreground mb-1 block text-xs font-medium">
+                  Candidate User ID *
+                </label>
+                <input
+                  value={dispatchCandidateUserId}
+                  onChange={(e) => setDispatchCandidateUserId(e.target.value)}
+                  placeholder="e.g. user_2abc123 or HR2"
+                  className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-muted-foreground mb-1 block text-xs font-medium">
+                  Topic *
+                </label>
+                <input
+                  value={dispatchTopic}
+                  onChange={(e) => setDispatchTopic(e.target.value)}
+                  placeholder="e.g. HR"
+                  className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="text-muted-foreground mb-1 block text-xs font-medium">
+                Interview Type
+              </label>
+              <select
+                value={dispatchInterviewTypeId}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  const selectedType = interviewTypes.find((t) => t.id === value);
+                  setDispatchInterviewTypeId(value);
+                  if (selectedType) {
+                    setDispatchTopic(selectedType.name);
+                    if (selectedType.agentConfigId) setSelectedAgentConfigId(selectedType.agentConfigId);
+                  }
+                }}
+                className="border-border bg-background text-foreground focus:ring-primary/50 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+              >
+                <option value="">No interview type</option>
+                {interviewTypes.map((type) => (
+                  <option key={type.id} value={type.id}>
+                    {type.name}
                   </option>
                 ))}
               </select>
@@ -674,7 +867,13 @@ export default function RoomsPage() {
             </div>
             <button
               onClick={dispatchAgent}
-              disabled={!selectedRoomDispatch || !selectedAgentConfigId.trim() || dispatchLoading}
+              disabled={
+                !selectedRoomDispatch
+                || !(selectedAgentConfigId.trim() || getAgentConfigForType(dispatchInterviewTypeId))
+                || !dispatchCandidateUserId.trim()
+                || !dispatchTopic.trim()
+                || dispatchLoading
+              }
               className="w-full rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-violet-700 disabled:opacity-50"
             >
               {dispatchLoading ? 'Dispatching…' : 'Dispatch Agent'}
@@ -740,7 +939,7 @@ export default function RoomsPage() {
                 <button
                   onClick={() => {
                     setSelectedRoomInvite(room.name);
-                    setSelectedRoomDispatch(room.name);
+                    selectRoomForDispatch(room.name);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   className="border-border text-muted-foreground hover:bg-accent flex-1 rounded-lg border py-1.5 text-xs font-medium transition-colors"
@@ -750,7 +949,7 @@ export default function RoomsPage() {
                 </button>
                 <button
                   onClick={() => {
-                    setSelectedRoomDispatch(room.name);
+                    selectRoomForDispatch(room.name);
                     setSelectedRoomInvite(room.name);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}

@@ -30,39 +30,57 @@ DEFAULT_INTERVIEW_AGENT_CONFIG_ID = os.getenv("DEFAULT_INTERVIEW_AGENT_CONFIG_ID
 DEFAULT_PROFILE_AGENT_CONFIG_ID = os.getenv("DEFAULT_PROFILE_AGENT_CONFIG_ID", "agent_profile_sys123")
 
 
-def _extract_agent_config_id(raw_metadata: str | None, source: str) -> str | None:
+def _parse_metadata(raw_metadata: str | None, source: str) -> dict:
     if not raw_metadata:
-        return None
+        return {}
     try:
         parsed = json.loads(raw_metadata)
-        agent_config_id = parsed.get("agentConfigId") if isinstance(parsed, dict) else None
-        if not agent_config_id:
-            logger.info("%s metadata present but no agentConfigId found", source)
-        return agent_config_id
+        return parsed if isinstance(parsed, dict) else {}
     except Exception as exc:
         logger.warning("Could not parse %s metadata: %s", source, exc)
-        return None
+        return {}
 
 
-def _extract_interview_type_id(raw_metadata: str | None) -> str | None:
-    if not raw_metadata:
-        return None
-    try:
-        parsed = json.loads(raw_metadata)
-        return parsed.get("interviewTypeId") if isinstance(parsed, dict) else None
-    except Exception:
-        return None
+def _metadata_string_value(metadata: dict, key: str) -> str | None:
+    value = metadata.get(key)
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def _extract_agent_config_id(raw_metadata: str | None, source: str) -> str | None:
+    parsed = _parse_metadata(raw_metadata, source)
+    agent_config_id = _metadata_string_value(parsed, "agentConfigId")
+    if raw_metadata and not agent_config_id:
+        logger.info("%s metadata present but no agentConfigId found", source)
+    return agent_config_id
+
+
+def _extract_interview_type_id(raw_metadata: str | None, source: str = "metadata") -> str | None:
+    parsed = _parse_metadata(raw_metadata, source)
+    return _metadata_string_value(parsed, "interviewTypeId")
+
+
+def _extract_candidate_user_id(raw_metadata: str | None, source: str = "metadata") -> str | None:
+    parsed = _parse_metadata(raw_metadata, source)
+    return (
+        _metadata_string_value(parsed, "candidateUserId")
+        or _metadata_string_value(parsed, "userId")
+    )
+
+
+def _extract_topic(raw_metadata: str | None, source: str = "metadata") -> str | None:
+    parsed = _parse_metadata(raw_metadata, source)
+    return _metadata_string_value(parsed, "topic")
 
 
 def _extract_agent_role(raw_metadata: str | None) -> str:
     """Return 'secondary' if the job metadata requests a secondary role, else 'primary'."""
-    if not raw_metadata:
-        return "primary"
-    try:
-        parsed = json.loads(raw_metadata)
-        return parsed.get("role", "primary") if isinstance(parsed, dict) else "primary"
-    except Exception:
-        return "primary"
+    parsed = _parse_metadata(raw_metadata, "Job")
+    role = _metadata_string_value(parsed, "role")
+    if role == "secondary":
+        return "secondary"
+    return "primary"
 
 
 def _fallback_agent_config_id(kind: RoomKind) -> str:
@@ -164,8 +182,10 @@ async def entrypoint(ctx: JobContext):
     room_metadata = ctx.room.metadata
 
     agent_config_id = _extract_agent_config_id(job_metadata, "Job")
-    interview_type_id: str | None = _extract_interview_type_id(job_metadata)
+    interview_type_id: str | None = _extract_interview_type_id(job_metadata, "Job")
     agent_role: str = _extract_agent_role(job_metadata)
+    candidate_user_id = _extract_candidate_user_id(job_metadata, "Job")
+    metadata_topic = _extract_topic(job_metadata, "Job")
 
     if not agent_config_id:
         if room_metadata:
@@ -174,10 +194,24 @@ async def entrypoint(ctx: JobContext):
             logger.info("No job/room metadata found")
 
     if not interview_type_id and room_metadata:
-        interview_type_id = _extract_interview_type_id(room_metadata)
+        interview_type_id = _extract_interview_type_id(room_metadata, "Room")
+
+    if not candidate_user_id and room_metadata:
+        candidate_user_id = _extract_candidate_user_id(room_metadata, "Room")
+
+    if not metadata_topic and room_metadata:
+        metadata_topic = _extract_topic(room_metadata, "Room")
 
     if interview_type_id:
         logger.info("Resolved interviewTypeId: %s", interview_type_id)
+
+    if candidate_user_id or metadata_topic:
+        room_info = RoomInfo(
+            room_name=room_info.room_name,
+            kind=room_info.kind,
+            user_id=candidate_user_id or room_info.user_id,
+            topic=metadata_topic or room_info.topic,
+        )
 
     if not agent_config_id:
         agent_config_id = _fallback_agent_config_id(room_info.kind)
@@ -198,7 +232,7 @@ async def entrypoint(ctx: JobContext):
             room_name=room_info.room_name,
             kind=RoomKind.INTERVIEW,
             user_id=room_info.user_id,
-            topic=agent_config.get("name", room_info.topic)
+            topic=room_info.topic,
         )
     else:
         logger.warning("Agent config %s not found; using hardcoded defaults", agent_config_id)

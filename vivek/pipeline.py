@@ -135,15 +135,17 @@ def build_session(
     custom_instructions: Optional[str] = (agent_config or {}).get("customInstructions")
     tools_config: list = (agent_config or {}).get("tools", [])
     on_enter_webhook: Optional[str] = (agent_config or {}).get("onEnterWebhook")
-    # interviewTypeId from the agent config is used for RAG knowledge-base lookups
-    interview_type_id: Optional[str] = (agent_config or {}).get("interviewTypeId")
+    # Prefer the explicit metadata value from the room/job. Fall back to the
+    # agent config only when metadata did not provide an interview type.
+    config_interview_type_id: Optional[str] = (agent_config or {}).get("interviewTypeId")
+    resolved_interview_type_id = interview_type_id or config_interview_type_id
 
     logger.info(
         "Creating GenericAgent for user=%s topic=%s llm=%s interviewTypeId=%s role=%s",
         room_info.user_id,
         room_info.topic,
         llm_model,
-        interview_type_id,
+        resolved_interview_type_id,
         agent_role,
     )
 
@@ -162,9 +164,8 @@ def build_session(
         base_instructions=custom_instructions,
         tools_config=tools_config,
         on_enter_webhook=on_enter_webhook,
-        interview_type_id=interview_type_id,
+        interview_type_id=resolved_interview_type_id,
         agent_role=agent_role,
     )
 
     return session, agent
-
