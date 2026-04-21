@@ -10,6 +10,19 @@ export interface InterviewQuestion {
     createdAt?: Date;
 }
 
+export interface AiFeedback {
+    strengths: string[];
+    weaknesses: string[];
+    recommendations: string[];
+    scoreBreakdown: {
+        technical: number;
+        communication: number;
+        problemSolving: number;
+        clarity: number;
+    };
+    generatedAt: Date;
+}
+
 export interface InterviewSession {
     sessionId: string;
     userId: string;
@@ -27,6 +40,8 @@ export interface InterviewSession {
     endedAt: Date;
     /** Whether this session is publicly visible on the platform */
     isPublic?: boolean;
+    /** AI-generated detailed feedback, populated on demand */
+    aiFeedback?: AiFeedback;
 }
 
 /**
@@ -294,6 +309,14 @@ export class MongoDBService {
             .collection<InterviewSession>('interview_sessions')
             .findOne({ sessionId, userId });
         return doc ?? null;
+    }
+
+    async updateInterviewFeedback(sessionId: string, userId: string, aiFeedback: AiFeedback): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db
+            .collection('interview_sessions')
+            .updateOne({ sessionId, userId }, { $set: { aiFeedback } });
+        return result.modifiedCount > 0;
     }
 
     async deleteInterviewSession(sessionId: string, userId: string): Promise<boolean> {

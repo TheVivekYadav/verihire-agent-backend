@@ -220,6 +220,33 @@ router.get('/:id', requireAuth, async (req, res) => {
 });
 
 /**
+ * POST /api/interview/:id/feedback
+ * Generate (or return cached) AI-powered detailed feedback for a completed interview.
+ * Requires: Clerk authentication
+ */
+router.post('/:id/feedback', requireAuth, async (req, res) => {
+    try {
+        const userId = req.auth?.userId;
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const interviewId = req.params.id;
+        const feedback = await interviewService.generateFeedback(interviewId, userId);
+        res.json({ feedback });
+    } catch (error: any) {
+        console.error('Error generating interview feedback:', error);
+        if (error.message === 'Interview not found') {
+            return res.status(404).json({ error: 'Interview not found' });
+        }
+        if (error.message?.includes('OPENAI_API_KEY')) {
+            return res.status(503).json({ error: error.message });
+        }
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
  * DELETE /api/interview/:id
  * Delete a specific interview from the user's history.
  * Removes from both Neo4j and MongoDB.

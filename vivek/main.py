@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+from datetime import datetime, timezone
 from dotenv import load_dotenv
 
 import httpx
@@ -91,8 +92,7 @@ def _fallback_agent_config_id(kind: RoomKind) -> str:
     return DEFAULT_INTERVIEW_AGENT_CONFIG_ID
 
 
-def setup_langfuse():
-    """Initializes OpenTelemetry export to Langfuse using LiveKit's built-in traces."""
+def setup_langfuse():    """Initializes OpenTelemetry export to Langfuse using LiveKit's built-in traces."""
     langfuse_public = os.getenv("LANGFUSE_PUBLIC_KEY")
     langfuse_secret = os.getenv("LANGFUSE_SECRET_KEY")
     langfuse_host = (
@@ -137,6 +137,29 @@ def prewarm(proc: JobProcess):
     """Prewarm function to load models before agent starts."""
     proc.userdata["vad"] = silero.VAD.load()
     logger.info("VAD model prewarmed")
+
+
+def setup_data_tracks(session, room_info):
+    """Register a data-channel listener and return a broadcast helper.
+
+    Returns an async callable ``broadcast_state(payload: dict)`` that
+    serialises *payload* to JSON and publishes it over the LiveKit data
+    channel so the frontend can consume real-time interview events.
+    """
+
+    async def broadcast_state(payload: dict) -> None:
+        """Publish *payload* to the LiveKit data channel, best-effort."""
+        try:
+            room = getattr(session, "room", None)
+            local = getattr(room, "local_participant", None) if room else None
+            if local is None:
+                return
+            data = json.dumps(payload).encode()
+            await local.publish_data(data, reliable=True)
+        except Exception as exc:
+            logger.debug("Could not broadcast interview state: %s", exc)
+
+    return broadcast_state
 
 
 async def _fetch_agent_config(agent_config_id: str) -> dict | None:
@@ -288,6 +311,9 @@ async def entrypoint(ctx: JobContext):
 
     ctx.add_shutdown_callback(_on_shutdown_check_incomplete)
 
+    # Set up data-track broadcast helper (used to push real-time state to frontend)
+    broadcast_state = setup_data_tracks(session, room_info)
+
     # Start the session
     await session.start(
         agent=agent,
@@ -295,6 +321,14 @@ async def entrypoint(ctx: JobContext):
         room_input_options=RoomInputOptions(),
         room_output_options=RoomOutputOptions(transcription_enabled=True),
     )
+
+    # Broadcast interview_started event to the frontend after the session is live
+    await broadcast_state({
+        "type": "interview_started",
+        "userId": room_info.user_id,
+        "topic": room_info.topic,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    })
 
     logger.info("Agent session started successfully")
 

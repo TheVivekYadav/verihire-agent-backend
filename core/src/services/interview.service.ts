@@ -1,6 +1,9 @@
 import { getSession } from '../config/database';
 import { mongoDBService } from './mongodb.service';
+import type { AiFeedback } from './mongodb.service';
 import { vectorService } from './vector.service';
+
+const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
 
 export interface InterviewResultData {
     topic: string;
@@ -154,6 +157,103 @@ export class InterviewService {
         } finally {
             await session.close();
         }
+    }
+    async generateFeedback(interviewId: string, userId: string): Promise<AiFeedback> {
+        const session = await mongoDBService.getInterviewSessionById(interviewId, userId);
+        if (!session) {
+            throw new Error('Interview not found');
+        }
+
+        // Return cached feedback if already generated
+        if (session.aiFeedback) {
+            return session.aiFeedback;
+        }
+
+        const openaiApiKey = process.env.OPENAI_API_KEY;
+        if (!openaiApiKey) {
+            throw new Error('AI feedback not available – OPENAI_API_KEY not set');
+        }
+
+        const transcript = session.questionsAsked
+            .map((q, i) =>
+                `Q${i + 1}: ${q.question}\nAnswer: ${q.userAnswer}\nRating: ${q.rating}/10\nFeedback: ${q.feedback}`
+            )
+            .join('\n\n');
+
+        const prompt = `You are an expert technical interviewer. Analyse this interview transcript and provide structured feedback.
+
+Interview Topic: ${session.topicName}
+Overall Score: ${session.score}/100
+Interviewer Summary: ${session.summary}
+
+Transcript:
+${transcript}
+
+Respond with a JSON object (no markdown) with exactly these fields:
+{
+  "strengths": ["strength 1", "strength 2", "strength 3"],
+  "weaknesses": ["weakness 1", "weakness 2"],
+  "recommendations": ["recommendation 1", "recommendation 2", "recommendation 3"],
+  "scoreBreakdown": {
+    "technical": <0-10 integer>,
+    "communication": <0-10 integer>,
+    "problemSolving": <0-10 integer>,
+    "clarity": <0-10 integer>
+  }
+}`;
+
+        const openaiResp = await fetch(OPENAI_API_URL, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${openaiApiKey}`,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                model: 'gpt-4o-mini',
+                messages: [
+                    { role: 'system', content: 'You are an expert interviewer. Return only valid JSON, no markdown.' },
+                    { role: 'user', content: prompt },
+                ],
+                temperature: 0.3,
+                max_tokens: 800,
+            }),
+        });
+
+        if (!openaiResp.ok) {
+            const errText = await openaiResp.text();
+            console.error('[Interview] OpenAI feedback error:', errText);
+            throw new Error('AI feedback generation failed');
+        }
+
+        const openaiData = (await openaiResp.json()) as { choices: { message: { content: string } }[] };
+        const rawContent = openaiData.choices?.[0]?.message?.content ?? '{}';
+
+        let parsed: Record<string, unknown>;
+        try {
+            parsed = JSON.parse(rawContent) as Record<string, unknown>;
+        } catch {
+            const jsonMatch = rawContent.match(/```(?:json)?\s*([\s\S]*?)```/);
+            parsed = jsonMatch ? (JSON.parse(jsonMatch[1]) as Record<string, unknown>) : {};
+        }
+
+        const breakdown = (parsed.scoreBreakdown ?? {}) as Record<string, number>;
+        const aiFeedback: AiFeedback = {
+            strengths: (parsed.strengths as string[]) ?? [],
+            weaknesses: (parsed.weaknesses as string[]) ?? [],
+            recommendations: (parsed.recommendations as string[]) ?? [],
+            scoreBreakdown: {
+                technical: breakdown.technical ?? 0,
+                communication: breakdown.communication ?? 0,
+                problemSolving: breakdown.problemSolving ?? 0,
+                clarity: breakdown.clarity ?? 0,
+            },
+            generatedAt: new Date(),
+        };
+
+        // Persist so subsequent calls are instant
+        await mongoDBService.updateInterviewFeedback(interviewId, userId, aiFeedback);
+
+        return aiFeedback;
     }
 }
 
