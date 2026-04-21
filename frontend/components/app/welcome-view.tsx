@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronUp, Github, Loader2, Sparkles, X } from 'lucide-react';
 import type { AppConfig } from '@/app-config';
 import { InterviewModeSelector } from '@/components/app/interview-mode-selector';
 import { Button } from '@/components/livekit/button';
+import { CheckCircle2, ChevronDown, ChevronUp, Github, Loader2, Sparkles, X } from 'lucide-react';
+import { useState } from 'react';
 
 function VeriHireLogo() {
   return (
@@ -12,7 +12,9 @@ function VeriHireLogo() {
           <span className="text-3xl font-bold text-white">V</span>
         </div>
         <div>
-          <h1 className="text-foreground text-4xl font-bold tracking-tight">VeriHire</h1>
+          <h1 className="text-foreground text-4xl font-bold tracking-tight">VeriHire <span className="bg-slate-100 text-slate-900 px-2 py-[3px] rounded-md text-xs border border-slate-300">
+            BETA MODE
+          </span></h1>
           <p className="text-muted-foreground text-sm">AI-Powered Interview Platform</p>
         </div>
       </div>
