@@ -22,7 +22,10 @@ export interface ProfileGraph {
 export interface ProfileUpdateData {
     name?: string;
     email?: string;
-    [key: string]: string | number | boolean | null | undefined;
+    skills?: string[];
+    experience?: ExperienceEntry[];
+    education?: (EducationEntry & { school?: string })[]; // frontend may send 'school' instead of 'institution'
+    [key: string]: string | number | boolean | null | undefined | string[] | ExperienceEntry[] | (EducationEntry & { school?: string })[];
 }
 
 export interface ExperienceEntry {
@@ -168,15 +171,102 @@ export class ProfileService {
         try {
             console.debug(`[Profile] Updating profile for user: ${userId}`);
 
-            await session.run(
-                `
-        MERGE (u:User {userId: $userId})
-        SET u += $data
-        SET u.updatedAt = datetime()
-        RETURN u
-        `,
-                { userId, data }
-            );
+            // Neo4j node properties must be scalars; strip arrays/objects before SET u += $data
+            const scalarData: Record<string, string | number | boolean | null> = {};
+            for (const [key, value] of Object.entries(data)) {
+                if (
+                    value !== undefined &&
+                    !Array.isArray(value) &&
+                    (value === null || typeof value !== 'object')
+                ) {
+                    scalarData[key] = value as string | number | boolean | null;
+                }
+            }
+
+            if (Object.keys(scalarData).length > 0) {
+                await session.run(
+                    `
+            MERGE (u:User {userId: $userId})
+            SET u += $data
+            SET u.updatedAt = datetime()
+            RETURN u
+            `,
+                    { userId, data: scalarData }
+                );
+            } else {
+                // Ensure the User node exists even when only arrays are provided
+                await session.run(
+                    `MERGE (u:User {userId: $userId}) SET u.updatedAt = datetime()`,
+                    { userId }
+                );
+            }
+
+            // Handle skills array as graph relationships
+            if (Array.isArray(data.skills)) {
+                for (const skill of data.skills) {
+                    if (typeof skill === 'string' && skill.trim()) {
+                        await session.run(
+                            `
+                    MATCH (u:User {userId: $userId})
+                    MERGE (s:Skill {name: $skillName})
+                    MERGE (u)-[:HAS_SKILL]->(s)
+                    `,
+                            { userId, skillName: skill.trim() }
+                        );
+                    }
+                }
+                console.debug(`[Profile] Added ${data.skills.length} skills`);
+            }
+
+            // Handle experience array as graph relationships
+            if (Array.isArray(data.experience)) {
+                for (const exp of data.experience) {
+                    if (!exp.company || !exp.role) continue;
+                    await session.run(
+                        `
+                MATCH (u:User {userId: $userId})
+                MERGE (e:Experience {company: $company, role: $role, duration: $duration})
+                ON CREATE SET e.id = randomUUID(), e.description = $description
+                ON MATCH SET e.description = $description
+                MERGE (u)-[:HAS_EXPERIENCE]->(e)
+                `,
+                        {
+                            userId,
+                            company: exp.company,
+                            role: exp.role,
+                            duration: exp.duration ?? '',
+                            description: exp.description ?? null,
+                        }
+                    );
+                }
+                console.debug(`[Profile] Added/Updated ${data.experience.length} experience entries`);
+            }
+
+            // Handle education array as graph relationships.
+            // The frontend may send 'school' instead of 'institution'.
+            if (Array.isArray(data.education)) {
+                for (const edu of data.education) {
+                    const institution = edu.institution ?? edu.school ?? '';
+                    if (!institution) continue;
+                    await session.run(
+                        `
+                MATCH (u:User {userId: $userId})
+                MERGE (e:Education {institution: $institution, degree: $degree, field: $field})
+                ON CREATE SET e.id = randomUUID(), e.year = $year
+                ON MATCH SET e.year = $year
+                MERGE (u)-[:HAS_EDUCATION]->(e)
+                `,
+                        {
+                            userId,
+                            institution,
+                            degree: edu.degree ?? '',
+                            field: edu.field ?? '',
+                            year: edu.year ?? null,
+                        }
+                    );
+                }
+                console.debug(`[Profile] Added/Updated ${data.education.length} education entries`);
+            }
 
             console.debug(`[Profile] Profile updated successfully for user: ${userId}`);
             return { success: true };
