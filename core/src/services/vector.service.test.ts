@@ -94,6 +94,67 @@ describe('VectorService – in-memory fallback', () => {
         expect(result.metadata).toMatchObject({ userId: 'u1', type: 'resume' });
     });
 
+    // ── Metadata filtering ─────────────────────────────────────────────────
+
+    it('search() with must filter only returns matching documents', async () => {
+        await svc.upsert('kb-1', 'python basics', { type: 'knowledge_base', level: 1 });
+        await svc.upsert('interview-1', 'python interview', { type: 'interview', level: 2 });
+        await svc.upsert('kb-2', 'python advanced', { type: 'knowledge_base', level: 3 });
+
+        const results = await svc.search('python', 10, {
+            must: [{ key: 'type', value: 'knowledge_base' }],
+        });
+
+        expect(results.length).toBe(2);
+        expect(results.every((r) => r.metadata.type === 'knowledge_base')).toBe(true);
+    });
+
+    it('search() with must_not filter excludes matching documents', async () => {
+        await svc.upsert('pub-1', 'public info', { access: 'public' });
+        await svc.upsert('private-1', 'private info', { access: 'private' });
+        await svc.upsert('pub-2', 'another public', { access: 'public' });
+
+        const results = await svc.search('info', 10, {
+            must_not: [{ key: 'access', value: 'private' }],
+        });
+
+        expect(results.length).toBe(2);
+        expect(results.every((r) => r.metadata.access !== 'private')).toBe(true);
+    });
+
+    it('search() with should filter (OR logic) returns matching documents', async () => {
+        await svc.upsert('react', 'react framework', { tag: 'frontend' });
+        await svc.upsert('node', 'node runtime', { tag: 'backend' });
+        await svc.upsert('python', 'python language', { tag: 'other' });
+
+        const results = await svc.search('framework', 10, {
+            should: [
+                { key: 'tag', value: 'frontend' },
+                { key: 'tag', value: 'backend' },
+            ],
+        });
+
+        expect(results.length).toBeGreaterThan(0);
+        expect(
+            results.every((r) => r.metadata.tag === 'frontend' || r.metadata.tag === 'backend'),
+        ).toBe(true);
+    });
+
+    it('search() with range filter works for numeric metadata', async () => {
+        await svc.upsert('doc1', 'beginner level', { difficulty: 1 });
+        await svc.upsert('doc2', 'intermediate level', { difficulty: 2 });
+        await svc.upsert('doc3', 'advanced level', { difficulty: 3 });
+
+        const results = await svc.search('level', 10, {
+            must: [{ key: 'difficulty', range: { gte: 2, lte: 3 } }],
+        });
+
+        expect(results.every((r) => {
+            const diff = r.metadata.difficulty as number;
+            return diff >= 2 && diff <= 3;
+        })).toBe(true);
+    });
+
     // ── delete ─────────────────────────────────────────────────────────────
 
     it('delete() removes a document', async () => {
