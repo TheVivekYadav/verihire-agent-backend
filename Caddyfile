@@ -17,3 +17,7 @@ reverse_proxy frontend:3000
 {$API_DOMAIN} {
 reverse_proxy core:8000
 }
+
+{$NEO4J_DOMAIN} {
+reverse_proxy neo4j:7474
+}
