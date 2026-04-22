@@ -6,11 +6,11 @@ import { QdrantClient } from '@qdrant/js-client-rest';
 export const QDRANT_COLLECTION = 'verihire_vectors';
 
 /**
- * Dimensionality of the n-gram embedding vectors produced by vector.service.ts.
- * If you switch to a real embedding model (e.g. OpenAI text-embedding-3-small),
- * change this to 1536 and recreate the collection.
+ * Dimensionality of OpenAI text-embedding-3-small embeddings.
+ * These vectors provide high-quality semantic similarity matching.
+ * Note: If you change this, you must recreate the Qdrant collection.
  */
-export const QDRANT_VECTOR_SIZE = 128;
+export const QDRANT_VECTOR_SIZE = 1536;
 
 // ── Module state ──────────────────────────────────────────────────────────────
 

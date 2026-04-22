@@ -10,6 +10,7 @@
  */
 
 import crypto from 'crypto';
+import { OpenAI } from 'openai';
 import { getQdrantClient, QDRANT_COLLECTION } from '../config/qdrant';
 
 export interface VectorDocument {
@@ -22,21 +23,32 @@ export interface VectorDocument {
 // ── Embedding helpers ─────────────────────────────────────────────────────────
 
 /**
- * Lightweight text → numeric vector using character-level bi-gram hashing.
- * Dimension is kept at 128 to minimise memory and Qdrant storage.
- * Swap for a real embedding call (e.g. OpenAI text-embedding-3-small) for
- * higher-quality semantic similarity.
+ * Initialize OpenAI client lazily on first use.
  */
-function embed(text: string, dim = 128): number[] {
-    const v = new Array<number>(dim).fill(0);
-    const lower = text.toLowerCase();
-    for (let i = 0; i < lower.length - 1; i++) {
-        const hash = (lower.charCodeAt(i) * 31 + lower.charCodeAt(i + 1)) % dim;
-        v[Math.abs(hash)] += 1;
+let openaiClient: OpenAI | null = null;
+
+function getOpenAIClient(): OpenAI {
+    if (!openaiClient) {
+        const apiKey = process.env.OPENAI_API_KEY;
+        if (!apiKey) {
+            throw new Error('OPENAI_API_KEY environment variable is required for vector embeddings');
+        }
+        openaiClient = new OpenAI({ apiKey });
     }
-    // L2-normalise so cosine similarity == dot product
-    const norm = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1;
-    return v.map((x) => x / norm);
+    return openaiClient;
+}
+
+/**
+ * Generate embedding using OpenAI's text-embedding-3-small model (1536 dimensions).
+ * Provides high-quality semantic similarity matching for RAG and vector search.
+ */
+async function embed(text: string): Promise<number[]> {
+    const client = getOpenAIClient();
+    const response = await client.embeddings.create({
+        model: 'text-embedding-3-small',
+        input: text,
+    });
+    return response.data[0].embedding as number[];
 }
 
 function cosineSimilarity(a: number[], b: number[]): number {
@@ -65,7 +77,7 @@ export class VectorService {
      * The `id` string can be any unique key (e.g. `"interview:abc-123"`).
      */
     async upsert(id: string, text: string, metadata: Record<string, unknown> = {}): Promise<void> {
-        const vector = embed(text);
+        const vector = await embed(text);
         const qdrant = getQdrantClient();
 
         if (qdrant) {
@@ -93,7 +105,7 @@ export class VectorService {
         query: string,
         topK = 5,
     ): Promise<{ id: string; score: number; metadata: Record<string, unknown>; text: string }[]> {
-        const qv = embed(query);
+        const qv = await embed(query);
         const qdrant = getQdrantClient();
 
         if (qdrant) {

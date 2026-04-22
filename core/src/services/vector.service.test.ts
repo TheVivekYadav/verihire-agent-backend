@@ -5,11 +5,26 @@
  * which is the path exercised when QDRANT_URL is not set.
  */
 
+// ── Mock OpenAI embeddings ────────────────────────────────────────────────────
+jest.mock('openai', () => ({
+    OpenAI: jest.fn(() => ({
+        embeddings: {
+            create: jest.fn(async () => ({
+                data: [
+                    {
+                        embedding: new Array(1536).fill(0.1), // Mock 1536-dim embedding
+                    },
+                ],
+            })),
+        },
+    })),
+}));
+
 // ── Mock the Qdrant config so getQdrantClient() always returns null ───────────
 jest.mock('../config/qdrant', () => ({
     getQdrantClient: jest.fn(() => null),
     QDRANT_COLLECTION: 'verihire_vectors',
-    QDRANT_VECTOR_SIZE: 128,
+    QDRANT_VECTOR_SIZE: 1536,
 }));
 
 import { VectorService } from './vector.service';
