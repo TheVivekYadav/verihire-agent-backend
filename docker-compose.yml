@@ -30,6 +30,8 @@ services:
   # ─── MongoDB ───────────────────────────────────
   mongodb:
     image: mongo:6
+    ports:
+      - "27017:27017"
     profiles:
       - db
     restart: unless-stopped
