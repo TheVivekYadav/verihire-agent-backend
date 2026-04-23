@@ -3,7 +3,11 @@ import { webhookController } from '../controllers/webhook.controller';
 import { requireAgentAuth } from '../middleware/auth';
 
 const router = Router();
-
+router.post('/profile/save-basic-info', webhookController.saveBasicInfo.bind(webhookController));
+router.post('/profile/add-skill', webhookController.addSkill.bind(webhookController));
+router.post('/profile/add-experience', webhookController.addExperience.bind(webhookController));
+router.post('/profile/add-education', webhookController.addEducation.bind(webhookController));
+router.post('/profile/finalize', webhookController.finalizeProfile.bind(webhookController));
 // All webhooks require the Python agent to authenticate via X-Agent-Secret
 router.use(requireAgentAuth);
 
@@ -11,11 +15,7 @@ router.use(requireAgentAuth);
 // Profile Webhooks
 // ────────────────────────────────────────────
 
-router.post('/profile/save-basic-info', webhookController.saveBasicInfo.bind(webhookController));
-router.post('/profile/add-skill', webhookController.addSkill.bind(webhookController));
-router.post('/profile/add-experience', webhookController.addExperience.bind(webhookController));
-router.post('/profile/add-education', webhookController.addEducation.bind(webhookController));
-router.post('/profile/finalize', webhookController.finalizeProfile.bind(webhookController));
+
 
 // ────────────────────────────────────────────
 // Interview Webhooks

@@ -18,8 +18,6 @@ reverse_proxy frontend:3000
 reverse_proxy core:8000
 }
 
-# Neo4j Browser UI (optional - for development/debugging)
-# Access at: neo4j.yourdomain.com (set NEO4J_DOMAIN env var)
 {$NEO4J_DOMAIN} {
 reverse_proxy neo4j:7474
 }

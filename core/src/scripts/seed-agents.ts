@@ -1,7 +1,7 @@
 import dotenv from 'dotenv';
 import { resolve } from 'path';
-import { getMongoDB } from '../src/config/mongodb';
-import { VoiceAgentConfig } from '../src/services/mongodb.service';
+import { getMongoDB } from '../config/mongodb';
+import { VoiceAgentConfig } from '../services/mongodb.service';
 
 // Load environment variables for DB connection
 dotenv.config({ path: resolve(__dirname, '../.env.local') });
@@ -190,7 +190,7 @@ async function seedAgents() {
 }
 
 // Ensure the MongoDB connection resolves correctly
-import { initMongoDB } from '../src/config/mongodb';
+import { initMongoDB } from '../config/mongodb';
 initMongoDB().then(() => {
     seedAgents().catch(console.error);
 });

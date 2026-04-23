@@ -1,6 +1,6 @@
 import * as dotenv from 'dotenv';
-import { getMongoDB, initMongoDB } from '../src/config/mongodb';
-import { AgentTool } from '../src/services/mongodb.service';
+import { getMongoDB, initMongoDB } from '../config/mongodb';
+import { AgentTool } from '../services/mongodb.service';
 
 dotenv.config();
 

@@ -56,11 +56,13 @@ const apiLimiter = rateLimit({
 
 app.use(
 	express.json({
+		limit: '50mb',
 		verify: (req, _res, buf) => {
 			(req as any).rawBody = Buffer.from(buf);
 		},
 	})
 );
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(requestLogger);
 app.use(clerkMiddleware());
 
