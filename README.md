@@ -1,4 +1,4 @@
-# VeriHire
+# VeriHire by vivek
 
 **VeriHire** is an AI-powered technical interview platform. Candidates go through a voice-driven interview with an intelligent agent that evaluates coding skills, communication, and experience — then presents structured results to interviewers.
 
