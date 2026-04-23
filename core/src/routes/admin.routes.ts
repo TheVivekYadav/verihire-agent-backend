@@ -1644,6 +1644,53 @@ router.delete('/dl/circuits/:id', activityLogger, async (req, res) => {
 });
 
 /**
+ * POST /api/admin/dl/seed
+ * Seed the default DL circuits into MongoDB (skips existing titles).
+ * Returns { created: number, skipped: number }
+ */
+router.post('/dl/seed', activityLogger, async (req, res) => {
+    try {
+        const adminId = req.auth?.userId ?? 'admin_seed';
+        const existing = await mongoDBService.listDlCircuits();
+        const existingTitles = new Set(existing.map((c) => c.title));
+
+        const DEFAULT_CIRCUITS = [
+            { title: '2-Input AND Gate', description: 'A single 2-input AND gate. Output is 1 only when both inputs are 1.', difficulty: 'easy' as const, category: 'Basic Gates', tags: ['AND', 'combinational'], inputs: ['A', 'B'], outputs: ['G1'], gates: [{ id: 'G1', type: 'AND' as const, inputs: ['A', 'B'], label: 'AND' }], conceptualNotes: 'The AND gate implements logical conjunction. Output HIGH only when ALL inputs are HIGH. Boolean: Y = A·B. Truth table: 00→0, 01→0, 10→0, 11→1.' },
+            { title: '2-Input OR Gate', description: 'A single 2-input OR gate. Output is 1 when at least one input is 1.', difficulty: 'easy' as const, category: 'Basic Gates', tags: ['OR', 'combinational'], inputs: ['A', 'B'], outputs: ['G1'], gates: [{ id: 'G1', type: 'OR' as const, inputs: ['A', 'B'], label: 'OR' }], conceptualNotes: 'The OR gate implements logical disjunction. Output HIGH when at least one input is HIGH. Boolean: Y = A+B. Truth table: 00→0, 01→1, 10→1, 11→1.' },
+            { title: 'NOT Gate (Inverter)', description: 'A single NOT gate. Output is the complement of the input.', difficulty: 'easy' as const, category: 'Basic Gates', tags: ['NOT', 'inverter', 'combinational'], inputs: ['A'], outputs: ['G1'], gates: [{ id: 'G1', type: 'NOT' as const, inputs: ['A'], label: 'NOT' }], conceptualNotes: "NOT gate negates its single input. Boolean: Y = A'. Truth table: 0→1, 1→0." },
+            { title: 'NAND Gate', description: 'A 2-input NAND gate (universal gate). Output is 0 only when both inputs are 1.', difficulty: 'easy' as const, category: 'Basic Gates', tags: ['NAND', 'universal', 'combinational'], inputs: ['A', 'B'], outputs: ['G1'], gates: [{ id: 'G1', type: 'NAND' as const, inputs: ['A', 'B'], label: 'NAND' }], conceptualNotes: "NAND is universal — any Boolean function can be implemented using only NAND gates. Boolean: Y = (A·B)'. Truth table: 00→1, 01→1, 10→1, 11→0." },
+            { title: 'NOR Gate', description: 'A 2-input NOR gate (universal gate). Output is 1 only when both inputs are 0.', difficulty: 'easy' as const, category: 'Basic Gates', tags: ['NOR', 'universal', 'combinational'], inputs: ['A', 'B'], outputs: ['G1'], gates: [{ id: 'G1', type: 'NOR' as const, inputs: ['A', 'B'], label: 'NOR' }], conceptualNotes: "NOR is universal. Boolean: Y = (A+B)'. Truth table: 00→1, 01→0, 10→0, 11→0." },
+            { title: 'XOR Gate', description: '2-input XOR gate. Output is 1 when inputs differ.', difficulty: 'easy' as const, category: 'Basic Gates', tags: ['XOR', 'combinational'], inputs: ['A', 'B'], outputs: ['G1'], gates: [{ id: 'G1', type: 'XOR' as const, inputs: ['A', 'B'], label: 'XOR' }], conceptualNotes: "XOR outputs HIGH when odd number of inputs are HIGH. Boolean: Y = A⊕B. Truth table: 00→0, 01→1, 10→1, 11→0." },
+            { title: 'Half Adder', description: 'Adds two 1-bit numbers. Produces Sum (XOR) and Carry (AND).', difficulty: 'medium' as const, category: 'Arithmetic', tags: ['adder', 'XOR', 'AND', 'combinational'], inputs: ['A', 'B'], outputs: ['SUM', 'CARRY'], gates: [{ id: 'SUM', type: 'XOR' as const, inputs: ['A', 'B'], label: 'Sum' }, { id: 'CARRY', type: 'AND' as const, inputs: ['A', 'B'], label: 'Carry' }], conceptualNotes: 'Half adder computes binary sum of two bits. Sum = A⊕B, Carry = A·B. Building block for multi-bit adders.' },
+            { title: '2:1 Multiplexer (MUX)', description: 'Selects one of two data inputs (D0, D1) based on selector S.', difficulty: 'medium' as const, category: 'Data Routing', tags: ['MUX', 'selector', 'combinational'], inputs: ['D0', 'D1', 'S'], outputs: ['OUT'], gates: [{ id: 'NOT_S', type: 'NOT' as const, inputs: ['S'], label: "S'" }, { id: 'AND0', type: 'AND' as const, inputs: ['D0', 'NOT_S'], label: 'D0·S̄' }, { id: 'AND1', type: 'AND' as const, inputs: ['D1', 'S'], label: 'D1·S' }, { id: 'OUT', type: 'OR' as const, inputs: ['AND0', 'AND1'], label: 'Y' }], conceptualNotes: "2:1 MUX routes one of two inputs to output. Boolean: Y = D0·S' + D1·S." },
+            { title: 'Full Adder', description: 'Adds three 1-bit inputs (A, B, Cin) producing Sum and Carry-out.', difficulty: 'medium' as const, category: 'Arithmetic', tags: ['adder', 'full adder', 'combinational'], inputs: ['A', 'B', 'Cin'], outputs: ['SUM', 'COUT'], gates: [{ id: 'XOR1', type: 'XOR' as const, inputs: ['A', 'B'], label: 'A⊕B' }, { id: 'SUM', type: 'XOR' as const, inputs: ['XOR1', 'Cin'], label: 'Sum' }, { id: 'AND1', type: 'AND' as const, inputs: ['A', 'B'], label: 'A·B' }, { id: 'AND2', type: 'AND' as const, inputs: ['XOR1', 'Cin'], label: '(A⊕B)·Cin' }, { id: 'COUT', type: 'OR' as const, inputs: ['AND1', 'AND2'], label: 'Cout' }], conceptualNotes: 'Full adder: Sum = A⊕B⊕Cin; Cout = A·B + Cin·(A⊕B). Chains to form ripple-carry adders.' },
+            { title: '3-Input Majority Gate', description: 'Output is 1 when the majority (2 or 3) of inputs A, B, C are 1.', difficulty: 'hard' as const, category: 'Logic Functions', tags: ['majority', 'combinational', 'SOP'], inputs: ['A', 'B', 'C'], outputs: ['OUT'], gates: [{ id: 'AB', type: 'AND' as const, inputs: ['A', 'B'], label: 'A·B' }, { id: 'AC', type: 'AND' as const, inputs: ['A', 'C'], label: 'A·C' }, { id: 'BC', type: 'AND' as const, inputs: ['B', 'C'], label: 'B·C' }, { id: 'OUT', type: 'OR' as const, inputs: ['AB', 'AC', 'BC'], label: 'Majority' }], conceptualNotes: '3-input majority: HIGH when ≥2 of 3 inputs are HIGH. SOP: Y = A·B + A·C + B·C.' },
+            { title: '4-to-2 Priority Encoder', description: 'Encodes 4 one-hot inputs (I0–I3) into 2-bit binary (Y1, Y0). I3 has highest priority.', difficulty: 'hard' as const, category: 'Data Encoding', tags: ['encoder', 'priority', 'combinational'], inputs: ['I0', 'I1', 'I2', 'I3'], outputs: ['Y1', 'Y0'], gates: [{ id: 'Y1', type: 'OR' as const, inputs: ['I2', 'I3'], label: 'Y1' }, { id: 'Y0', type: 'OR' as const, inputs: ['I1', 'I3'], label: 'Y0' }], conceptualNotes: '4:2 priority encoder. Y1 = I2+I3, Y0 = I1+I3. Highest active input wins.' },
+            { title: '1-to-2 Demultiplexer', description: 'Routes one input to one of two outputs based on selector S.', difficulty: 'medium' as const, category: 'Data Routing', tags: ['DEMUX', 'combinational', 'selector'], inputs: ['IN', 'S'], outputs: ['Y0', 'Y1'], gates: [{ id: 'NOT_S', type: 'NOT' as const, inputs: ['S'], label: "S'" }, { id: 'Y0', type: 'AND' as const, inputs: ['IN', 'NOT_S'], label: "IN·S'" }, { id: 'Y1', type: 'AND' as const, inputs: ['IN', 'S'], label: 'IN·S' }], conceptualNotes: "DEMUX: Y0 = IN·S', Y1 = IN·S. Routes one input to multiple outputs. Opposite of MUX." },
+            { title: '2-bit Comparator (A=B)', description: 'Compares two 1-bit inputs A and B. Output EQ=1 when A equals B.', difficulty: 'medium' as const, category: 'Comparison', tags: ['comparator', 'XNOR', 'combinational'], inputs: ['A', 'B'], outputs: ['EQ'], gates: [{ id: 'EQ', type: 'XNOR' as const, inputs: ['A', 'B'], label: 'A=B' }], conceptualNotes: 'A 1-bit equality comparator uses XNOR: EQ = A⊙B = (A⊕B)\'. Output HIGH when A=B.' },
+            { title: 'SR Latch (NAND)', description: 'Basic storage element built from two cross-coupled NAND gates.', difficulty: 'hard' as const, category: 'Sequential', tags: ['latch', 'SR', 'NAND', 'sequential', 'memory'], inputs: ['S_bar', 'R_bar'], outputs: ['Q', 'Q_bar'], gates: [{ id: 'Q', type: 'NAND' as const, inputs: ['S_bar', 'Q_bar'], label: 'Q' }, { id: 'Q_bar', type: 'NAND' as const, inputs: ['R_bar', 'Q'], label: "Q'" }], conceptualNotes: "SR NAND latch: Active-low inputs. S̄=0,R̄=1 → Set (Q=1). S̄=1,R̄=0 → Reset (Q=0). S̄=1,R̄=1 → Hold. S̄=0,R̄=0 → Invalid (both outputs HIGH). Foundation of all sequential logic." },
+        ];
+
+        let created = 0;
+        let skipped = 0;
+
+        for (const data of DEFAULT_CIRCUITS) {
+            if (existingTitles.has(data.title)) {
+                skipped++;
+                continue;
+            }
+            await dlService.createCircuit(adminId, data);
+            created++;
+        }
+
+        res.json({ created, skipped, total: DEFAULT_CIRCUITS.length });
+    } catch (error) {
+        console.error('[Admin DL] Error seeding circuits:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
  * GET /api/admin/dl/sessions
  * List all DL interview sessions (paginated).
  * Query params: page, limit, userId?, circuitId?, status?

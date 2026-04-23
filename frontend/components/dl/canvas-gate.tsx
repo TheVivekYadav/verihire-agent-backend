@@ -9,9 +9,20 @@ const GATE_COLORS: Record<string, string> = {
   INPUT:  '#22c55e', OUTPUT: '#eab308',
 };
 
-const PORT_COUNT: Record<string, number> = {
+/** Number of INPUT ports on the left side of each gate type */
+const IN_PORT_COUNT: Record<string, number> = {
   AND: 2, OR: 2, NAND: 2, NOR: 2, XOR: 2, XNOR: 2,
-  NOT: 1, BUFFER: 1, INPUT: 0, OUTPUT: 1,
+  NOT: 1, BUFFER: 1,
+  INPUT: 0,   // INPUT has NO input ports — it IS a source
+  OUTPUT: 1,  // OUTPUT has 1 input port — it IS a sink
+};
+
+/** Whether a gate type has an output port (right side) */
+const HAS_OUT_PORT: Record<string, boolean> = {
+  AND: true, OR: true, NAND: true, NOR: true, XOR: true, XNOR: true,
+  NOT: true, BUFFER: true,
+  INPUT: true,   // INPUT is a SOURCE — its output port drives wires
+  OUTPUT: false, // OUTPUT is a SINK — no further output
 };
 
 export const GATE_W = 80;
@@ -30,8 +41,10 @@ export function CanvasGateNode({
   gate, signalValue, selected, connectingFrom, onMouseDown, onPortClick,
 }: Props) {
   const color = GATE_COLORS[gate.type] ?? '#6b7280';
-  const inPorts = PORT_COUNT[gate.type] ?? 2;
+  const inPorts = IN_PORT_COUNT[gate.type] ?? 2;
+  const hasOut = HAS_OUT_PORT[gate.type] ?? true;
   const isActive = signalValue === 1;
+  const isInputGate = gate.type === 'INPUT';
   const borderColor = selected ? '#10b981' : isActive ? color : '#ffffff22';
 
   return (
@@ -70,14 +83,14 @@ export function CanvasGateNode({
           {signalValue}
         </text>
       )}
-      {/* Input ports */}
+      {/* Input ports (left side) — INPUT gate has none */}
       {Array.from({ length: inPorts }).map((_, i) => {
         const py = inPorts === 1 ? GATE_H / 2 : (GATE_H / (inPorts + 1)) * (i + 1);
         return (
           <circle
             key={i}
-            cx={0} cy={py} r={5}
-            fill={connectingFrom ? '#10b981' : '#1e293b'}
+            cx={0} cy={py} r={6}
+            fill={connectingFrom ? '#10b98133' : '#1e293b'}
             stroke={connectingFrom ? '#10b981' : '#ffffff44'}
             strokeWidth={1.5}
             style={{ cursor: 'crosshair' }}
@@ -85,16 +98,23 @@ export function CanvasGateNode({
           />
         );
       })}
-      {/* Output port */}
-      {gate.type !== 'INPUT' && (
+      {/* Output port (right side) — all gates except OUTPUT have one */}
+      {hasOut && (
         <circle
-          cx={GATE_W} cy={GATE_H / 2} r={5}
+          cx={GATE_W} cy={GATE_H / 2} r={6}
           fill={isActive ? '#22c55e33' : '#1e293b'}
-          stroke={isActive ? '#22c55e' : '#ffffff44'}
-          strokeWidth={1.5}
+          stroke={isInputGate ? color : (isActive ? '#22c55e' : '#ffffff44')}
+          strokeWidth={2}
           style={{ cursor: 'crosshair' }}
           onMouseDown={e => { e.stopPropagation(); onPortClick(gate.id, 0, 'out'); }}
         />
+      )}
+      {/* Input gate: show value badge on body */}
+      {isInputGate && signalValue !== undefined && (
+        <text x={GATE_W / 2} y={GATE_H / 2 + 14}
+          textAnchor="middle" fill={color} fontSize={9} fontWeight={800}>
+          {signalValue === 1 ? 'HIGH' : 'LOW'}
+        </text>
       )}
       {/* Label below */}
       {gate.label && (
@@ -115,7 +135,7 @@ export function getOutPortPos(gate: CanvasGate) {
 
 /** Returns pixel position of gate's Nth input port */
 export function getInPortPos(gate: CanvasGate, portIndex: number) {
-  const inPorts = PORT_COUNT[gate.type] ?? 2;
+  const inPorts = IN_PORT_COUNT[gate.type] ?? 2;
   const py = inPorts === 1 ? GATE_H / 2 : (GATE_H / (inPorts + 1)) * (portIndex + 1);
   return { x: gate.x, y: gate.y + py };
 }

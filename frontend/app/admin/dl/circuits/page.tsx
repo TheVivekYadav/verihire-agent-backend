@@ -4,14 +4,17 @@ import {
   ChevronLeft,
   ChevronRight,
   Cpu,
+  Download,
   Loader2,
   Pencil,
   Plus,
   Settings,
+  Sprout,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface DlCircuit {
   id: string;
@@ -38,6 +41,13 @@ export default function AdminDlCircuitsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [seeding, setSeeding] = useState(false);
+  const [seedResult, setSeedResult] = useState<{ created: number; skipped: number } | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importJson, setImportJson] = useState('');
+  const [importError, setImportError] = useState<string | null>(null);
+  const [showImport, setShowImport] = useState(false);
+  const importRef = useRef<HTMLTextAreaElement>(null);
 
   const fetchCircuits = () => {
     setLoading(true);
@@ -67,6 +77,43 @@ export default function AdminDlCircuitsPage() {
     }
   };
 
+  const seedDefaults = async () => {
+    if (!confirm('Seed 14 default circuits? Existing titles will be skipped.')) return;
+    setSeeding(true);
+    setSeedResult(null);
+    setError(null);
+    try {
+      const res = await fetch('/api/admin/dl/seed', { method: 'POST' });
+      const d = await res.json();
+      if (!res.ok) { setError(d.error); return; }
+      setSeedResult({ created: d.created, skipped: d.skipped });
+      if (d.created > 0) fetchCircuits();
+    } finally { setSeeding(false); }
+  };
+
+  const importCircuits = async () => {
+    setImportError(null);
+    let parsed: unknown[];
+    try { parsed = JSON.parse(importJson); }
+    catch { setImportError('Invalid JSON — paste an array of circuit objects.'); return; }
+    if (!Array.isArray(parsed)) { setImportError('Must be a JSON array.'); return; }
+    setImporting(true);
+    let ok = 0;
+    for (const c of parsed as Record<string, unknown>[]) {
+      const res = await fetch('/api/admin/dl/circuits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(c),
+      });
+      if (res.ok) ok++;
+    }
+    setImporting(false);
+    setImportJson('');
+    setShowImport(false);
+    setSeedResult({ created: ok, skipped: parsed.length - ok });
+    fetchCircuits();
+  };
+
   const totalPages = Math.max(1, Math.ceil(circuits.length / PAGE_SIZE));
   const pageCircuits = circuits.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
@@ -81,6 +128,20 @@ export default function AdminDlCircuitsPage() {
           <p className="text-muted-foreground mt-1">Manage digital logic circuits for interview sessions.</p>
         </div>
         <div className="flex items-center gap-3">
+          <button
+            onClick={() => void seedDefaults()}
+            disabled={seeding}
+            className="flex items-center gap-2 rounded-lg border border-emerald-600/40 bg-emerald-600/10 px-4 py-2 text-sm font-semibold text-emerald-400 hover:bg-emerald-600/20 disabled:opacity-60"
+          >
+            {seeding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sprout className="h-4 w-4" />}
+            Seed Defaults
+          </button>
+          <button
+            onClick={() => setShowImport(v => !v)}
+            className="flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted"
+          >
+            <Upload className="h-4 w-4" /> Import JSON
+          </button>
           <Link
             href="/admin/dl/config"
             className="border-border flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-muted"
@@ -97,6 +158,45 @@ export default function AdminDlCircuitsPage() {
           </Link>
         </div>
       </div>
+
+      {/* Seed result banner */}
+      {seedResult && (
+        <div className="mb-4 flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400">
+          <span>✓ Created <strong>{seedResult.created}</strong> circuits · Skipped <strong>{seedResult.skipped}</strong> (already exist)</span>
+          <button onClick={() => setSeedResult(null)} className="text-emerald-400/50 hover:text-emerald-400">✕</button>
+        </div>
+      )}
+
+      {/* Import JSON panel */}
+      {showImport && (
+        <div className="mb-6 rounded-xl border border-border bg-card p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Download className="h-4 w-4 text-blue-500" />
+              <h2 className="font-semibold">Import Circuits from JSON</h2>
+            </div>
+            <button onClick={() => setShowImport(false)} className="text-muted-foreground hover:text-foreground text-sm">Cancel</button>
+          </div>
+          <p className="text-muted-foreground mb-3 text-xs">Paste an array of circuit objects. Each must have: title, description, difficulty, category, inputs[], outputs[], gates[], conceptualNotes.</p>
+          {importError && <p className="mb-2 text-sm text-red-500">{importError}</p>}
+          <textarea
+            ref={importRef}
+            value={importJson}
+            onChange={e => setImportJson(e.target.value)}
+            rows={10}
+            placeholder='[{"title": "AND Gate", "difficulty": "easy", ...}]'
+            className="border-border bg-background text-foreground mb-3 w-full resize-y rounded-lg border px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <button
+            onClick={() => void importCircuits()}
+            disabled={importing || !importJson.trim()}
+            className="flex items-center gap-2 rounded-lg bg-blue-500 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-600 disabled:opacity-60"
+          >
+            {importing && <Loader2 className="h-4 w-4 animate-spin" />}
+            Import {importing ? '…' : 'Circuits'}
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400">

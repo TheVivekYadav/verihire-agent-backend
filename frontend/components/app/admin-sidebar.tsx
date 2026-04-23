@@ -296,6 +296,13 @@ export function AdminSidebar({
             onItemClick={onCloseMobile}
           />
           <NavGroup
+            label="DL Practice"
+            icon={Cpu}
+            items={DL_ITEMS}
+            collapsed={collapsed}
+            onItemClick={onCloseMobile}
+          />
+          <NavGroup
             label="Monitor"
             icon={Activity}
             items={MONITOR_ITEMS}
