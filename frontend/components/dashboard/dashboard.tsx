@@ -4,9 +4,11 @@ import { useUser } from '@clerk/nextjs';
 import { BarChart3, BookOpen, FileText, Github, Mic, TrendingUp, Trophy, Users, AlertTriangle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { AnimatePresence } from 'motion/react';
 import { GitHubSection } from './github-section';
 import { ResumeSection } from './resume-section';
 import { Skeleton } from '@/components/ui/skeleton';
+import { InterviewLaunchOverlay } from '@/components/app/interview-launch-overlay';
 
 interface DashboardStats {
   totalInterviews: number;
@@ -85,6 +87,11 @@ export function Dashboard() {
   const [trend, setTrend] = useState<TrendPoint[]>([]);
   const [weakAreas, setWeakAreas] = useState<WeakArea[]>([]);
   const [loadingTrends, setLoadingTrends] = useState(false);
+  const [launchOverlay, setLaunchOverlay] = useState<{ topic: string; url: string } | null>(null);
+
+  const startInterview = (url: string, topic: string) => {
+    setLaunchOverlay({ topic, url });
+  };
 
   // Show a toast when Stripe redirects back with ?billing=success / ?billing=cancel
   useEffect(() => {
@@ -217,6 +224,17 @@ export function Dashboard() {
 
   return (
     <div className="bg-background min-h-screen">
+      {/* Interview launch overlay */}
+      <AnimatePresence>
+        {launchOverlay && (
+          <InterviewLaunchOverlay
+            topic={launchOverlay.topic}
+            targetUrl={launchOverlay.url}
+            onCancel={() => setLaunchOverlay(null)}
+          />
+        )}
+      </AnimatePresence>
+
       {/* Billing toast */}
       {billingToast === 'success' && (
         <div className="fixed top-4 right-4 z-50 rounded-lg border border-emerald-300 bg-emerald-50 px-5 py-3 text-sm font-medium text-emerald-800 shadow-lg dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
@@ -369,6 +387,7 @@ export function Dashboard() {
             loadingTypes={loadingTypes}
             publicRooms={publicRooms}
             loadingPublicRooms={loadingPublicRooms}
+            onStartInterview={startInterview}
           />
         )}
         {activeTab === 'trends' && (
@@ -412,6 +431,7 @@ function OverviewPanel({
   loadingTypes,
   publicRooms,
   loadingPublicRooms,
+  onStartInterview,
 }: {
   stats: DashboardStats | null;
   loading: boolean;
@@ -419,6 +439,7 @@ function OverviewPanel({
   loadingTypes: boolean;
   publicRooms: PublicRoom[];
   loadingPublicRooms: boolean;
+  onStartInterview: (url: string, topic: string) => void;
 }) {
   if (loading) {
     return (
@@ -561,12 +582,12 @@ function OverviewPanel({
                   {room.numParticipants} participant{room.numParticipants !== 1 ? 's' : ''} • Created{' '}
                   {new Date(room.creationTime).toLocaleTimeString()}
                 </p>
-                <a
-                  href={`/interview?room=${encodeURIComponent(room.name)}`}
+                <button
+                  onClick={() => onStartInterview(`/interview?room=${encodeURIComponent(room.name)}`, room.name)}
                   className="bg-primary text-primary-foreground mt-3 inline-flex w-full items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold hover:opacity-90"
                 >
                   Join Room
-                </a>
+                </button>
               </div>
             ))}
           </div>
@@ -629,13 +650,13 @@ function OverviewPanel({
                     </div>
                   )}
 
-                  <a
-                    href={interviewUrl}
+                  <button
+                    onClick={() => onStartInterview(interviewUrl, type.name)}
                     className="bg-primary text-primary-foreground inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 w-full mt-auto"
                   >
                     <Mic className="h-4 w-4" />
                     Start Interview
-                  </a>
+                  </button>
                 </div>
               );
             })}
@@ -649,12 +670,12 @@ function OverviewPanel({
                 <h3 className="text-foreground font-bold">General Interview</h3>
                 <p className="text-muted-foreground text-sm">Practice standard software engineering questions</p>
               </div>
-              <a
-                href="/interview?topic=general"
+              <button
+                onClick={() => onStartInterview('/interview?topic=general', 'General')}
                 className="bg-secondary text-secondary-foreground mt-2 inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm hover:bg-secondary/80"
               >
                 Start General
-              </a>
+              </button>
             </div>
           </div>
         ) : (
@@ -663,13 +684,13 @@ function OverviewPanel({
             <p className="text-muted-foreground mb-6 text-sm">
               Your admins haven&apos;t created any custom interview types yet, but you can still do a general practice run.
             </p>
-            <a
-              href="/interview?topic=general"
+            <button
+              onClick={() => onStartInterview('/interview?topic=general', 'General')}
               className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90"
             >
               <Mic className="h-4 w-4" />
               Start General Interview
-            </a>
+            </button>
           </div>
         )}
       </div>

@@ -76,6 +76,74 @@ async def fetch_rag_context(
     return ""
 
 
+async def fetch_focused_rag_context(
+    user_id: str,
+    session_id: str,
+    interview_type_id: str,
+    query: str,
+    event_logger: Optional[AgentEventLogger] = None,
+) -> str:
+    """Perform a targeted mid-session knowledge-base search for a specific query.
+
+    Used by dynamic tools when they need contextual knowledge before calling a
+    webhook — this prevents the agent from asking the candidate questions that
+    it should be able to answer from its own knowledge base.
+
+    Returns the context string, or an empty string if nothing found or on error.
+    """
+    agent_secret = os.getenv("AGENT_SECRET")
+    if not agent_secret:
+        logger.warning("RAG(focused): AGENT_SECRET not set - skipping")
+        return ""
+
+    log_event = event_logger or log_agent_event
+    headers = {
+        "Content-Type": "application/json",
+        "X-Agent-Secret": agent_secret,
+    }
+    payload = {
+        "userId": user_id,
+        "sessionId": session_id,
+        "interviewTypeId": interview_type_id,
+        "query": query,
+    }
+
+    try:
+        async with httpx.AsyncClient() as client:
+            rsp = await client.post(
+                f"{BACKEND_URL.rstrip('/')}/api/webhooks/knowledge-search",
+                json=payload,
+                headers=headers,
+                timeout=6.0,
+            )
+
+        if rsp.status_code == 200:
+            context = rsp.json().get("context", "").strip()
+            if context:
+                logger.info(
+                    "RAG(focused): found %d chars for query: '%s…'",
+                    len(context),
+                    query[:60],
+                )
+                await log_event(
+                    user_id,
+                    session_id,
+                    "agent_rag_focused",
+                    {"query": query[:80], "contextLength": len(context)},
+                )
+            return context
+
+        logger.warning(
+            "RAG(focused): knowledge-search returned %s for query '%s'",
+            rsp.status_code,
+            query[:60],
+        )
+    except Exception as exc:
+        logger.warning("RAG(focused): error: %s", exc)
+
+    return ""
+
+
 async def inject_past_memories(agent: Any, user_id: str, topic: str) -> None:
     """Append relevant memories to the agent instructions when available."""
     try:

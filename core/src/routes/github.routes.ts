@@ -137,8 +137,11 @@ router.post('/ask', requireAuth, async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'question is required in request body' });
         }
 
-        const results = await vectorService.search(question.trim(), 3);
-        const githubResults = results.filter((r) => r.metadata?.userId === userId && r.metadata?.type === 'github_repo');
+        const results = await vectorService.search(question.trim(), 3, {
+            must: [{ key: 'userId', value: userId }, { key: 'type', value: 'github_repo' }],
+        });
+        const githubResults = results; // already filtered by Qdrant
+
 
         return res.json({
             question,

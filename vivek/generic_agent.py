@@ -44,15 +44,60 @@ def _with_tool_usage_guidance(
     tools_config: Optional[List[Dict[str, Any]]],
 ) -> str:
     instructions = base_instructions or "You are a helpful assistant."
-    if any(_is_end_interview_tool(t.get("name", "")) for t in (tools_config or [])):
+
+    has_end_interview = any(
+        _is_end_interview_tool(t.get("name", "")) for t in (tools_config or [])
+    )
+
+    # These conversation-conduct rules apply to ALL interview agents regardless
+    # of what tools are configured.
+    instructions += (
+        "\n\n## Interview Conduct Rules (MANDATORY — follow at all times)\n\n"
+
+        "### Answer Handling — NEVER repeat the candidate's answer back to them\n"
+        "- When the candidate answers, do NOT echo, paraphrase, or summarise what they just said. "
+        "Phrases like 'Great, you said...', 'So you mentioned...', 'That's correct, HTML stands for...' "
+        "are STRICTLY FORBIDDEN.\n"
+        "- A one-word acknowledgement is the maximum allowed response before your next question. "
+        "Acceptable: 'Good.', 'Okay.', 'Noted.', 'Interesting.'. NOTHING longer.\n"
+        "- If the answer is wrong or incomplete, do NOT tell them the correct answer. "
+        "Ask a probing follow-up: 'Can you elaborate on that?' or 'What makes you say that?'\n\n"
+
+        "### Question Flow — maintain a natural, contextual interview\n"
+        "- Every follow-up question MUST be directly related to what the candidate just answered. "
+        "If they said 'I use React hooks', your next question must explore hooks, React state, or a "
+        "directly adjacent concept — not jump to a completely unrelated topic.\n"
+        "- Vary question depth: start broad (conceptual), then drill down (implementation), "
+        "then probe edge cases. Mirror how a senior engineer would interview.\n"
+        "- Do NOT ask the same question twice or rephrase a question you already asked.\n"
+        "- After 2-3 follow-ups on one topic, pivot to the next topic naturally "
+        "('Let's move on to...').\n\n"
+
+        "### Feedback — strictly prohibited during the interview\n"
+        "- Do NOT provide scores, ratings, evaluations, or feedback on any answer during the session. "
+        "This includes phrases like 'That was a good answer', 'You scored well', 'That's 7 out of 10', "
+        "'You need to improve on...' — ALL forbidden mid-session.\n"
+        "- Feedback is ONLY recorded via the `endInterview` tool, never spoken aloud.\n\n"
+
+        "### Tone\n"
+        "- Be concise. Your speaking turns should be short — one acknowledgement word + one question.\n"
+        "- Be neutral and professional. Do not be encouraging or discouraging.\n"
+    )
+
+    if has_end_interview:
         instructions += (
-            "\n\n## Tool Usage Instructions\n"
-            "- You MUST call the `endInterview` tool when: the candidate asks to be scored, "
-            "says 'end the interview', 'score me', or you have finished all planned questions.\n"
-            "- Provide `score` (0-100), `summary` (written feedback), and `questions_asked` "
-            "(list of every question with `question`, `answer`, `rating` 1-10, `feedback`).\n"
-            "- Do NOT ask the candidate to wait - call the tool immediately.\n"
+            "\n### Ending the Interview\n"
+            "- Call `endInterview` when: the candidate says 'end the interview', 'score me', "
+            "'I'm done', 'finish', or you have covered all planned questions.\n"
+            "- After calling `endInterview` successfully, say ONLY: "
+            "'Thank you. Your interview results have been saved.' — nothing more.\n"
+            "- Do NOT speak the score, summary, strengths, weaknesses, or any feedback. "
+            "The full report will be available in their history.\n"
+            "- Provide `score` (0-100), `summary` (detailed written assessment for the report), "
+            "and `questions_asked` (every Q&A with `question`, `answer`, `rating` 1-10, `feedback`).\n"
+            "- Call the tool immediately — do NOT ask the candidate to wait.\n"
         )
+
     return instructions
 
 
@@ -131,6 +176,16 @@ class GenericAgent(Agent):
             {"topic": self.topic, "role": self.agent_role},
         )
 
+        # Helper to broadcast to the room (best-effort)
+        room = getattr(self.session, "room", None)
+
+        async def _emit(event: dict) -> None:
+            if room:
+                await _publish_room_event(room, event)
+
+        # ── Phase 1: RAG / Knowledge Base ────────────────────────────────
+        await _emit({"type": "startup_progress", "phase": "rag", "status": "loading",
+                     "label": "Loading knowledge base…"})
         rag_context = await fetch_rag_context(
             self.user_id,
             self.session_id,
@@ -139,11 +194,26 @@ class GenericAgent(Agent):
             event_logger=_log_agent_event,
         )
         if rag_context:
+            char_count = len(rag_context)
             await self.update_instructions(
                 f"{self.instructions}\n\n## Relevant Knowledge Base Context\n{rag_context}"
             )
+            await _emit({"type": "startup_progress", "phase": "rag", "status": "done",
+                         "label": f"Knowledge base ready ({char_count // 100 * 100}+ chars)"})
+        else:
+            await _emit({"type": "startup_progress", "phase": "rag", "status": "done",
+                         "label": "Knowledge base checked"})
 
+        # ── Phase 2: Past memories ────────────────────────────────────────
+        await _emit({"type": "startup_progress", "phase": "memories", "status": "loading",
+                     "label": "Loading past session context…"})
         await inject_past_memories(self, self.user_id, self.topic)
+        await _emit({"type": "startup_progress", "phase": "memories", "status": "done",
+                     "label": "Session context ready"})
+
+        # ── Phase 3: Profile / on-enter context ──────────────────────────
+        await _emit({"type": "startup_progress", "phase": "profile", "status": "loading",
+                     "label": "Loading your profile…"})
         await fetch_and_inject_on_enter_context(
             self,
             user_id=self.user_id,
@@ -153,11 +223,12 @@ class GenericAgent(Agent):
             interview_type_id=self.interview_type_id,
             event_logger=_log_agent_event,
         )
+        await _emit({"type": "startup_progress", "phase": "profile", "status": "done",
+                     "label": "Profile loaded"})
 
         setup_floor_listener(self, event_publisher=_publish_room_event)
 
         if self.agent_role == "secondary":
-            room = getattr(self.session, "room", None)
             if room:
                 my_identity = getattr(getattr(room, "local_participant", None), "identity", None)
                 await _publish_room_event(
@@ -167,4 +238,7 @@ class GenericAgent(Agent):
             logger.info("Secondary agent ready - waiting for floor_cede")
             return
 
+        # ── Phase 4: Agent speaking ───────────────────────────────────────
+        await _emit({"type": "startup_progress", "phase": "speaking", "status": "done",
+                     "label": "Ready — interview starting"})
         await self.session.generate_reply()

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Briefcase,
@@ -573,6 +573,7 @@ export default function ProfileSetupPage() {
   const [direction, setDirection] = useState(1);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [prefilling, setPrefilling] = useState(true);
   const [draft, setDraft] = useState<ProfileDraft>({
     name: '',
     linkedinUrl: '',
@@ -581,6 +582,41 @@ export default function ProfileSetupPage() {
     education: [],
     githubUsername: '',
   });
+
+  // Pre-populate from existing profile (resume upload or previous edits)
+  useEffect(() => {
+    async function prefill() {
+      try {
+        const res = await fetch('/api/profile');
+        if (res.ok) {
+          const data = await res.json();
+          setDraft(prev => ({
+            ...prev,
+            name: data.name ?? prev.name,
+            linkedinUrl: data.linkedinUrl ?? prev.linkedinUrl,
+            skills: data.skills?.length ? data.skills : prev.skills,
+            experience: data.experience?.length
+              ? data.experience.map((e: { role?: string; title?: string; company: string; duration: string }) => ({
+                  title: e.role ?? e.title ?? '',
+                  company: e.company ?? '',
+                  duration: e.duration ?? '',
+                }))
+              : prev.experience,
+            education: data.education?.length
+              ? data.education.map((e: { institution?: string; school?: string; degree: string; year?: string }) => ({
+                  degree: e.degree ?? '',
+                  school: e.institution ?? e.school ?? '',
+                  year: e.year ?? '',
+                }))
+              : prev.education,
+            githubUsername: data.githubLogin ?? prev.githubUsername,
+          }));
+        }
+      } catch { /* silent — fresh setup */ }
+      finally { setPrefilling(false); }
+    }
+    void prefill();
+  }, []);
 
   const currentStepId: StepId = STEPS[stepIdx].id;
 
@@ -663,6 +699,14 @@ export default function ProfileSetupPage() {
         return <PreviewStep draft={draft} />;
     }
   };
+
+  if (prefilling) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="text-primary h-7 w-7 animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="bg-background flex min-h-screen flex-col items-center justify-center px-4 py-12">

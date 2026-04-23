@@ -25,7 +25,7 @@ import { useUser } from '@clerk/nextjs';
 import { AnimatePresence, motion } from 'motion/react';
 import { RoomEvent } from 'livekit-client';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { MicOffIcon, MicIcon, UserXIcon, ShieldIcon, Users, CheckCircle2, MessageSquare, Subtitles, ChevronDown, ChevronUp } from 'lucide-react';
+import { MicOffIcon, MicIcon, UserXIcon, ShieldIcon, Users, CheckCircle2, MessageSquare, Subtitles, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 const IN_DEVELOPMENT = process.env.NODE_ENV !== 'production';
@@ -262,12 +262,16 @@ export const SessionView = ({
     if (!room) return;
 
     const handleData = (payload: Uint8Array) => {
+      void (async () => {
       try {
         const msg = JSON.parse(new TextDecoder().decode(payload)) as Record<string, unknown>;
         const type = msg.type as string | undefined;
 
         if (type === 'interview_ended') {
           setInterviewEnded(true);
+          // Gracefully disconnect from the room first so the backend receives
+          // the participant_disconnected event and can flush any pending saves.
+          try { await room.disconnect(); } catch { /* best effort */ }
           setTimeout(() => router.push('/history'), INTERVIEW_ENDED_REDIRECT_MS);
         }
 
@@ -291,6 +295,7 @@ export const SessionView = ({
       } catch {
         // Ignore non-JSON / unrelated messages
       }
+      })();
     };
 
     room.on(RoomEvent.DataReceived, handleData);
@@ -376,13 +381,41 @@ export const SessionView = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-background/95 backdrop-blur-sm"
+            className="absolute inset-0 z-[100] flex flex-col items-center justify-center gap-6 bg-zinc-950/95 backdrop-blur-sm"
           >
-            <CheckCircle2 className="h-16 w-16 text-green-500" />
-            <h2 className="text-foreground text-2xl font-bold">Interview Complete!</h2>
-            <p className="text-muted-foreground text-center text-sm">
-              Your results have been saved. Redirecting to your interview history…
-            </p>
+            <motion.div
+              initial={{ scale: 0.7, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ delay: 0.1, type: 'spring', stiffness: 200 }}
+              className="flex h-20 w-20 items-center justify-center rounded-full bg-green-500/20 ring-2 ring-green-500/40"
+            >
+              <CheckCircle2 className="h-10 w-10 text-green-400" />
+            </motion.div>
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="text-center"
+            >
+              <h2 className="text-white text-2xl font-bold">Interview Complete!</h2>
+              <p className="text-zinc-400 mt-2 text-sm">Your results have been saved.</p>
+            </motion.div>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.4 }}
+              className="flex items-center gap-2 text-zinc-500 text-xs"
+            >
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Redirecting to your history…
+            </motion.div>
+            {/* Progress bar */}
+            <motion.div
+              className="absolute bottom-0 left-0 h-0.5 bg-green-500/60"
+              initial={{ width: '0%' }}
+              animate={{ width: '100%' }}
+              transition={{ duration: INTERVIEW_ENDED_REDIRECT_MS / 1000, ease: 'linear' }}
+            />
           </motion.div>
         )}
       </AnimatePresence>
