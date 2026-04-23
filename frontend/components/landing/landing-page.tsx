@@ -2,7 +2,7 @@
 
 import { motion, useInView } from 'motion/react';
 import {
-  ArrowRight, BookOpen, Brain, CheckCircle2, Code2, Github,
+  ArrowRight, BookOpen, Brain, CheckCircle2, Code2, Cpu, Github,
   Mic, Sparkles, Star, Terminal, Users, Users2, Zap, ChevronRight,
   BarChart3, Shield, Clock, Crown, Hand, Bot,
 } from 'lucide-react';
