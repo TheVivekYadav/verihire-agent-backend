@@ -135,6 +135,10 @@ export type ActivityEventType =
     | 'dsa_solution_view'
     | 'dsa_mark_understood'
     | 'dsa_re_attempt'
+    | 'dl_session_start'
+    | 'dl_simulate'
+    | 'dl_answer_submit'
+    | 'dl_session_end'
     | 'error'
     | string;
 
@@ -196,6 +200,84 @@ export interface DsaAdminConfig {
     aiModel: string;
     systemPromptFeedback: string;
     systemPromptHint: string;
+    updatedBy: string;
+    updatedAt: Date;
+}
+
+// ── Digital Logic Interfaces ────────────────────────────────────────────────
+
+export type GateType = 'AND' | 'OR' | 'NOT' | 'NAND' | 'NOR' | 'XOR' | 'XNOR' | 'BUFFER';
+
+export interface DlGate {
+    id: string;
+    type: GateType;
+    /** IDs of upstream gates or raw input-port names that feed this gate. */
+    inputs: string[];
+    label?: string;
+}
+
+export interface DlCircuit {
+    id: string;
+    title: string;
+    description: string;
+    difficulty: 'easy' | 'medium' | 'hard';
+    category: string;
+    tags: string[];
+    /** Named input ports, e.g. ["A", "B", "C"]. */
+    inputs: string[];
+    /** IDs of gates whose outputs are the circuit outputs. */
+    outputs: string[];
+    gates: DlGate[];
+    /** Prose description used for Qdrant KB indexing. */
+    conceptualNotes: string;
+    createdBy: string;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export interface DlQuestion {
+    id: string;
+    questionText: string;
+    questionType: 'simulation' | 'conceptual' | 'design';
+    /** For simulation questions: the input vector used. */
+    inputVector?: Record<string, number>;
+    /** Server-side expected output (not sent to client until session ends). */
+    expectedOutput?: Record<string, number>;
+    userAnswer?: string;
+    aiEvaluation?: string;
+    rating?: number;
+    askedAt: Date;
+    answeredAt?: Date;
+}
+
+export interface DlAiFeedback {
+    strengths: string[];
+    weaknesses: string[];
+    recommendations: string[];
+    generatedAt: Date;
+}
+
+export interface DlSession {
+    id: string;
+    userId: string;
+    circuitId: string;
+    status: 'active' | 'completed';
+    questionsAsked: DlQuestion[];
+    score?: number;
+    summary?: string;
+    aiFeedback?: DlAiFeedback;
+    startedAt: Date;
+    endedAt?: Date;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export interface DlAdminConfig {
+    aiModel: string;
+    systemPromptQuestion: string;
+    systemPromptEvaluate: string;
+    systemPromptFinal: string;
+    maxQuestionsPerSession: number;
     updatedBy: string;
     updatedAt: Date;
 }
@@ -813,6 +895,210 @@ export class MongoDBService {
             .toArray();
         if (results.length === 0) return { platformAverage: 0, total: 0 };
         return { platformAverage: Math.round(results[0].platformAverage), total: results[0].total };
+    }
+
+    // ────────────────────────────────────────────
+    // Digital Logic – Admin Config (singleton)
+    // ────────────────────────────────────────────
+
+    private readonly DL_CONFIG_KEY = 'singleton';
+
+    async getDlAdminConfig(): Promise<DlAdminConfig> {
+        const defaults: DlAdminConfig = {
+            aiModel: 'gpt-4o-mini',
+            systemPromptQuestion:
+                'You are an expert digital logic instructor conducting a simulation interview. Generate a focused question about the provided circuit. Mix simulation questions (ask the user to determine output for a given input vector), conceptual questions (explain gate behaviour, truth tables, Boolean algebra), and design questions (how would you modify the circuit). Return valid JSON only.',
+            systemPromptEvaluate:
+                'You are an expert digital logic instructor. Evaluate the user\'s answer to the interview question about a digital logic circuit. Be constructive and accurate. Return valid JSON only.',
+            systemPromptFinal:
+                'You are an expert digital logic instructor. Generate a final assessment for the completed digital logic simulation interview. Return valid JSON only.',
+            maxQuestionsPerSession: 5,
+            updatedBy: 'system',
+            updatedAt: new Date(),
+        };
+        if (!this.db) return defaults;
+        const doc = await this.db
+            .collection<DlAdminConfig & { _key: string }>('dl_admin_config')
+            .findOne({ _key: this.DL_CONFIG_KEY });
+        if (!doc) return defaults;
+        const { _key: _k, ...rest } = doc as DlAdminConfig & { _key: string; _id?: unknown };
+        void _k;
+        return { ...defaults, ...rest };
+    }
+
+    async updateDlAdminConfig(
+        data: Partial<Omit<DlAdminConfig, 'updatedAt'>>,
+        updatedBy: string
+    ): Promise<DlAdminConfig> {
+        const current = await this.getDlAdminConfig();
+        const updated: DlAdminConfig = { ...current, ...data, updatedBy, updatedAt: new Date() };
+        if (this.db) {
+            await this.db
+                .collection<DlAdminConfig & { _key: string }>('dl_admin_config')
+                .updateOne(
+                    { _key: this.DL_CONFIG_KEY },
+                    { $set: { ...updated, _key: this.DL_CONFIG_KEY } },
+                    { upsert: true }
+                );
+        }
+        return updated;
+    }
+
+    // ────────────────────────────────────────────
+    // Digital Logic – Circuits
+    // ────────────────────────────────────────────
+
+    async createDlCircuit(circuit: DlCircuit): Promise<string> {
+        if (this.db) {
+            await this.db.collection<DlCircuit>('dl_circuits').insertOne(circuit);
+        }
+        return circuit.id;
+    }
+
+    async getDlCircuitById(id: string): Promise<DlCircuit | null> {
+        if (!this.db) return null;
+        return (await this.db.collection<DlCircuit>('dl_circuits').findOne({ id })) ?? null;
+    }
+
+    async listDlCircuits(filters?: { difficulty?: string; category?: string }): Promise<DlCircuit[]> {
+        if (!this.db) return [];
+        const filter: Record<string, unknown> = {};
+        if (filters?.difficulty) filter.difficulty = filters.difficulty;
+        if (filters?.category) filter.category = filters.category;
+        return this.db
+            .collection<DlCircuit>('dl_circuits')
+            .find(filter)
+            .sort({ createdAt: -1 })
+            .toArray();
+    }
+
+    async updateDlCircuit(
+        id: string,
+        data: Partial<Omit<DlCircuit, 'id' | 'createdBy' | 'createdAt'>>
+    ): Promise<DlCircuit | null> {
+        if (!this.db) return null;
+        return (
+            (await this.db
+                .collection<DlCircuit>('dl_circuits')
+                .findOneAndUpdate(
+                    { id },
+                    { $set: { ...data, updatedAt: new Date() } },
+                    { returnDocument: 'after' }
+                )) ?? null
+        );
+    }
+
+    async deleteDlCircuit(id: string): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db.collection('dl_circuits').deleteOne({ id });
+        return result.deletedCount > 0;
+    }
+
+    // ────────────────────────────────────────────
+    // Digital Logic – Sessions
+    // ────────────────────────────────────────────
+
+    async createDlSession(session: DlSession): Promise<string> {
+        if (this.db) {
+            await this.db.collection<DlSession>('dl_sessions').insertOne(session);
+        }
+        return session.id;
+    }
+
+    async getDlSessionById(id: string, userId: string): Promise<DlSession | null> {
+        if (!this.db) return null;
+        return (await this.db.collection<DlSession>('dl_sessions').findOne({ id, userId })) ?? null;
+    }
+
+    async updateDlSession(
+        id: string,
+        data: Partial<Omit<DlSession, 'id' | 'userId' | 'circuitId' | 'createdAt'>>
+    ): Promise<DlSession | null> {
+        if (!this.db) return null;
+        return (
+            (await this.db
+                .collection<DlSession>('dl_sessions')
+                .findOneAndUpdate(
+                    { id },
+                    { $set: { ...data, updatedAt: new Date() } },
+                    { returnDocument: 'after' }
+                )) ?? null
+        );
+    }
+
+    async appendDlQuestion(sessionId: string, question: DlQuestion): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db
+            .collection<DlSession>('dl_sessions')
+            .updateOne(
+                { id: sessionId },
+                { $push: { questionsAsked: question }, $set: { updatedAt: new Date() } }
+            );
+        return result.modifiedCount > 0;
+    }
+
+    async updateDlQuestion(
+        sessionId: string,
+        questionId: string,
+        data: Partial<Pick<DlQuestion, 'userAnswer' | 'aiEvaluation' | 'rating' | 'answeredAt'>>
+    ): Promise<boolean> {
+        if (!this.db) return false;
+        const setFields: Record<string, unknown> = { updatedAt: new Date() };
+        for (const [key, value] of Object.entries(data)) {
+            setFields[`questionsAsked.$[q].${key}`] = value;
+        }
+        const result = await this.db
+            .collection<DlSession>('dl_sessions')
+            .updateOne(
+                { id: sessionId },
+                { $set: setFields },
+                { arrayFilters: [{ 'q.id': questionId }] }
+            );
+        return result.modifiedCount > 0;
+    }
+
+    async getUserDlSessionsPaginated(
+        userId: string,
+        page: number,
+        limit: number
+    ): Promise<{ sessions: DlSession[]; total: number }> {
+        if (!this.db) return { sessions: [], total: 0 };
+        const skip = (page - 1) * limit;
+        const [sessions, total] = await Promise.all([
+            this.db
+                .collection<DlSession>('dl_sessions')
+                .find({ userId })
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .toArray(),
+            this.db.collection('dl_sessions').countDocuments({ userId }),
+        ]);
+        return { sessions, total };
+    }
+
+    async listAllDlSessionsPaginated(
+        page: number,
+        limit: number,
+        filters?: { userId?: string; circuitId?: string; status?: string }
+    ): Promise<{ sessions: DlSession[]; total: number }> {
+        if (!this.db) return { sessions: [], total: 0 };
+        const filter: Record<string, unknown> = {};
+        if (filters?.userId) filter.userId = filters.userId;
+        if (filters?.circuitId) filter.circuitId = filters.circuitId;
+        if (filters?.status) filter.status = filters.status;
+        const skip = (page - 1) * limit;
+        const [sessions, total] = await Promise.all([
+            this.db
+                .collection<DlSession>('dl_sessions')
+                .find(filter)
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .toArray(),
+            this.db.collection('dl_sessions').countDocuments(filter),
+        ]);
+        return { sessions, total };
     }
 }
 

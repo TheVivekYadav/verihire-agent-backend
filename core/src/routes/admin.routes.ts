@@ -1411,4 +1411,265 @@ router.get('/dsa/conversations/:attemptId', async (req, res) => {
     }
 });
 
+// ── Digital Logic Admin Routes ─────────────────────────────────────────────────
+
+import { dlService } from '../services/dl.service';
+
+/**
+ * GET /api/admin/dl/config
+ * Return the current DL interview configuration.
+ */
+router.get('/dl/config', async (_req, res) => {
+    try {
+        const config = await dlService.getAdminConfig();
+        res.json({ config });
+    } catch (error) {
+        console.error('[Admin DL] Error fetching config:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * PUT /api/admin/dl/config
+ * Update the DL interview configuration.
+ */
+router.put('/dl/config', async (req, res) => {
+    try {
+        const adminId = req.user?.id;
+        if (!adminId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const {
+            aiModel,
+            systemPromptQuestion,
+            systemPromptEvaluate,
+            systemPromptFinal,
+            maxQuestionsPerSession,
+        } = req.body as {
+            aiModel?: string;
+            systemPromptQuestion?: string;
+            systemPromptEvaluate?: string;
+            systemPromptFinal?: string;
+            maxQuestionsPerSession?: number;
+        };
+
+        if (
+            maxQuestionsPerSession !== undefined &&
+            (typeof maxQuestionsPerSession !== 'number' || maxQuestionsPerSession < 1)
+        ) {
+            return res.status(400).json({ error: 'maxQuestionsPerSession must be a positive integer' });
+        }
+
+        const config = await dlService.updateAdminConfig(adminId, {
+            ...(aiModel && { aiModel }),
+            ...(systemPromptQuestion && { systemPromptQuestion }),
+            ...(systemPromptEvaluate && { systemPromptEvaluate }),
+            ...(systemPromptFinal && { systemPromptFinal }),
+            ...(maxQuestionsPerSession !== undefined && { maxQuestionsPerSession }),
+        });
+        res.json({ config });
+    } catch (error) {
+        console.error('[Admin DL] Error updating config:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/dl/circuits
+ * List all digital logic circuits (full data including conceptualNotes).
+ */
+router.get('/dl/circuits', async (req, res) => {
+    try {
+        const { difficulty, category } = req.query as {
+            difficulty?: string;
+            category?: string;
+        };
+        const circuits = await mongoDBService.listDlCircuits({ difficulty, category });
+        res.json({ circuits });
+    } catch (error) {
+        console.error('[Admin DL] Error listing circuits:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/admin/dl/circuits
+ * Create a new digital logic circuit.
+ * Body: { title, description, difficulty, category, tags, inputs, outputs, gates, conceptualNotes }
+ */
+router.post('/dl/circuits', activityLogger, async (req, res) => {
+    try {
+        const adminId = req.user?.id;
+        if (!adminId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const {
+            title,
+            description,
+            difficulty,
+            category,
+            tags,
+            inputs,
+            outputs,
+            gates,
+            conceptualNotes,
+        } = req.body as {
+            title?: string;
+            description?: string;
+            difficulty?: string;
+            category?: string;
+            tags?: string[];
+            inputs?: string[];
+            outputs?: string[];
+            gates?: import('../services/mongodb.service').DlGate[];
+            conceptualNotes?: string;
+        };
+
+        if (!title || !description || !difficulty || !category || !inputs || !outputs || !gates || !conceptualNotes) {
+            return res.status(400).json({
+                error: 'title, description, difficulty, category, inputs, outputs, gates, and conceptualNotes are required',
+            });
+        }
+        if (!['easy', 'medium', 'hard'].includes(difficulty)) {
+            return res.status(400).json({ error: 'difficulty must be easy, medium, or hard' });
+        }
+
+        const circuit = await dlService.createCircuit(adminId, {
+            title,
+            description,
+            difficulty: difficulty as 'easy' | 'medium' | 'hard',
+            category,
+            tags: Array.isArray(tags) ? tags : [],
+            inputs,
+            outputs,
+            gates,
+            conceptualNotes,
+        });
+
+        res.status(201).json({ circuit });
+    } catch (err: unknown) {
+        const error = err as Error & { statusCode?: number };
+        const statusCode = error.statusCode ?? 500;
+        if (statusCode !== 500) {
+            return res.status(statusCode).json({ error: error.message });
+        }
+        console.error('[Admin DL] Error creating circuit:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/dl/circuits/:id
+ * Get a single digital logic circuit by ID.
+ */
+router.get('/dl/circuits/:id', async (req, res) => {
+    try {
+        const circuit = await dlService.getCircuit(req.params.id);
+        if (!circuit) return res.status(404).json({ error: 'Circuit not found' });
+        res.json({ circuit });
+    } catch (error) {
+        console.error('[Admin DL] Error fetching circuit:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * PUT /api/admin/dl/circuits/:id
+ * Update an existing digital logic circuit.
+ */
+router.put('/dl/circuits/:id', activityLogger, async (req, res) => {
+    try {
+        const {
+            title,
+            description,
+            difficulty,
+            category,
+            tags,
+            inputs,
+            outputs,
+            gates,
+            conceptualNotes,
+        } = req.body as {
+            title?: string;
+            description?: string;
+            difficulty?: string;
+            category?: string;
+            tags?: string[];
+            inputs?: string[];
+            outputs?: string[];
+            gates?: import('../services/mongodb.service').DlGate[];
+            conceptualNotes?: string;
+        };
+
+        if (difficulty !== undefined && !['easy', 'medium', 'hard'].includes(difficulty)) {
+            return res.status(400).json({ error: 'difficulty must be easy, medium, or hard' });
+        }
+
+        const updated = await dlService.updateCircuit(req.params.id, {
+            ...(title !== undefined && { title }),
+            ...(description !== undefined && { description }),
+            ...(difficulty !== undefined && { difficulty: difficulty as 'easy' | 'medium' | 'hard' }),
+            ...(category !== undefined && { category }),
+            ...(tags !== undefined && { tags }),
+            ...(inputs !== undefined && { inputs }),
+            ...(outputs !== undefined && { outputs }),
+            ...(gates !== undefined && { gates }),
+            ...(conceptualNotes !== undefined && { conceptualNotes }),
+        });
+
+        if (!updated) return res.status(404).json({ error: 'Circuit not found' });
+        res.json({ circuit: updated });
+    } catch (err: unknown) {
+        const error = err as Error & { statusCode?: number };
+        const statusCode = error.statusCode ?? 500;
+        if (statusCode !== 500) {
+            return res.status(statusCode).json({ error: error.message });
+        }
+        console.error('[Admin DL] Error updating circuit:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * DELETE /api/admin/dl/circuits/:id
+ * Delete a digital logic circuit and its Qdrant vector entry.
+ */
+router.delete('/dl/circuits/:id', activityLogger, async (req, res) => {
+    try {
+        const deleted = await dlService.deleteCircuit(req.params.id);
+        if (!deleted) return res.status(404).json({ error: 'Circuit not found' });
+        res.json({ success: true });
+    } catch (error) {
+        console.error('[Admin DL] Error deleting circuit:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/dl/sessions
+ * List all DL interview sessions (paginated).
+ * Query params: page, limit, userId?, circuitId?, status?
+ */
+router.get('/dl/sessions', async (req, res) => {
+    try {
+        const page = Math.max(parseInt(req.query.page as string) || 1, 1);
+        const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 20, 1), 100);
+        const userId = (req.query.userId as string | undefined)?.trim() || undefined;
+        const circuitId = (req.query.circuitId as string | undefined)?.trim() || undefined;
+        const status = (req.query.status as string | undefined)?.trim() || undefined;
+
+        const result = await dlService.listAllSessions(page, limit, { userId, circuitId, status });
+        res.json({
+            sessions: result.sessions,
+            pagination: {
+                page,
+                limit,
+                total: result.total,
+                totalPages: Math.ceil(result.total / limit),
+            },
+        });
+    } catch (error) {
+        console.error('[Admin DL] Error listing sessions:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 export default router;

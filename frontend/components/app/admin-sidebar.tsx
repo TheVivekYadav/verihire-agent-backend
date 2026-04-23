@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Code2,
+  Cpu,
   Database,
   FileText,
   Grid2x2,
@@ -40,6 +41,12 @@ const DSA_ITEMS = [
   { href: '/admin/dsa/problems', Icon: Code2, label: 'Problems' },
   { href: '/admin/dsa/attempts', Icon: FileText, label: 'Attempts' },
   { href: '/admin/dsa/config', Icon: Settings, label: 'Config' },
+] as const;
+
+const DL_ITEMS = [
+  { href: '/admin/dl/circuits', Icon: Cpu, label: 'Circuits' },
+  { href: '/admin/dl/sessions', Icon: FileText, label: 'Sessions' },
+  { href: '/admin/dl/config', Icon: Settings, label: 'Config' },
 ] as const;
 
 const MONITOR_ITEMS = [
