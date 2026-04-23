@@ -1409,7 +1409,7 @@ router.post('/dsa/attempts/:id/unlock', activityLogger, async (req, res) => {
         if (!adminId) return res.status(401).json({ error: 'Unauthorized' });
 
         const { mongoDBService } = await import('../services/mongodb.service');
-        const db = mongoDBService.db;
+        const db = (mongoDBService as any).db;
         if (!db) {
             return res.status(500).json({ error: 'Database not initialized' });
         }
