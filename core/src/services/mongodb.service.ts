@@ -10,6 +10,19 @@ export interface InterviewQuestion {
     createdAt?: Date;
 }
 
+export interface AiFeedback {
+    strengths: string[];
+    weaknesses: string[];
+    recommendations: string[];
+    scoreBreakdown: {
+        technical: number;
+        communication: number;
+        problemSolving: number;
+        clarity: number;
+    };
+    generatedAt: Date;
+}
+
 export interface InterviewSession {
     sessionId: string;
     userId: string;
@@ -27,6 +40,10 @@ export interface InterviewSession {
     endedAt: Date;
     /** Whether this session is publicly visible on the platform */
     isPublic?: boolean;
+    /** AI-generated post-interview feedback report */
+    aiFeedback?: AiFeedback;
+    /** LiveKit Egress recording URL */
+    recordingUrl?: string;
 }
 
 /**
@@ -302,6 +319,14 @@ export class MongoDBService {
             .collection('interview_sessions')
             .deleteOne({ sessionId, userId });
         return result.deletedCount > 0;
+    }
+
+    async updateInterviewAiFeedback(sessionId: string, userId: string, aiFeedback: AiFeedback): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db
+            .collection('interview_sessions')
+            .updateOne({ sessionId, userId }, { $set: { aiFeedback } });
+        return result.modifiedCount > 0;
     }
 
     async getInterviewSessionsPaginated(
@@ -732,6 +757,62 @@ export class MongoDBService {
                 { $push: { submissions: submission }, $set: { updatedAt: new Date() } }
             );
         return result.modifiedCount > 0;
+    }
+
+    // ────────────────────────────────────────────
+    // Dashboard Analytics
+    // ────────────────────────────────────────────
+
+    async getScoreTrend(userId: string, limit = 20): Promise<{ date: string; score: number; topic: string }[]> {
+        if (!this.db) return [];
+        const sessions = await this.db
+            .collection<InterviewSession>('interview_sessions')
+            .find({ userId })
+            .sort({ endedAt: -1 })
+            .limit(limit)
+            .project<{ score: number; topicName: string; endedAt: Date }>({ score: 1, topicName: 1, endedAt: 1 })
+            .toArray();
+        return sessions
+            .reverse()
+            .map((s) => ({ date: s.endedAt.toISOString(), score: s.score ?? 0, topic: s.topicName ?? '' }));
+    }
+
+    async getWeakAreas(userId: string, threshold = 60): Promise<{ topic: string; averageScore: number; count: number }[]> {
+        if (!this.db) return [];
+        const pipeline = [
+            { $match: { userId } },
+            {
+                $group: {
+                    _id: '$topicName',
+                    averageScore: { $avg: '$score' },
+                    count: { $sum: 1 },
+                },
+            },
+            { $match: { averageScore: { $lt: threshold } } },
+            { $sort: { averageScore: 1 } },
+            { $limit: 10 },
+        ];
+        const results = await this.db
+            .collection<InterviewSession>('interview_sessions')
+            .aggregate<{ _id: string; averageScore: number; count: number }>(pipeline)
+            .toArray();
+        return results.map((r) => ({ topic: r._id, averageScore: Math.round(r.averageScore), count: r.count }));
+    }
+
+    async getTopicAverageScoreAllUsers(topic: string): Promise<{ platformAverage: number; total: number }> {
+        if (!this.db) return { platformAverage: 0, total: 0 };
+        // Escape regex special characters to prevent regex injection
+        const escapedTopic = topic.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const pipeline = [
+            { $match: { topicName: { $regex: new RegExp(escapedTopic, 'i') } } },
+            { $group: { _id: null, platformAverage: { $avg: '$score' }, total: { $sum: 1 } } },
+        ];
+        const results = await this.db
+            .collection<InterviewSession>('interview_sessions')
+            .aggregate<{ _id: null; platformAverage: number; total: number }>(pipeline)
+            .toArray();
+        if (results.length === 0) return { platformAverage: 0, total: 0 };
+        return { platformAverage: Math.round(results[0].platformAverage), total: results[0].total };
     }
 }
 

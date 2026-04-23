@@ -194,6 +194,33 @@ router.get('/knowledge-context', requireAgentAuth, async (req, res) => {
 });
 
 /**
+ * POST /api/interview/:id/feedback
+ * Generate AI-powered post-interview feedback report.
+ * Builds a structured report from the interview transcript using OpenAI.
+ * Persists and returns { strengths, weaknesses, recommendations, scoreBreakdown }.
+ * Requires: Clerk authentication
+ */
+router.post('/:id/feedback', requireAuth, async (req, res) => {
+    try {
+        const userId = req.auth?.userId;
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const interviewId = req.params.id;
+        const feedback = await interviewService.generateFeedback(interviewId, userId);
+        res.json({ feedback });
+    } catch (error: unknown) {
+        const msg = error instanceof Error ? error.message : 'Internal server error';
+        if (msg === 'Interview not found') {
+            return res.status(404).json({ error: msg });
+        }
+        console.error('Error generating interview feedback:', error);
+        res.status(500).json({ error: msg });
+    }
+});
+
+/**
  * GET /api/interview/:id
  * Retrieve a specific interview session by ID.
  * Requires: Clerk authentication
