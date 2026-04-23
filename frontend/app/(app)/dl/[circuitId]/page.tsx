@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Cpu, Loader2, RotateCcw, RefreshCw, Save, Zap } from 'lucide-react';
+import { ArrowLeft, CheckCircle, Cpu, Loader2, RotateCcw, RefreshCw, Save, Trophy, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -9,6 +9,7 @@ import { GatePalette } from '@/components/dl/gate-palette';
 import { CircuitCanvas } from '@/components/dl/circuit-canvas';
 import { AiObserver } from '@/components/dl/ai-observer';
 import { TruthTable } from '@/components/dl/truth-table';
+import { evaluateCanvas } from '@/components/dl/gate-evaluator';
 import type { AiMessage, CanvasGate, DlCircuit, GateType, Wire } from '@/components/dl/types';
 
 const DIFFICULTY_BADGE: Record<string, string> = {
@@ -44,6 +45,8 @@ export default function CircuitBuilderPage() {
   const [liveSignals, setLiveSignals] = useState<Record<string, number>>({});
   const [liveOutputs, setLiveOutputs] = useState<Record<string, number>>({});
   const [simulating, setSimulating]   = useState(false);
+  const [verifying, setVerifying]     = useState(false);
+  const [verifyStatus, setVerifyStatus] = useState<{ type: 'success' | 'error' | 'none'; message: string }>({ type: 'none', message: '' });
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ─── AI observer ────────────────────────────────────────────────
@@ -178,7 +181,77 @@ export default function CircuitBuilderPage() {
   };
 
   // ─── Reset canvas ────────────────────────────────────────────────
-  const resetCanvas = () => { setGates([]); setWires([]); setSignals({}); setInputValues({}); };
+  const resetCanvas = () => { setGates([]); setWires([]); setSignals({}); setInputValues({}); setVerifyStatus({ type: 'none', message: '' }); };
+
+  // ─── Verify Solution ─────────────────────────────────────────────
+  const handleVerifySolution = () => {
+    if (!circuit || gates.length === 0) return;
+    setVerifying(true);
+    setVerifyStatus({ type: 'none', message: '' });
+
+    try {
+      const inputGates = gates.filter(g => g.type === 'INPUT').sort((a, b) => a.id.localeCompare(b.id));
+      const outputGates = gates.filter(g => g.type === 'OUTPUT').sort((a, b) => a.id.localeCompare(b.id));
+
+      if (inputGates.length !== circuit.inputs.length) {
+        setVerifyStatus({ type: 'error', message: `Expected ${circuit.inputs.length} inputs, but found ${inputGates.length}.` });
+        return;
+      }
+      if (outputGates.length === 0) {
+        setVerifyStatus({ type: 'error', message: "You need at least one OUTPUT gate connected to verify." });
+        return;
+      }
+
+      // Map canvas inputs to reference inputs
+      // Reference truth table uses circuit.inputs names (e.g. A, B)
+      // Canvas uses IN0, IN1 etc.
+      const combinations = Math.pow(2, inputGates.length);
+      let matches = 0;
+
+      for (let i = 0; i < combinations; i++) {
+        // Build input vector for this combo
+        const comboInputs: Record<string, number> = {};
+        const refInputs: Record<string, number> = {};
+        
+        inputGates.forEach((g, idx) => {
+          const val = (i >> (inputGates.length - 1 - idx)) & 1;
+          comboInputs[g.id] = val;
+          refInputs[circuit.inputs[idx]] = val;
+        });
+
+        // Evaluate canvas
+        const wiredGates = gates.map(g => {
+          const myWires = wires.filter(w => w.toId === g.id).sort((a, b) => a.toPort - b.toPort);
+          return { ...g, inputs: myWires.map(w => ({ sourceId: w.fromId, sourcePort: w.fromPort })) };
+        });
+        const canvasSignals = evaluateCanvas(wiredGates, comboInputs);
+
+        // Compare with reference row
+        const refRow = ttRows.find(row => 
+          circuit.inputs.every(name => row[name] === refInputs[name])
+        );
+
+        if (refRow) {
+          const allOutputsMatch = outputGates.every((og, idx) => {
+            const actual = canvasSignals[og.id] ?? 0;
+            const expected = refRow[circuit.outputs[idx]] ?? 0;
+            return actual === expected;
+          });
+          if (allOutputsMatch) matches++;
+        }
+      }
+
+      if (matches === combinations) {
+        setVerifyStatus({ type: 'success', message: "Perfect! Your circuit logic matches the goal exactly." });
+      } else {
+        setVerifyStatus({ type: 'error', message: `Logic mismatch. Passed ${matches}/${combinations} test cases.` });
+      }
+    } catch (err) {
+      setVerifyStatus({ type: 'error', message: "Verification failed due to a circuit error." });
+    } finally {
+      setVerifying(false);
+    }
+  };
 
   // ─── Save as Component ───────────────────────────────────────────
   const handleSaveComponent = async () => {
@@ -299,8 +372,20 @@ export default function CircuitBuilderPage() {
             {activeTab === 'build' && (
               <div className="ml-auto flex items-center gap-3">
                 <button 
+                  onClick={handleVerifySolution}
+                  disabled={verifying || gates.length === 0}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1 text-[11px] font-bold transition-all border ${
+                    verifyStatus.type === 'success' 
+                      ? 'bg-emerald-500 text-black border-emerald-400' 
+                      : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
+                  }`}
+                >
+                  {verifying ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle className="h-3 w-3" />}
+                  {verifyStatus.type === 'success' ? 'Verified!' : 'Check Solution'}
+                </button>
+                <button 
                   onClick={handleSaveComponent}
-                  className="flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-400 hover:bg-emerald-500/20 transition-all border border-emerald-500/30"
+                  className="flex items-center gap-1.5 rounded-lg bg-white/5 px-2.5 py-1 text-[10px] font-bold text-white/70 hover:bg-white/10 transition-all border border-white/10"
                 >
                   <Save className="h-3 w-3" /> Save Component
                 </button>
@@ -442,6 +527,17 @@ export default function CircuitBuilderPage() {
                 dragGate={dragGate}
                 onDragConsumed={() => setDragGate(null)}
               />
+
+              {/* Verify status toast */}
+              {verifyStatus.type !== 'none' && (
+                <div className={`absolute bottom-4 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-xl border shadow-2xl backdrop-blur flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300 ${
+                  verifyStatus.type === 'success' ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'bg-rose-500/20 border-rose-500/40 text-rose-300'
+                }`}>
+                  {verifyStatus.type === 'success' ? <Trophy className="h-4 w-4" /> : <Zap className="h-4 w-4" />}
+                  <p className="text-xs font-semibold">{verifyStatus.message}</p>
+                  <button onClick={() => setVerifyStatus({ type: 'none', message: '' })} className="ml-2 opacity-50 hover:opacity-100">×</button>
+                </div>
+              )}
             </div>
           )}
         </main>

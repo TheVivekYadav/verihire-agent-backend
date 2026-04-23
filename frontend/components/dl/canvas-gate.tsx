@@ -87,18 +87,26 @@ export function CanvasGateNode({
       {/* Input ports (left side) */}
       {Array.from({ length: inPorts }).map((_, i) => {
         const py = inPorts === 1 ? GATE_H / 2 : (GATE_H / (inPorts + 1)) * (i + 1);
+        const isConnecting = connectingFrom && connectingFrom.id !== gateId;
         return (
-          <g key={i}>
+          <g key={i} className="group/port">
+            {/* Invisible larger hit area */}
             <circle
-              cx={0} cy={py} r={6}
-              fill={connectingFrom ? '#10b98133' : '#1e293b'}
-              stroke={connectingFrom ? '#10b981' : '#ffffff44'}
-              strokeWidth={1.5}
+              cx={0} cy={py} r={12}
+              fill="transparent"
               style={{ cursor: 'crosshair' }}
               onMouseDown={e => { e.stopPropagation(); onPortClick(gate.id, i, 'in'); }}
             />
+            <circle
+              cx={0} cy={py} r={isSelected ? 6 : 5}
+              fill={isConnecting ? '#10b98144' : '#1e293b'}
+              stroke={isConnecting ? '#10b981' : '#ffffff44'}
+              strokeWidth={1.5}
+              className="transition-all group-hover/port:r-7"
+              style={{ pointerEvents: 'none' }}
+            />
             {isCustom && gate.subCircuitData && (
-              <text x={8} y={py} dominantBaseline="middle" fill="white/20" fontSize={6}>
+              <text x={10} y={py} dominantBaseline="middle" fill="white/40" fontSize={7} className="pointer-events-none">
                 {gate.subCircuitData.inputs[i]}
               </text>
             )}
@@ -111,18 +119,27 @@ export function CanvasGateNode({
         const py = outPorts === 1 ? GATE_H / 2 : (GATE_H / (outPorts + 1)) * (i + 1);
         const sig = multiSignals?.[i] ?? 0;
         const portActive = sig === 1;
+        const isFromThis = connectingFrom?.id === gateId && connectingFrom?.port === i;
+
         return (
-          <g key={i}>
+          <g key={i} className="group/port">
+            {/* Invisible larger hit area */}
             <circle
-              cx={GATE_W} cy={py} r={6}
-              fill={portActive ? '#22c55e33' : '#1e293b'}
-              stroke={isInputGate ? color : (portActive ? '#22c55e' : '#ffffff44')}
-              strokeWidth={2}
+              cx={GATE_W} cy={py} r={12}
+              fill="transparent"
               style={{ cursor: 'crosshair' }}
               onMouseDown={e => { e.stopPropagation(); onPortClick(gate.id, i, 'out'); }}
             />
+            <circle
+              cx={GATE_W} cy={py} r={isSelected ? 6 : 5}
+              fill={portActive ? '#22c55e33' : (isFromThis ? '#10b98144' : '#1e293b')}
+              stroke={isInputGate ? color : (portActive ? '#22c55e' : (isFromThis ? '#10b981' : '#ffffff44'))}
+              strokeWidth={2}
+              className="transition-all group-hover/port:r-7"
+              style={{ pointerEvents: 'none' }}
+            />
             {isCustom && gate.subCircuitData && (
-              <text x={GATE_W - 8} y={py} textAnchor="end" dominantBaseline="middle" fill="white/20" fontSize={6}>
+              <text x={GATE_W - 10} y={py} textAnchor="end" dominantBaseline="middle" fill="white/40" fontSize={7} className="pointer-events-none">
                 {gate.subCircuitData.outputs[i]}
               </text>
             )}

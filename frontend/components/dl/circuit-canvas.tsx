@@ -28,7 +28,7 @@ export function CircuitCanvas({
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [connectingFrom, setConnectingFrom] = useState<{ id: string; port: number } | null>(null);
+  const [connectingFrom, setConnectingFrom] = useState<{ id: string; port: number; side: 'in' | 'out' } | null>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const dragging = useRef<{ id: string; ox: number; oy: number } | null>(null);
 
@@ -114,26 +114,43 @@ export function CircuitCanvas({
 
   /* ── Wire drawing ── */
   const handlePortClick = (gateId: string, portIdx: number, side: 'in' | 'out') => {
-    if (side === 'out') {
-      setConnectingFrom({ id: gateId, port: portIdx });
+    if (!connectingFrom) {
+      setConnectingFrom({ id: gateId, port: portIdx, side });
       return;
     }
-    // side === 'in'
-    if (!connectingFrom || connectingFrom.id === gateId) {
+
+    // If clicked the same port or same side, just reset or start new
+    if (connectingFrom.id === gateId && connectingFrom.side === side) {
       setConnectingFrom(null);
       return;
     }
+
+    // Must connect different sides
+    if (connectingFrom.side === side) {
+      setConnectingFrom({ id: gateId, port: portIdx, side }); // switch start point
+      return;
+    }
+
+    // Determine from/to
+    const from = connectingFrom.side === 'out' ? connectingFrom : { id: gateId, port: portIdx };
+    const to   = connectingFrom.side === 'in'  ? connectingFrom : { id: gateId, port: portIdx };
+
     // avoid duplicate
-    const dup = wires.find(w => w.fromId === connectingFrom.id && w.fromPort === connectingFrom.port && w.toId === gateId && w.toPort === portIdx);
+    const dup = wires.find(w => w.fromId === from.id && w.fromPort === from.port && w.toId === to.id && w.toPort === to.port);
     if (dup) { setConnectingFrom(null); return; }
+
+    // Remove existing wire on the 'to' port (input port)
+    // Most logic simulators allow only one wire per input port
+    const filteredWires = wires.filter(w => !(w.toId === to.id && w.toPort === to.port));
+
     const newWire: Wire = { 
       id: wid(), 
-      fromId: connectingFrom.id, 
-      fromPort: connectingFrom.port, 
-      toId: gateId, 
-      toPort: portIdx 
+      fromId: from.id, 
+      fromPort: from.port, 
+      toId: to.id, 
+      toPort: to.port 
     };
-    const updated = [...wires, newWire];
+    const updated = [...filteredWires, newWire];
     onWiresChange(updated);
     recompute(gates, updated, inputValues);
     setConnectingFrom(null);
@@ -201,9 +218,11 @@ export function CircuitCanvas({
 
       {/* In-progress wire */}
       {connectingFrom && (() => {
-        const from = gates.find(g => g.id === connectingFrom.id);
-        if (!from) return null;
-        const s = getOutPortPos(from, connectingFrom.port);
+        const fromGate = gates.find(g => g.id === connectingFrom.id);
+        if (!fromGate) return null;
+        const s = connectingFrom.side === 'out' 
+          ? getOutPortPos(fromGate, connectingFrom.port)
+          : getInPortPos(fromGate, connectingFrom.port);
         const mx = (s.x + mousePos.x) / 2;
         return (
           <path
