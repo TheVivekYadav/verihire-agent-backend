@@ -3,8 +3,8 @@
 import { motion, useInView } from 'motion/react';
 import {
   ArrowRight, BookOpen, Brain, CheckCircle2, Code2, Github,
-  Mic, Sparkles, Star, Terminal, Users, Zap, ChevronRight,
-  BarChart3, Shield, Clock,
+  Mic, Sparkles, Star, Terminal, Users, Users2, Zap, ChevronRight,
+  BarChart3, Shield, Clock, Crown, Hand, Bot,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRef } from 'react';
@@ -189,6 +189,7 @@ export function LandingPage() {
           <a href="#features" className="hover:text-white transition-colors">Features</a>
           <a href="#how-it-works" className="hover:text-white transition-colors">How it works</a>
           <a href="#project-interview" className="hover:text-white transition-colors">Project Interviews</a>
+          <a href="#panel-rooms" className="hover:text-white transition-colors">Panel Rooms</a>
         </div>
         <div className="flex items-center gap-3">
           <Link href="/sign-in" className="text-sm text-zinc-400 hover:text-white transition-colors px-3 py-1.5">
@@ -369,6 +370,119 @@ export function LandingPage() {
           <FadeIn direction="right" delay={0.1}>
             <CodePreview />
           </FadeIn>
+        </div>
+      </section>
+
+      {/* ── Panel Rooms ────────────────────────────────────────────────── */}
+      <section id="panel-rooms" className="border-t border-zinc-800/50 bg-zinc-900/20 py-24">
+        <div className="mx-auto max-w-7xl px-6 md:px-12">
+          <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
+
+            {/* Left: text */}
+            <FadeIn direction="left">
+              <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-indigo-400">
+                <Users2 className="inline h-3.5 w-3.5 mr-1" /> Panel Interview Rooms
+              </p>
+              <h2 className="mb-5 text-4xl font-extrabold tracking-tight md:text-5xl leading-[1.1]">
+                Human + AI panels,{' '}
+                <GradientText>in one room</GradientText>
+              </h2>
+              <p className="mb-6 text-zinc-400 leading-relaxed">
+                Create a shared interview room and invite your HR lead, a tech lead, and up to
+                two AI co-interviewers. All seven participants join the same LiveKit session.
+                AI agents listen to human questions, build on them, and never repeat — all
+                coordinated through a shared session log.
+              </p>
+              <ul className="space-y-3 text-sm mb-8">
+                {[
+                  'Up to 4 human panelists + 2 AI agents + 1 candidate',
+                  'Candidate joins via a shareable link — no account needed',
+                  'AI takes the floor naturally after 5 seconds of silence',
+                  'Full panel Q&A log saved per candidate with attribution',
+                  'Admin floor controls: grant, revoke, hand-raise queue',
+                ].map((item, i) => (
+                  <li key={i} className="flex items-start gap-2.5 text-zinc-300">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href="/sign-up"
+                className="inline-flex items-center gap-2 rounded-xl border border-indigo-500/30 bg-indigo-500/5 px-5 py-2.5 text-sm font-semibold text-indigo-400 hover:bg-indigo-500/10 transition-colors"
+              >
+                Create a panel room <ChevronRight className="h-4 w-4" />
+              </Link>
+            </FadeIn>
+
+            {/* Right: Panel HUD mock */}
+            <FadeIn direction="right" delay={0.1}>
+              <div className="relative overflow-hidden rounded-2xl border border-zinc-700/50 bg-zinc-900/80 backdrop-blur-sm shadow-2xl p-5">
+                {/* Header */}
+                <div className="mb-4 flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    <Users2 className="h-3.5 w-3.5" /> Panel · 5 members
+                  </span>
+                  <span className="rounded-full bg-emerald-500/15 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
+                    LIVE
+                  </span>
+                </div>
+
+                {/* Roster */}
+                <div className="space-y-2">
+                  {[
+                    { name: 'Alice', role: 'HR Lead', icon: 'A', color: 'bg-blue-500/15 text-blue-300', badge: 'text-blue-400 border-blue-500/20 bg-blue-500/10', floor: true },
+                    { name: 'Bob', role: 'Tech Lead', icon: 'B', color: 'bg-emerald-500/15 text-emerald-300', badge: 'text-emerald-400 border-emerald-500/20 bg-emerald-500/10', hand: true },
+                    { name: 'AI Interviewer 1', role: 'AI', icon: null, color: 'bg-violet-500/15 text-violet-300', badge: 'text-violet-400 border-violet-500/20 bg-violet-500/10', waiting: true },
+                    { name: 'AI Interviewer 2', role: 'AI', icon: null, color: 'bg-violet-500/15 text-violet-300', badge: 'text-violet-400 border-violet-500/20 bg-violet-500/10' },
+                    { name: 'Vivek (Candidate)', role: 'Candidate', icon: 'V', color: 'bg-zinc-700/50 text-zinc-300', badge: 'text-zinc-400 border-zinc-600/20 bg-zinc-700/20' },
+                  ].map((p, i) => (
+                    <div
+                      key={i}
+                      className={`flex items-center gap-3 rounded-xl px-3 py-2 ${
+                        p.floor ? 'bg-violet-500/10 border border-violet-500/25' : 'bg-zinc-800/40 border border-transparent'
+                      }`}
+                    >
+                      <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${p.color}`}>
+                        {p.icon ? p.icon : <Bot className="h-3.5 w-3.5" />}
+                      </div>
+                      <div className="flex flex-1 items-center justify-between min-w-0">
+                        <div>
+                          <span className="text-xs font-semibold text-white">{p.name}</span>
+                          <div className="mt-0.5">
+                            <span className={`rounded border px-1 py-0.5 text-[9px] font-bold ${p.badge}`}>
+                              {p.role}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {p.floor && <Crown className="h-3.5 w-3.5 text-amber-400" />}
+                          {p.hand && <Hand className="h-3.5 w-3.5 text-blue-400 animate-bounce" />}
+                          {p.waiting && <span className="text-[9px] text-zinc-500">waiting…</span>}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Floor controls */}
+                <div className="mt-4 flex gap-2">
+                  <button className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/60 px-3 py-2 text-xs font-semibold text-zinc-400">
+                    <Hand className="h-3.5 w-3.5" /> Raise Hand
+                  </button>
+                  <button className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-violet-500/25 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-300">
+                    <Crown className="h-3.5 w-3.5 text-amber-400" /> Pass Floor
+                  </button>
+                </div>
+
+                {/* Invite badge */}
+                <div className="mt-4 rounded-xl border border-zinc-700/50 bg-zinc-800/40 px-3 py-2 flex items-center gap-2">
+                  <span className="text-[10px] font-mono text-zinc-500 flex-1 truncate">verihire.app/join/tech-panel-2024</span>
+                  <span className="rounded bg-zinc-700 px-1.5 py-0.5 text-[9px] font-bold text-zinc-300">Copy</span>
+                </div>
+              </div>
+            </FadeIn>
+          </div>
         </div>
       </section>
 

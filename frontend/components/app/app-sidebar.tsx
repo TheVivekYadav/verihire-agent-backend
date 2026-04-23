@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { BookOpen, ChevronLeft, ChevronRight, ClipboardList, Cpu, Github, Home, Mic, Shield, User, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from './theme-toggle';
+// { href: '/interview', label: 'Interview', Icon: Mic, exact: false },
 
 const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', Icon: Home, exact: true },
