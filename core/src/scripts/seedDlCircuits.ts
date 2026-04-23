@@ -11,12 +11,12 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
-import { connectMongoDB } from '../config/mongodb';
+import crypto from 'crypto';
+import { initMongoDB } from '../config/mongodb';
 import { initQdrant } from '../config/qdrant';
+import type { DlCircuit } from '../services/mongodb.service';
 import { mongoDBService } from '../services/mongodb.service';
 import { vectorService } from '../services/vector.service';
-import type { DlCircuit } from '../services/mongodb.service';
-import crypto from 'crypto';
 
 // ── Sample circuits ───────────────────────────────────────────────────────────
 
@@ -249,7 +249,7 @@ Don't-care conditions (X): treat as 1 when it helps form larger groups.`,
 
 async function seed() {
     console.log('[Seed DL] Connecting to databases…');
-    await connectMongoDB();
+    await initMongoDB();
     await initQdrant();
 
     const adminId = 'seed_script';
