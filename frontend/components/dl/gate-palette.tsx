@@ -1,6 +1,6 @@
 'use client';
 
-import type { GateType } from './types';
+import type { GateType, DlCircuit } from './types';
 
 const PALETTE: { type: GateType; label: string; color: string; desc: string }[] = [
   { type: 'AND',    label: 'AND',    color: '#3b82f6', desc: 'Output 1 only if ALL inputs are 1' },
@@ -14,7 +14,7 @@ const PALETTE: { type: GateType; label: string; color: string; desc: string }[] 
   { type: 'OUTPUT', label: 'Output', color: '#eab308', desc: 'Circuit output port' },
 ];
 
-import type { GateType, DlCircuit } from './types';
+
 
 interface Props {
   onDragStart: (type: GateType, subCircuitId?: string) => void;

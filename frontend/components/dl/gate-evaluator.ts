@@ -53,7 +53,7 @@ export function evaluateCanvas(
     if (g.type === 'INPUT' && inputIds.has(g.id)) continue;
 
     // Gather values from source ports
-    const vals = g.inputs.map(inp => {
+    const vals = g.inputs.map((inp: any) => {
       const sourceId = typeof inp === 'string' ? inp : inp.sourceId;
       const port = typeof inp === 'string' ? 0 : (inp.sourcePort ?? 0);
       const key = port === 0 ? sourceId : `${sourceId}:${port}`;
