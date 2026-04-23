@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Cpu, Loader2, RotateCcw, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Cpu, Loader2, RotateCcw, RefreshCw, Save, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -35,7 +35,8 @@ export default function CircuitBuilderPage() {
   const [wires, setWires]           = useState<Wire[]>([]);
   const [signals, setSignals]       = useState<Record<string, number>>({});
   const [inputValues, setInputValues] = useState<Record<string, number>>({});
-  const [dragGateType, setDragGateType] = useState<GateType | null>(null);
+  const [dragGate, setDragGate] = useState<{ type: GateType; subCircuitId?: string } | null>(null);
+  const [components, setComponents] = useState<DlCircuit[]>([]);
   const [activeTab, setActiveTab]   = useState<'build' | 'live'>('live');
 
   // ─── Live simulation (pre-built circuit) ──────────────────────
@@ -88,6 +89,11 @@ export default function CircuitBuilderPage() {
       }]);
     }).catch(() => setError('Failed to load circuit'))
       .finally(() => setLoading(false));
+
+    // Load user components
+    fetch('/api/dl/components')
+      .then(r => r.json())
+      .then(data => { if (data.components) setComponents(data.components); });
   }, [circuitId]);
 
   // ─── Live simulation (debounced) ────────────────────────────────
@@ -174,6 +180,58 @@ export default function CircuitBuilderPage() {
   // ─── Reset canvas ────────────────────────────────────────────────
   const resetCanvas = () => { setGates([]); setWires([]); setSignals({}); setInputValues({}); };
 
+  // ─── Save as Component ───────────────────────────────────────────
+  const handleSaveComponent = async () => {
+    const name = prompt('Enter a name for this component (e.g. HALF_ADDER):');
+    if (!name) return;
+    
+    const description = prompt('Enter a brief description:');
+    
+    const inputNodes = gates.filter(g => g.type === 'INPUT');
+    const outputNodes = gates.filter(g => g.type === 'OUTPUT');
+    
+    if (inputNodes.length === 0 || outputNodes.length === 0) {
+      alert('Your component needs at least one Input and one Output port.');
+      return;
+    }
+    
+    const data = {
+      title: name,
+      description: description || `Custom component: ${name}`,
+      difficulty: 'medium',
+      category: 'User Component',
+      tags: ['custom'],
+      inputs: inputNodes.map(g => g.id),
+      outputs: outputNodes.map(g => g.id),
+      gates: gates.map(g => ({
+        id: g.id,
+        type: g.type,
+        inputs: wires.filter(w => w.toId === g.id).map(w => ({ sourceId: w.fromId, sourcePort: w.fromPort })),
+        subCircuitId: g.subCircuitId,
+        label: g.label
+      })),
+      conceptualNotes: `Internal logic for ${name}`
+    };
+    
+    try {
+      const res = await fetch('/api/dl/components', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (res.ok) {
+        alert('Component saved! It will now appear in your palette.');
+        const cData = await fetch('/api/dl/components').then(r => r.json());
+        if (cData.components) setComponents(cData.components);
+      } else {
+        const errData = await res.json();
+        alert(`Error saving component: ${errData.error}`);
+      }
+    } catch {
+      alert('Failed to save component.');
+    }
+  };
+
   // ─── Loading / error states ──────────────────────────────────────
   if (loading) return (
     <div className="flex h-screen items-center justify-center bg-[#0a140e]">
@@ -239,9 +297,17 @@ export default function CircuitBuilderPage() {
               </button>
             ))}
             {activeTab === 'build' && (
-              <button onClick={resetCanvas} className="ml-auto flex items-center gap-1 text-[11px] text-white/30 hover:text-white transition-colors">
-                <RotateCcw className="h-3 w-3" /> Reset
-              </button>
+              <div className="ml-auto flex items-center gap-3">
+                <button 
+                  onClick={handleSaveComponent}
+                  className="flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-400 hover:bg-emerald-500/20 transition-all border border-emerald-500/30"
+                >
+                  <Save className="h-3 w-3" /> Save Component
+                </button>
+                <button onClick={resetCanvas} className="flex items-center gap-1 text-[11px] text-white/30 hover:text-white transition-colors">
+                  <RotateCcw className="h-3 w-3" /> Reset
+                </button>
+              </div>
             )}
           </div>
 
@@ -373,8 +439,8 @@ export default function CircuitBuilderPage() {
                 onGatesChange={setGates}
                 onWiresChange={setWires}
                 onSignalsChange={setSignals}
-                dragGateType={dragGateType}
-                onDragConsumed={() => setDragGateType(null)}
+                dragGate={dragGate}
+                onDragConsumed={() => setDragGate(null)}
               />
             </div>
           )}
@@ -386,7 +452,10 @@ export default function CircuitBuilderPage() {
             onDragStart={() => {/* palette sets type itself */}}
             className="h-full"
           >
-            <GatePalette onDragStart={t => setDragGateType(t)} />
+            <GatePalette 
+              components={components}
+              onDragStart={(t, subId) => setDragGate({ type: t, subCircuitId: subId })} 
+            />
           </div>
         </aside>
       </div>

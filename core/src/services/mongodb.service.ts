@@ -206,13 +206,20 @@ export interface DsaAdminConfig {
 
 // ── Digital Logic Interfaces ────────────────────────────────────────────────
 
-export type GateType = 'AND' | 'OR' | 'NOT' | 'NAND' | 'NOR' | 'XOR' | 'XNOR' | 'BUFFER';
+export type GateType = 'AND' | 'OR' | 'NOT' | 'NAND' | 'NOR' | 'XOR' | 'XNOR' | 'BUFFER' | 'CUSTOM' | string;
+
+export interface DlGateInput {
+    sourceId: string;
+    sourcePort?: number; // 0-based index for sub-circuits with multiple outputs
+}
 
 export interface DlGate {
     id: string;
     type: GateType;
-    /** IDs of upstream gates or raw input-port names that feed this gate. */
-    inputs: string[];
+    /** If type is 'CUSTOM', the ID of the sub-circuit to evaluate. */
+    subCircuitId?: string;
+    /** IDs or DlGateInput objects of upstream gates or raw input-port names. */
+    inputs: (string | DlGateInput)[];
     label?: string;
 }
 
@@ -225,11 +232,15 @@ export interface DlCircuit {
     tags: string[];
     /** Named input ports, e.g. ["A", "B", "C"]. */
     inputs: string[];
-    /** IDs of gates whose outputs are the circuit outputs. */
+    /** IDs of gates whose outputs are the circuit outputs. 
+     * For multi-output circuits, can be ["gateId:0", "gateId:1"] etc. */
     outputs: string[];
     gates: DlGate[];
     /** Prose description used for Qdrant KB indexing. */
     conceptualNotes: string;
+    /** Whether this circuit is a reusable component. */
+    isComponent?: boolean;
+    ownerId?: string; // If isComponent is true, who owns it
     createdBy: string;
     createdAt: Date;
     updatedAt: Date;

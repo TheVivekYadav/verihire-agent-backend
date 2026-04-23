@@ -13,7 +13,7 @@ interface Props {
   onGatesChange: (g: CanvasGate[]) => void;
   onWiresChange: (w: Wire[]) => void;
   onSignalsChange: (s: Record<string, number>) => void;
-  dragGateType: GateType | null;
+  dragGate: { type: GateType; subCircuitId?: string } | null;
   onDragConsumed: () => void;
 }
 
@@ -24,11 +24,11 @@ const wid = () => `w${idSeq++}`;
 export function CircuitCanvas({
   gates, wires, inputValues, signals,
   onGatesChange, onWiresChange, onSignalsChange,
-  dragGateType, onDragConsumed,
+  dragGate, onDragConsumed,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [connectingFrom, setConnectingFrom] = useState<string | null>(null);
+  const [connectingFrom, setConnectingFrom] = useState<{ id: string; port: number } | null>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const dragging = useRef<{ id: string; ox: number; oy: number } | null>(null);
 
@@ -37,7 +37,9 @@ export function CircuitCanvas({
     // Build gate list with wired inputs
     const wiredGates = gs.map(g => {
       const myWires = ws.filter(w => w.toId === g.id).sort((a, b) => a.toPort - b.toPort);
-      return { ...g, inputs: myWires.map(w => w.fromId) };
+      // Map inputs to { sourceId, sourcePort } for the evaluator
+      const mappedInputs = myWires.map(w => ({ sourceId: w.fromId, sourcePort: w.fromPort }));
+      return { ...g, inputs: mappedInputs };
     });
     const sigs = evaluateCanvas(wiredGates, iv);
     onSignalsChange(sigs);
@@ -56,19 +58,31 @@ export function CircuitCanvas({
   };
 
   /* ── Drop gate from palette ── */
-  const handleDrop = (e: React.DragEvent) => {
+  const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
-    if (!dragGateType) return;
+    if (!dragGate) return;
     const { x, y } = svgCoords(e);
-    const isInput = dragGateType === 'INPUT';
+    const { type, subCircuitId } = dragGate;
+    const isInput = type === 'INPUT';
     const label = isInput ? `IN${gates.filter(g => g.type === 'INPUT').length}` : undefined;
+    
+    let subData: DlCircuit | undefined;
+    if (type === 'CUSTOM' && subCircuitId) {
+       // Fetch sub-circuit data for rendering ports
+       const res = await fetch(`/api/dl/circuits/${subCircuitId}`);
+       const data = await res.json();
+       if (data.circuit) subData = data.circuit;
+    }
+
     const newGate: CanvasGate = {
       id: isInput ? (label ?? uid()) : uid(),
-      type: dragGateType,
+      type: type,
       x: x - GATE_W / 2,
       y: y - GATE_H / 2,
       inputs: [],
       label,
+      subCircuitId,
+      subCircuitData: subData,
     };
     const updated = [...gates, newGate];
     onGatesChange(updated);
@@ -99,20 +113,26 @@ export function CircuitCanvas({
   const handleSvgMouseUp = () => { dragging.current = null; };
 
   /* ── Wire drawing ── */
-  const handlePortClick = (gateId: string, _portIdx: number, side: 'in' | 'out') => {
+  const handlePortClick = (gateId: string, portIdx: number, side: 'in' | 'out') => {
     if (side === 'out') {
-      setConnectingFrom(gateId);
+      setConnectingFrom({ id: gateId, port: portIdx });
       return;
     }
     // side === 'in'
-    if (!connectingFrom || connectingFrom === gateId) {
+    if (!connectingFrom || connectingFrom.id === gateId) {
       setConnectingFrom(null);
       return;
     }
     // avoid duplicate
-    const dup = wires.find(w => w.fromId === connectingFrom && w.toId === gateId && w.toPort === _portIdx);
+    const dup = wires.find(w => w.fromId === connectingFrom.id && w.fromPort === connectingFrom.port && w.toId === gateId && w.toPort === portIdx);
     if (dup) { setConnectingFrom(null); return; }
-    const newWire: Wire = { id: wid(), fromId: connectingFrom, toId: gateId, toPort: _portIdx };
+    const newWire: Wire = { 
+      id: wid(), 
+      fromId: connectingFrom.id, 
+      fromPort: connectingFrom.port, 
+      toId: gateId, 
+      toPort: portIdx 
+    };
     const updated = [...wires, newWire];
     onWiresChange(updated);
     recompute(gates, updated, inputValues);
@@ -163,10 +183,11 @@ export function CircuitCanvas({
         const from = gates.find(g => g.id === w.fromId);
         const to   = gates.find(g => g.id === w.toId);
         if (!from || !to) return null;
-        const s = getOutPortPos(from);
+        const s = getOutPortPos(from, w.fromPort);
         const t = getInPortPos(to, w.toPort);
         const mx = (s.x + t.x) / 2;
-        const sig = signals[w.fromId];
+        const signalKey = w.fromPort === 0 ? w.fromId : `${w.fromId}:${w.fromPort}`;
+        const sig = signals[signalKey];
         const wireColor = sig === 1 ? '#22c55e' : sig === 0 ? '#f43f5e' : '#ffffff33';
         return (
           <path
@@ -180,9 +201,9 @@ export function CircuitCanvas({
 
       {/* In-progress wire */}
       {connectingFrom && (() => {
-        const from = gates.find(g => g.id === connectingFrom);
+        const from = gates.find(g => g.id === connectingFrom.id);
         if (!from) return null;
-        const s = getOutPortPos(from);
+        const s = getOutPortPos(from, connectingFrom.port);
         const mx = (s.x + mousePos.x) / 2;
         return (
           <path
@@ -193,17 +214,27 @@ export function CircuitCanvas({
       })()}
 
       {/* Gates */}
-      {gates.map(g => (
-        <CanvasGateNode
-          key={g.id}
-          gate={g}
-          signalValue={signals[g.id]}
-          selected={selected === g.id}
-          connectingFrom={connectingFrom}
-          onMouseDown={handleGateMouseDown}
-          onPortClick={handlePortClick}
-        />
-      ))}
+      {gates.map(g => {
+        // Collect signals for all output ports of this gate
+        const multiSignals: Record<number, number> = {};
+        const outPorts = g.type === 'CUSTOM' ? (g.subCircuitData?.outputs.length ?? 1) : 1;
+        for (let i = 0; i < outPorts; i++) {
+          const key = i === 0 ? g.id : `${g.id}:${i}`;
+          multiSignals[i] = signals[key] ?? 0;
+        }
+
+        return (
+          <CanvasGateNode
+            key={g.id}
+            gate={g}
+            multiSignals={multiSignals}
+            selected={selected === g.id}
+            connectingFrom={connectingFrom}
+            onMouseDown={handleGateMouseDown}
+            onPortClick={handlePortClick}
+          />
+        );
+      })}
 
       {/* Empty hint */}
       {gates.length === 0 && (

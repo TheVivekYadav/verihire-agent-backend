@@ -39,13 +39,13 @@ export class DlService {
         adminId: string,
         data: Omit<DlCircuit, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>
     ): Promise<DlCircuit> {
-        const errors = dlSimulatorService.validateCircuit({
+        const errors = await dlSimulatorService.validateCircuit({
             ...data,
             id: 'temp',
             createdBy: adminId,
             createdAt: new Date(),
             updatedAt: new Date(),
-        });
+        }, (id) => this.getCircuit(id));
         if (errors.length > 0) {
             throw Object.assign(new Error(errors.join('; ')), { statusCode: 400 });
         }
@@ -100,7 +100,7 @@ export class DlService {
         return deleted;
     }
 
-    async listCircuits(filters?: { difficulty?: string; category?: string }): Promise<Omit<DlCircuit, 'conceptualNotes'>[]> {
+    async listCircuits(filters?: { difficulty?: string; category?: string; isComponent?: boolean; ownerId?: string }): Promise<Omit<DlCircuit, 'conceptualNotes'>[]> {
         const circuits = await mongoDBService.listDlCircuits(filters);
         return circuits.map(({ conceptualNotes: _cn, ...rest }) => { void _cn; return rest; });
     }
@@ -138,7 +138,7 @@ export class DlService {
             }
         }
 
-        const signals = dlSimulatorService.evaluate(circuit, inputs);
+        const signals = await dlSimulatorService.evaluate(circuit, inputs, (id) => this.getCircuit(id));
         const outputs = dlSimulatorService.extractOutputs(circuit, signals);
         return { signals, outputs };
     }
@@ -148,7 +148,7 @@ export class DlService {
         if (!circuit) {
             throw Object.assign(new Error('Circuit not found'), { statusCode: 404 });
         }
-        const rows = dlSimulatorService.generateTruthTable(circuit);
+        const rows = await dlSimulatorService.generateTruthTable(circuit, (id) => this.getCircuit(id));
         const headers = [...circuit.inputs, ...circuit.outputs];
         return { headers, rows };
     }
@@ -258,7 +258,7 @@ export class DlService {
 
         // For simulation questions, run the simulator to get expected output
         if (generated.questionType === 'simulation' && generated.inputVector) {
-            const signals = dlSimulatorService.evaluate(circuit, generated.inputVector);
+            const signals = await dlSimulatorService.evaluate(circuit, generated.inputVector, (id) => this.getCircuit(id));
             question.inputVector = generated.inputVector;
             question.expectedOutput = dlSimulatorService.extractOutputs(circuit, signals);
         }

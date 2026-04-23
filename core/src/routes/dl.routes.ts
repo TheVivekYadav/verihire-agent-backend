@@ -21,6 +21,50 @@ router.get('/config', requireAuth, async (_req, res) => {
     }
 });
 
+// ── Components ─────────────────────────────────────────────────────────────
+
+/**
+ * GET /api/dl/components
+ * List the user's saved reusable components.
+ */
+router.get('/components', requireAuth, async (req, res) => {
+    try {
+        const userId = req.auth?.userId;
+        const components = await dlService.listCircuits({ isComponent: true, ownerId: userId });
+        res.json({ components });
+    } catch (error) {
+        console.error('[DL] Error listing components:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/dl/components
+ * Save a new reusable component.
+ */
+router.post('/components', requireAuth, activityLogger, async (req, res) => {
+    try {
+        const userId = req.auth?.userId;
+        if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const data = req.body;
+        const circuit = await dlService.createCircuit(userId, {
+            ...data,
+            isComponent: true,
+            ownerId: userId,
+        });
+        res.status(201).json({ circuit });
+    } catch (err: unknown) {
+        const error = err as Error & { statusCode?: number };
+        const statusCode = error.statusCode ?? 500;
+        if (statusCode !== 500) {
+            return res.status(statusCode).json({ error: error.message });
+        }
+        console.error('[DL] Error saving component:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 // ── Circuit listing & detail ──────────────────────────────────────────────────
 
 /**

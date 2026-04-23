@@ -40,6 +40,8 @@ function evaluateGate(type: GateType, inputValues: number[]): number {
 
 // ── Topological sort ──────────────────────────────────────────────────────────
 
+// ── Topological sort ──────────────────────────────────────────────────────────
+
 function topoSort(gates: DlGate[], inputNames: Set<string>): DlGate[] {
     const gateById = new Map<string, DlGate>(gates.map((g) => [g.id, g]));
     const visited = new Set<string>();
@@ -51,8 +53,9 @@ function topoSort(gates: DlGate[], inputNames: Set<string>): DlGate[] {
         const gate = gateById.get(id);
         if (!gate) return; // input port – base case
         for (const inp of gate.inputs) {
-            if (!inputNames.has(inp)) {
-                visit(inp);
+            const sourceId = typeof inp === 'string' ? inp : inp.sourceId;
+            if (!inputNames.has(sourceId)) {
+                visit(sourceId);
             }
         }
         result.push(gate);
@@ -70,15 +73,48 @@ export class DlSimulatorService {
     /**
      * Evaluate the circuit for a given set of named input values.
      * Returns the full signal map: every gate id → 0|1, plus the input ports.
+     * Supports recursive evaluation of custom sub-circuits.
      */
-    evaluate(circuit: DlCircuit, inputs: Record<string, number>): Record<string, number> {
+    async evaluate(
+        circuit: DlCircuit, 
+        inputs: Record<string, number>,
+        getCircuit?: (id: string) => Promise<DlCircuit | null>
+    ): Promise<Record<string, number>> {
         const signals: Record<string, number> = { ...inputs };
         const inputNames = new Set(circuit.inputs);
         const sorted = topoSort(circuit.gates, inputNames);
 
         for (const gate of sorted) {
-            const inputValues = gate.inputs.map((inp) => signals[inp] ?? 0);
-            signals[gate.id] = evaluateGate(gate.type, inputValues);
+            // 1. Gather input values from the signals map
+            const inputValues = gate.inputs.map((inp) => {
+                const sourceId = typeof inp === 'string' ? inp : inp.sourceId;
+                const port = typeof inp === 'string' ? 0 : (inp.sourcePort ?? 0);
+                const signalKey = port === 0 ? sourceId : `${sourceId}:${port}`;
+                return signals[signalKey] ?? 0;
+            });
+
+            // 2. Compute gate output
+            if (gate.type === 'CUSTOM' && gate.subCircuitId && getCircuit) {
+                const sub = await getCircuit(gate.subCircuitId);
+                if (sub) {
+                    // Map parent inputs to sub-circuit named inputs
+                    const subInputs: Record<string, number> = {};
+                    sub.inputs.forEach((name, idx) => {
+                        subInputs[name] = inputValues[idx] ?? 0;
+                    });
+                    // Recursive evaluate
+                    const subSignals = await this.evaluate(sub, subInputs, getCircuit);
+                    // Map sub-circuit named outputs back to parent signals map
+                    sub.outputs.forEach((outId, idx) => {
+                        const signalKey = idx === 0 ? gate.id : `${gate.id}:${idx}`;
+                        signals[signalKey] = subSignals[outId] ?? 0;
+                    });
+                    continue;
+                }
+            }
+
+            // Standard gate evaluation
+            signals[gate.id] = evaluateGate(gate.type as GateType, inputValues);
         }
 
         return signals;
@@ -86,19 +122,23 @@ export class DlSimulatorService {
 
     /**
      * Generate the complete truth table for the circuit.
-     * Returns one row per input combination, each row containing all input
-     * values plus the circuit's named output signals.
      */
-    generateTruthTable(circuit: DlCircuit): Record<string, number>[] {
+    async generateTruthTable(
+        circuit: DlCircuit,
+        getCircuit?: (id: string) => Promise<DlCircuit | null>
+    ): Promise<Record<string, number>[]> {
         const n = circuit.inputs.length;
         const rows: Record<string, number>[] = [];
 
-        for (let i = 0; i < Math.pow(2, n); i++) {
+        // Limit truth table size to prevent DOS (2^12 max)
+        const maxRows = Math.pow(2, Math.min(n, 12));
+
+        for (let i = 0; i < maxRows; i++) {
             const inputs: Record<string, number> = {};
             for (let bit = 0; bit < n; bit++) {
                 inputs[circuit.inputs[bit]] = (i >> (n - 1 - bit)) & 1;
             }
-            const signals = this.evaluate(circuit, inputs);
+            const signals = await this.evaluate(circuit, inputs, getCircuit);
             const row: Record<string, number> = { ...inputs };
             for (const outId of circuit.outputs) {
                 row[outId] = signals[outId] ?? 0;
@@ -122,13 +162,15 @@ export class DlSimulatorService {
 
     /**
      * Validate a circuit definition.
-     * Returns an empty array if valid, or a list of human-readable error strings.
      */
-    validateCircuit(circuit: DlCircuit): string[] {
+    async validateCircuit(
+        circuit: DlCircuit,
+        getCircuit?: (id: string) => Promise<DlCircuit | null>
+    ): Promise<string[]> {
         const errors: string[] = [];
         const inputNames = new Set(circuit.inputs);
         const gateIds = new Set(circuit.gates.map((g) => g.id));
-        const validTypes: Set<GateType> = new Set([
+        const standardTypes: Set<string> = new Set([
             'AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR', 'XNOR', 'BUFFER',
         ]);
 
@@ -140,26 +182,43 @@ export class DlSimulatorService {
         }
 
         for (const gate of circuit.gates) {
-            if (!validTypes.has(gate.type)) {
-                errors.push(`Gate "${gate.id}" has unknown type "${gate.type}".`);
-            }
-            if (gate.type === 'NOT' || gate.type === 'BUFFER') {
-                if (gate.inputs.length !== 1) {
-                    errors.push(`Gate "${gate.id}" (${gate.type}) must have exactly 1 input.`);
+            if (gate.type === 'CUSTOM') {
+                if (!gate.subCircuitId) {
+                    errors.push(`Custom gate "${gate.id}" is missing subCircuitId.`);
+                } else if (getCircuit) {
+                    const sub = await getCircuit(gate.subCircuitId);
+                    if (!sub) {
+                        errors.push(`Custom gate "${gate.id}" references unknown sub-circuit "${gate.subCircuitId}".`);
+                    } else if (gate.inputs.length !== sub.inputs.length) {
+                        errors.push(`Custom gate "${gate.id}" (${sub.title}) expects ${sub.inputs.length} inputs, but got ${gate.inputs.length}.`);
+                    }
                 }
-            } else if (gate.inputs.length < 2) {
-                errors.push(`Gate "${gate.id}" (${gate.type}) must have at least 2 inputs.`);
+            } else if (!standardTypes.has(gate.type)) {
+                errors.push(`Gate "${gate.id}" has unknown type "${gate.type}".`);
+            } else {
+                // Standard gate validation
+                if (gate.type === 'NOT' || gate.type === 'BUFFER') {
+                    if (gate.inputs.length !== 1) {
+                        errors.push(`Gate "${gate.id}" (${gate.type}) must have exactly 1 input.`);
+                    }
+                } else if (gate.inputs.length < 2) {
+                    errors.push(`Gate "${gate.id}" (${gate.type}) must have at least 2 inputs.`);
+                }
             }
+
             for (const inp of gate.inputs) {
-                if (!inputNames.has(inp) && !gateIds.has(inp)) {
-                    errors.push(`Gate "${gate.id}" references unknown input "${inp}".`);
+                const sourceId = typeof inp === 'string' ? inp : inp.sourceId;
+                if (!inputNames.has(sourceId) && !gateIds.has(sourceId)) {
+                    errors.push(`Gate "${gate.id}" references unknown input "${sourceId}".`);
                 }
             }
         }
 
         for (const outId of circuit.outputs) {
-            if (!gateIds.has(outId)) {
-                errors.push(`Output gate "${outId}" does not exist in gates list.`);
+            // output can be gateId or gateId:port
+            const gateId = outId.split(':')[0];
+            if (!gateIds.has(gateId)) {
+                errors.push(`Output "${outId}" references non-existent gate.`);
             }
         }
 
@@ -168,14 +227,15 @@ export class DlSimulatorService {
         const visiting = new Set<string>();
         const done = new Set<string>();
 
-        function hasCycle(id: string): boolean {
+        const hasCycle = async (id: string): Promise<boolean> => {
             if (done.has(id)) return false;
             if (visiting.has(id)) return true;
             visiting.add(id);
             const gate = gateById.get(id);
             if (gate) {
                 for (const inp of gate.inputs) {
-                    if (!inputNames.has(inp) && hasCycle(inp)) {
+                    const sourceId = typeof inp === 'string' ? inp : inp.sourceId;
+                    if (!inputNames.has(sourceId) && await hasCycle(sourceId)) {
                         return true;
                     }
                 }
@@ -183,10 +243,10 @@ export class DlSimulatorService {
             visiting.delete(id);
             done.add(id);
             return false;
-        }
+        };
 
         for (const gate of circuit.gates) {
-            if (hasCycle(gate.id)) {
+            if (await hasCycle(gate.id)) {
                 errors.push(`Cycle detected involving gate "${gate.id}".`);
                 break;
             }
@@ -197,7 +257,6 @@ export class DlSimulatorService {
 
     /**
      * Pick a random input vector for the circuit.
-     * Useful for generating simulation questions.
      */
     randomInputVector(circuit: DlCircuit): Record<string, number> {
         const vec: Record<string, number> = {};
