@@ -33,4 +33,13 @@ router.post('/context/profile', webhookController.getProfileContext.bind(webhook
 router.post('/context/interview', webhookController.getInterviewContext.bind(webhookController));
 router.post('/knowledge-search', webhookController.searchKnowledge.bind(webhookController));
 
+// ────────────────────────────────────────────
+// Panel Session Webhooks
+// ────────────────────────────────────────────
+
+router.post('/panel/create', webhookController.createPanelSession.bind(webhookController));
+router.post('/panel/question', webhookController.appendPanelQuestion.bind(webhookController));
+router.post('/panel/end', webhookController.endPanelSession.bind(webhookController));
+router.get('/panel/:sessionId', webhookController.getPanelSession.bind(webhookController));
+
 export default router;

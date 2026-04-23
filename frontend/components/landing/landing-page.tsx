@@ -101,9 +101,8 @@ function StartupPreview() {
             initial={{ opacity: 0, x: -8 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.3 + i * 0.25 }}
-            className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium ${
-              s.final ? 'bg-emerald-500/10 text-emerald-400' : 'bg-zinc-800/60 text-zinc-400'
-            }`}
+            className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium ${s.final ? 'bg-emerald-500/10 text-emerald-400' : 'bg-zinc-800/60 text-zinc-400'
+              }`}
           >
             {s.icon}
             {s.label}
@@ -156,7 +155,7 @@ const STEPS = [
 ];
 
 const STATS = [
-  { value: '12,000+', label: 'Interviews conducted', icon: <BarChart3 className="h-5 w-5" /> },
+  { value: '5+', label: 'Interviews conducted', icon: <BarChart3 className="h-5 w-5" /> },
   { value: '94%', label: 'Candidate satisfaction', icon: <Star className="h-5 w-5" /> },
   { value: '3×', label: 'Faster than manual screening', icon: <Clock className="h-5 w-5" /> },
   { value: '99.9%', label: 'Uptime SLA', icon: <Shield className="h-5 w-5" /> },
@@ -226,7 +225,7 @@ export function LandingPage() {
           </h1>
 
           <p className="mx-auto mb-10 max-w-2xl text-lg text-zinc-400 leading-relaxed">
-            VeriHire conducts voice-to-voice technical interviews, analyzes your GitHub projects, 
+            VeriHire conducts voice-to-voice technical interviews, analyzes your GitHub projects,
             runs live coding challenges, and delivers detailed insights — all without a human interviewer.
           </p>
 
@@ -343,8 +342,8 @@ export function LandingPage() {
               <GradientText>your own code</GradientText>
             </h2>
             <p className="mb-6 text-zinc-400 leading-relaxed">
-              Connect a GitHub repository and VeriHire's AST analysis engine maps every function, class, 
-              and import. The AI then uses this as its knowledge base — asking about specific design decisions 
+              Connect a GitHub repository and VeriHire's AST analysis engine maps every function, class,
+              and import. The AI then uses this as its knowledge base — asking about specific design decisions
               in your actual codebase, not generic questions.
             </p>
             <ul className="space-y-3 text-sm">
@@ -391,8 +390,8 @@ export function LandingPage() {
                 <GradientText>the AI knows</GradientText>{' '}about you
               </h2>
               <p className="text-zinc-400 leading-relaxed mb-6">
-                Before the first question is asked, a progressive startup sequence shows the candidate 
-                exactly what context has been loaded — knowledge base entries, past session memories, 
+                Before the first question is asked, a progressive startup sequence shows the candidate
+                exactly what context has been loaded — knowledge base entries, past session memories,
                 and profile data. No black box. Full transparency.
               </p>
               <ul className="space-y-3 text-sm">

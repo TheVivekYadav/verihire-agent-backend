@@ -44,6 +44,37 @@ export interface InterviewSession {
     aiFeedback?: AiFeedback;
     /** LiveKit Egress recording URL */
     recordingUrl?: string;
+    /** Panel session ID if this interview was part of a panel */
+    panelSessionId?: string;
+}
+
+// Panel Session (multi-person interview room)
+
+export interface PanelQAEntry {
+    byIdentity: string;
+    byName: string;
+    byRole: string;
+    isAgent: boolean;
+    question: string;
+    timestamp: string;
+}
+
+export interface PanelMember {
+    identity: string;
+    name: string;
+    role: string;
+    isAgent: boolean;
+}
+
+export interface PanelSession {
+    sessionId: string;
+    roomName: string;
+    candidateUserId: string;
+    topic: string;
+    panelists: PanelMember[];
+    questionsAsked: PanelQAEntry[];
+    createdAt: Date;
+    endedAt: Date | null;
 }
 
 /**
@@ -350,6 +381,47 @@ export class MongoDBService {
     }
 
     // ────────────────────────────────────────────
+
+    // Panel Sessions
+    // ------------------------------------------------
+
+    async savePanelSession(session: PanelSession): Promise<string | null> {
+        if (!this.db) return null;
+        const result = await this.db.collection<PanelSession>('panel_sessions').insertOne(session);
+        return result.insertedId.toString();
+    }
+
+    async appendPanelQuestion(sessionId: string, entry: PanelQAEntry): Promise<void> {
+        if (!this.db) return;
+        await this.db.collection<PanelSession>('panel_sessions').updateOne(
+            { sessionId },
+            { $push: { questionsAsked: entry } as any },
+            { upsert: false }
+        );
+    }
+
+    async endPanelSession(sessionId: string): Promise<void> {
+        if (!this.db) return;
+        await this.db.collection<PanelSession>('panel_sessions').updateOne(
+            { sessionId },
+            { $set: { endedAt: new Date() } }
+        );
+    }
+
+    async getPanelSession(sessionId: string): Promise<PanelSession | null> {
+        if (!this.db) return null;
+        return this.db.collection<PanelSession>('panel_sessions').findOne({ sessionId }) ?? null;
+    }
+
+    async getPanelSessionsByCandidate(candidateUserId: string): Promise<PanelSession[]> {
+        if (!this.db) return [];
+        return this.db.collection<PanelSession>('panel_sessions')
+            .find({ candidateUserId })
+            .sort({ createdAt: -1 })
+            .toArray();
+    }
+
+    // ------------------------------------------------
     // Interview Sessions
     // ────────────────────────────────────────────
 

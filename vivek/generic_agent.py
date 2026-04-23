@@ -129,6 +129,7 @@ class GenericAgent(Agent):
         on_enter_webhook: Optional[str] = None,
         interview_type_id: Optional[str] = None,
         agent_role: str = "primary",
+        panel_context=None,  # PanelContext | None  (avoid circular import)
         **kwargs,
     ) -> None:
         if not os.getenv("AGENT_SECRET"):
@@ -163,6 +164,7 @@ class GenericAgent(Agent):
         self.on_enter_webhook = on_enter_webhook
         self.interview_type_id = interview_type_id or topic
         self.agent_role = agent_role
+        self.panel_context = panel_context  # Optional[PanelContext]
 
         logger.info(
             "GenericAgent initialized for user=%s topic=%s interviewTypeId=%s role=%s",
@@ -242,6 +244,33 @@ class GenericAgent(Agent):
                      "label": "Profile loaded"})
 
         setup_floor_listener(self, event_publisher=_publish_room_event)
+
+        # ── Panel context injection ───────────────────────────────────────────
+        # If this is a panel interview, inject the roster and Q&A log so the
+        # AI knows who is on the panel and what has already been asked.
+        ctx = getattr(self, "panel_context", None)
+        if ctx is not None and (ctx.panelists or ctx.panel_mode):
+            panel_block = (
+                f"\n\n## Panel Interview Context\n"
+                f"You are one of {len(ctx.panelists) + 1} interviewers in this panel session.\n"
+                f"Candidate: {ctx.candidate_name}\n"
+                f"Topic: {ctx.topic}\n\n"
+                f"### Panel Roster\n{ctx.roster_summary()}\n\n"
+                f"### Questions Already Asked (DO NOT repeat or ask something similar)\n"
+                f"{ctx.questions_prompt_block()}\n\n"
+                "### Panel Rules\n"
+                "- All panelists appear equal to the candidate — do NOT reveal who is AI.\n"
+                "- Wait for silence or an explicit floor signal before speaking.\n"
+                "- Before asking a question, check the list above. Never duplicate.\n"
+                "- Human panelists start the interview. You follow naturally.\n"
+                "- After 5 seconds of silence, you may say: "
+                "'I have a few questions — may I?' then proceed.\n"
+            )
+            current = self.instructions or ""
+            await self.update_instructions(current + panel_block)
+            await _emit({"type": "panel_context_loaded", "panelistCount": len(ctx.panelists)})
+            logger.info("Panel context injected: %d panelists, %d prior questions",
+                        len(ctx.panelists), len(ctx.questions_asked))
 
         if self.agent_role == "secondary":
             if room:

@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { adminService } from '../services/admin.service';
 import { interviewService } from '../services/interview.service';
-import { ActivityEventType, mongoDBService } from '../services/mongodb.service';
+import { ActivityEventType, mongoDBService, PanelSession, PanelQAEntry } from '../services/mongodb.service';
 import { AgentProfileData, profileService } from '../services/profile.service';
 
 export class WebhookController {
@@ -298,6 +298,78 @@ export class WebhookController {
         } catch (error: any) {
              console.error('[Webhook Error]', error);
              res.status(500).json({ error: error.message });
+        }
+    }
+
+    // ── Panel Session methods ─────────────────────────────────────────────────
+
+    async createPanelSession(req: Request, res: Response) {
+        try {
+            const { sessionId, roomName, candidateUserId, topic, panelists } = req.body;
+            if (!sessionId || !roomName || !candidateUserId) {
+                return res.status(400).json({ error: 'sessionId, roomName, candidateUserId required' });
+            }
+            const session: PanelSession = {
+                sessionId,
+                roomName,
+                candidateUserId,
+                topic: topic || 'general',
+                panelists: panelists || [],
+                questionsAsked: [],
+                createdAt: new Date(),
+                endedAt: null,
+            };
+            await mongoDBService.savePanelSession(session);
+            res.json({ ok: true, sessionId });
+        } catch (error: any) {
+            console.error('[Panel] createPanelSession error:', error);
+            res.status(500).json({ error: error.message });
+        }
+    }
+
+    async appendPanelQuestion(req: Request, res: Response) {
+        try {
+            const { sessionId, byIdentity, byName, byRole, isAgent, question } = req.body;
+            if (!sessionId || !question) {
+                return res.status(400).json({ error: 'sessionId and question required' });
+            }
+            const entry: PanelQAEntry = {
+                byIdentity: byIdentity || 'unknown',
+                byName: byName || 'Unknown',
+                byRole: byRole || 'Panelist',
+                isAgent: Boolean(isAgent),
+                question,
+                timestamp: new Date().toISOString(),
+            };
+            await mongoDBService.appendPanelQuestion(sessionId, entry);
+            res.json({ ok: true });
+        } catch (error: any) {
+            console.error('[Panel] appendPanelQuestion error:', error);
+            res.status(500).json({ error: error.message });
+        }
+    }
+
+    async endPanelSession(req: Request, res: Response) {
+        try {
+            const { sessionId } = req.body;
+            if (!sessionId) return res.status(400).json({ error: 'sessionId required' });
+            await mongoDBService.endPanelSession(sessionId);
+            res.json({ ok: true });
+        } catch (error: any) {
+            console.error('[Panel] endPanelSession error:', error);
+            res.status(500).json({ error: error.message });
+        }
+    }
+
+    async getPanelSession(req: Request, res: Response) {
+        try {
+            const { sessionId } = req.params;
+            const session = await mongoDBService.getPanelSession(sessionId);
+            if (!session) return res.status(404).json({ error: 'Panel session not found' });
+            res.json(session);
+        } catch (error: any) {
+            console.error('[Panel] getPanelSession error:', error);
+            res.status(500).json({ error: error.message });
         }
     }
 }
