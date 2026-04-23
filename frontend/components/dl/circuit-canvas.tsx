@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CanvasGate, GateType, Wire } from './types';
 import { CanvasGateNode, getInPortPos, getOutPortPos, GATE_W, GATE_H } from './canvas-gate';
 import { evaluateCanvas } from './gate-evaluator';
