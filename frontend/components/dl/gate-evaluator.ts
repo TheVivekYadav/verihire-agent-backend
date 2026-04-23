@@ -7,8 +7,8 @@ import type { CanvasGate } from './types';
 
 function evalGate(type: string, vals: number[]): number {
   switch (type) {
-    case 'AND':    return vals.every(v => v === 1) ? 1 : 0;
-    case 'OR':     return vals.some(v => v === 1) ? 1 : 0;
+    case 'AND':    return vals.length > 0 && vals.every(v => v === 1) ? 1 : 0;
+    case 'OR':     return vals.length > 0 && vals.some(v => v === 1) ? 1 : 0;
     case 'NOT':    return vals[0] === 1 ? 0 : 1;
     case 'NAND':   return vals.every(v => v === 1) ? 0 : 1;
     case 'NOR':    return vals.some(v => v === 1) ? 0 : 1;

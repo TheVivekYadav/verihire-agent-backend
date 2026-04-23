@@ -137,7 +137,13 @@ export function CircuitCanvas({
       onMouseUp={handleSvgMouseUp}
       onDragOver={e => e.preventDefault()}
       onDrop={handleDrop}
-      onClick={() => { if (!dragging.current) { setSelected(null); setConnectingFrom(null); } }}
+      onClick={(e) => {
+        // Only clear if we clicked the SVG background directly
+        if (e.target === svgRef.current && !dragging.current) {
+          setSelected(null);
+          setConnectingFrom(null);
+        }
+      }}
     >
       {/* Grid dots */}
       <defs>
