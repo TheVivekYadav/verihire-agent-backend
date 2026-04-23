@@ -1,0 +1,2 @@
+ssh -fN -L 6333:localhost:6333 azurevm
+
