@@ -190,6 +190,8 @@ export function LandingPage() {
           <a href="#how-it-works" className="hover:text-white transition-colors">How it works</a>
           <a href="#project-interview" className="hover:text-white transition-colors">Project Interviews</a>
           <a href="#panel-rooms" className="hover:text-white transition-colors">Panel Rooms</a>
+          <a href="#dsa" className="hover:text-white transition-colors">DSA</a>
+          <a href="#digital-logic" className="hover:text-white transition-colors">Digital Logic</a>
         </div>
         <div className="flex items-center gap-3">
           <Link href="/sign-in" className="text-sm text-zinc-400 hover:text-white transition-colors px-3 py-1.5">
@@ -486,7 +488,193 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ── Progressive UI callout ───────────────────────────────────────── */}
+
+      {/* ── DSA Practice ─────────────────────────────────────────────────── */}
+      <section id="dsa" className="mx-auto max-w-7xl px-6 py-24 md:px-12">
+        <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
+          {/* Left: code editor mock */}
+          <FadeIn direction="left" delay={0.1}>
+            <div className="relative overflow-hidden rounded-2xl border border-zinc-700/50 bg-zinc-900/80 backdrop-blur-sm shadow-2xl">
+              <div className="flex items-center gap-2 border-b border-zinc-700/50 px-4 py-3">
+                <div className="h-3 w-3 rounded-full bg-red-500/70" />
+                <div className="h-3 w-3 rounded-full bg-amber-500/70" />
+                <div className="h-3 w-3 rounded-full bg-green-500/70" />
+                <span className="ml-2 font-mono text-xs text-zinc-400">two-sum.py</span>
+                <span className="ml-auto rounded-full bg-amber-500/15 border border-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-400">Medium</span>
+              </div>
+              <pre className="overflow-x-auto p-4 font-mono text-xs leading-6 text-zinc-300">{`def twoSum(nums, target):
+    seen = {}
+    for i, n in enumerate(nums):
+        diff = target - n
+        if diff in seen:
+            return [seen[diff], i]
+        seen[n] = i`}</pre>
+              <div className="border-t border-zinc-700/50 bg-zinc-800/60 px-4 py-3">
+                <p className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-violet-400">
+                  <Zap className="h-3 w-3" /> AI Interviewer
+                </p>
+                <p className="font-mono text-xs text-zinc-300">
+                  "What's the time complexity? Could you solve this with O(1) space instead?"
+                </p>
+              </div>
+              <div className="flex border-t border-zinc-700/50">
+                <div className="flex-1 px-4 py-2.5 text-center">
+                  <p className="text-xs font-bold text-white">47 / 50</p>
+                  <p className="text-[10px] text-zinc-500">Tests passed</p>
+                </div>
+                <div className="flex-1 border-x border-zinc-700/50 px-4 py-2.5 text-center">
+                  <p className="text-xs font-bold text-white">O(n)</p>
+                  <p className="text-[10px] text-zinc-500">Time complexity</p>
+                </div>
+                <div className="flex-1 px-4 py-2.5 text-center">
+                  <p className="text-xs font-bold text-emerald-400">3 hints left</p>
+                  <p className="text-[10px] text-zinc-500">Today's quota</p>
+                </div>
+              </div>
+            </div>
+          </FadeIn>
+
+          {/* Right: text */}
+          <FadeIn direction="right">
+            <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-emerald-400">
+              <Code2 className="inline h-3.5 w-3.5 mr-1" /> DSA Practice
+              <span className="ml-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[9px]">BETA</span>
+            </p>
+            <h2 className="mb-5 text-4xl font-extrabold tracking-tight md:text-5xl leading-[1.1]">
+              Code. Get challenged.{' '}
+              <GradientText>Level up.</GradientText>
+            </h2>
+            <p className="mb-6 text-zinc-400 leading-relaxed">
+              Solve real DSA problems in a live code editor. An AI interviewer watches your
+              approach in real time — asking about time complexity, edge cases, and trade-offs
+              as you type. It's not just about correctness; it's about how you think.
+            </p>
+            <ul className="space-y-3 text-sm mb-8">
+              {[
+                '50+ curated problems across arrays, trees, graphs, and DP',
+                'AI asks follow-up questions based on your specific code',
+                'Hint system with daily limits to encourage independent thinking',
+                'Automatic complexity analysis and test case runner',
+                'Timed trial mode — mirrors real interview pressure',
+              ].map((item, i) => (
+                <li key={i} className="flex items-start gap-2.5 text-zinc-300">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <Link
+              href="/sign-up"
+              className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-5 py-2.5 text-sm font-semibold text-emerald-400 hover:bg-emerald-500/10 transition-colors"
+            >
+              Try a DSA problem <ChevronRight className="h-4 w-4" />
+            </Link>
+          </FadeIn>
+        </div>
+      </section>
+
+      {/* ── Digital Logic ─────────────────────────────────────────────────── */}
+      <section id="digital-logic" className="border-t border-zinc-800/50 bg-zinc-900/20 py-24">
+        <div className="mx-auto max-w-7xl px-6 md:px-12">
+          <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
+            {/* Left: text */}
+            <FadeIn direction="left">
+              <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-cyan-400">
+                <Cpu className="inline h-3.5 w-3.5 mr-1" /> Digital Logic Simulator
+                <span className="ml-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 text-[9px]">BETA</span>
+              </p>
+              <h2 className="mb-5 text-4xl font-extrabold tracking-tight md:text-5xl leading-[1.1]">
+                Build circuits.{' '}
+                <GradientText>Answer why.</GradientText>
+              </h2>
+              <p className="mb-6 text-zinc-400 leading-relaxed">
+                The only interview platform with a real digital logic simulator. Candidates
+                drag and drop gates to build circuits, and the AI watches — asking about
+                truth tables, gate choices, and optimization while they work.
+              </p>
+              <ul className="space-y-3 text-sm mb-8">
+                {[
+                  'Visual drag-and-drop canvas: AND, OR, NOT, XOR, NAND, NOR',
+                  'Real-time simulation — outputs update as you wire gates',
+                  'Auto-generated truth table for any completed circuit',
+                  'AI asks: "Why XOR here? What changes if this input flips?"',
+                  'Graded challenges from half-adder to 4-bit ALU',
+                ].map((item, i) => (
+                  <li key={i} className="flex items-start gap-2.5 text-zinc-300">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-cyan-500" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href="/sign-up"
+                className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/5 px-5 py-2.5 text-sm font-semibold text-cyan-400 hover:bg-cyan-500/10 transition-colors"
+              >
+                Open the simulator <ChevronRight className="h-4 w-4" />
+              </Link>
+            </FadeIn>
+
+            {/* Right: circuit mock */}
+            <FadeIn direction="right" delay={0.1}>
+              <div className="relative overflow-hidden rounded-2xl border border-zinc-700/50 bg-zinc-900/80 backdrop-blur-sm shadow-2xl p-5">
+                <div className="mb-4 flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    <Cpu className="h-3.5 w-3.5" /> Half Adder — Medium
+                  </span>
+                  <span className="rounded-full bg-emerald-500/15 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
+                    Simulating
+                  </span>
+                </div>
+                {/* Gate palette */}
+                <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+                  {['XOR', 'AND', 'OR', 'NOT', 'NAND', 'NOR'].map((g, i) => (
+                    <div key={i} className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-[10px] font-bold ${
+                      ['XOR','AND'].includes(g)
+                        ? 'border-cyan-500/40 bg-cyan-500/10 text-cyan-300'
+                        : 'border-zinc-700 bg-zinc-800/60 text-zinc-400'
+                    }`}>{g}</div>
+                  ))}
+                </div>
+                {/* ASCII circuit */}
+                <div className="rounded-xl border border-zinc-700/40 bg-zinc-950/60 p-4 font-mono text-[11px] leading-6 text-zinc-300">
+                  <div className="text-zinc-500 mb-1">// Half Adder circuit</div>
+                  <div>{'A ──┬──> '}<span className="text-cyan-400">[XOR]</span>{' ──> '}<span className="text-emerald-400">Sum</span></div>
+                  <div>{'     │'}</div>
+                  <div>{'B ──┘──> '}<span className="text-cyan-400">[AND]</span>{' ──> '}<span className="text-amber-400">Carry</span></div>
+                  <div className="mt-2 text-zinc-600">Input: A=1, B=1</div>
+                  <div className="text-emerald-400">Output: Sum=0, Carry=1 ✓</div>
+                </div>
+                {/* Truth table */}
+                <div className="mt-4 overflow-hidden rounded-xl border border-zinc-700/40">
+                  <div className="grid grid-cols-4 border-b border-zinc-700/40 bg-zinc-800/60 px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+                    <span>A</span><span>B</span><span className="text-emerald-400">Sum</span><span className="text-amber-400">Carry</span>
+                  </div>
+                  {[[0,0,0,0],[0,1,1,0],[1,0,1,0],[1,1,0,1]].map(([a,b,s,c], i) => (
+                    <div key={i} className={`grid grid-cols-4 px-3 py-1.5 text-[10px] font-mono ${
+                      i === 3 ? 'bg-violet-500/10 text-violet-300' : 'text-zinc-300'
+                    }`}>
+                      <span>{a}</span><span>{b}</span>
+                      <span className="text-emerald-400">{s}</span>
+                      <span className="text-amber-400">{c}</span>
+                    </div>
+                  ))}
+                </div>
+                {/* AI question */}
+                <div className="mt-4 rounded-xl border border-violet-500/20 bg-violet-500/5 px-3 py-2.5">
+                  <p className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-violet-400">
+                    <Zap className="h-3 w-3" /> AI Interviewer
+                  </p>
+                  <p className="text-xs text-zinc-300">
+                    "Why does carry go HIGH only when both inputs are 1?"
+                  </p>
+                </div>
+              </div>
+            </FadeIn>
+          </div>
+        </div>
+      </section>
+
+            {/* ── Progressive UI callout ───────────────────────────────────────── */}
       <section className="border-t border-zinc-800/50 bg-zinc-900/20 py-24">
         <div className="mx-auto max-w-7xl px-6 md:px-12">
           <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
