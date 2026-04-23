@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, ChevronLeft, ChevronRight, ClipboardList, Cpu, Home, Mic, Shield, User, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, ClipboardList, Cpu, Github, Home, Mic, Shield, User, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from './theme-toggle';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', Icon: Home, exact: true },
   { href: '/interview', label: 'Interview', Icon: Mic, exact: false },
+  { href: '/projects', label: 'Projects', Icon: Github, exact: false },
   { href: '/dsa', label: 'DSA Practice', Icon: BookOpen, exact: false },
   { href: '/dl', label: 'Digital Logic', Icon: Cpu, exact: false },
   { href: '/profile', label: 'Profile', Icon: User, exact: false },

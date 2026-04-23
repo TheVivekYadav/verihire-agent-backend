@@ -1,7 +1,9 @@
 import { Router, Request, Response } from 'express';
 import { requireAuth } from '../middleware/auth';
+import { requireAgentAuth } from '../middleware/auth';
 import { gitHubService } from '../services/github.service';
 import { vectorService } from '../services/vector.service';
+import { astService } from '../services/ast.service';
 
 const router = Router();
 
@@ -202,5 +204,99 @@ function buildInterviewFocus(
 
     return focus.slice(0, 5);
 }
+
+// ─── AST Project Analysis Routes ───────────────────────────────────────────
+
+/**
+ * POST /api/github/projects/analyze
+ * Trigger AST analysis for a GitHub repo. Returns projectId immediately; analysis runs in background.
+ * Body: { owner: string, repo: string, githubToken?: string }
+ */
+router.post('/projects/analyze', requireAuth, async (req: Request, res: Response) => {
+    const userId = req.auth?.userId;
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+    const { owner, repo, githubToken } = req.body as { owner?: string; repo?: string; githubToken?: string };
+    if (!owner || !repo) return res.status(400).json({ error: 'owner and repo are required' });
+
+    try {
+        const projectId = await astService.startAnalysis(userId, owner.trim(), repo.trim(), githubToken);
+        return res.json({ projectId, status: 'analyzing', message: 'Analysis started. Poll /api/github/projects/:id for status.' });
+    } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return res.status(500).json({ error: 'Failed to start analysis', message });
+    }
+});
+
+/**
+ * GET /api/github/projects
+ * List all analyzed projects for the current user (excludes heavy files array).
+ */
+router.get('/projects', requireAuth, async (req: Request, res: Response) => {
+    const userId = req.auth?.userId;
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+    try {
+        const projects = await astService.listProjects(userId);
+        return res.json({ projects });
+    } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return res.status(500).json({ error: 'Failed to list projects', message });
+    }
+});
+
+/**
+ * GET /api/github/projects/:projectId
+ * Full project detail including all parsed files.
+ */
+router.get('/projects/:projectId', requireAuth, async (req: Request, res: Response) => {
+    const userId = req.auth?.userId;
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+    try {
+        const project = await astService.getProject(userId, req.params.projectId);
+        if (!project) return res.status(404).json({ error: 'Project not found' });
+        return res.json({ project });
+    } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return res.status(500).json({ error: 'Failed to get project', message });
+    }
+});
+
+/**
+ * DELETE /api/github/projects/:projectId
+ */
+router.delete('/projects/:projectId', requireAuth, async (req: Request, res: Response) => {
+    const userId = req.auth?.userId;
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+    try {
+        const ok = await astService.deleteProject(userId, req.params.projectId);
+        if (!ok) return res.status(404).json({ error: 'Project not found' });
+        return res.json({ success: true });
+    } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return res.status(500).json({ error: 'Failed to delete project', message });
+    }
+});
+
+/**
+ * POST /api/github/projects/:projectId/context
+ * Agent webhook — returns compact AST context for a specific query.
+ * Requires agent secret auth.
+ * Body: { userId: string, query: string }
+ */
+router.post('/projects/:projectId/context', requireAgentAuth, async (req: Request, res: Response) => {
+    const { userId, query } = req.body as { userId?: string; query?: string };
+    if (!userId || !query) return res.status(400).json({ error: 'userId and query required' });
+
+    try {
+        const context = await astService.getAgentContext(userId, req.params.projectId, query);
+        return res.json({ context });
+    } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return res.status(500).json({ error: 'Failed to get project context', message });
+    }
+});
 
 export default router;
