@@ -211,4 +211,63 @@ router.post('/attempts/:attemptId/mark-understood', requireAuth, activityLogger,
     }
 });
 
+// ── Code Judge ───────────────────────────────────────────────────────────────
+
+/**
+ * POST /api/dsa/attempts/:attemptId/code-submit
+ * Submit real code to be executed against test cases via Judge0.
+ * Body: { language: string; code: string; runOnly?: boolean }
+ * runOnly=true runs only visible test cases (Run button), false runs all (Submit button).
+ * Only allowed after trial has expired.
+ */
+router.post('/attempts/:attemptId/code-submit', requireAuth, activityLogger, async (req, res) => {
+    try {
+        const userId = req.auth?.userId;
+        if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const { language, code, runOnly = false } = req.body as {
+            language?: string;
+            code?: string;
+            runOnly?: boolean;
+        };
+        if (!language || !code?.trim()) {
+            return res.status(400).json({ error: 'language and code are required' });
+        }
+
+        const result = await dsaService.submitCode(
+            userId,
+            req.params.attemptId,
+            language,
+            code.trim(),
+            runOnly
+        );
+        res.json(result);
+    } catch (err: unknown) {
+        const error = err as Error & { statusCode?: number };
+        const statusCode = error.statusCode ?? 500;
+        console.error('[DSA] Error submitting code:', error);
+        res.status(statusCode).json({ error: error.message || 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/dsa/attempts/:attemptId/code-submissions
+ * Get all past code submissions for an attempt.
+ */
+router.get('/attempts/:attemptId/code-submissions', requireAuth, async (req, res) => {
+    try {
+        const userId = req.auth?.userId;
+        if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const submissions = await dsaService.getCodeSubmissions(userId, req.params.attemptId);
+        res.json({ submissions });
+    } catch (err: unknown) {
+        const error = err as Error & { statusCode?: number };
+        const statusCode = error.statusCode ?? 500;
+        console.error('[DSA] Error fetching code submissions:', error);
+        res.status(statusCode).json({ error: error.message || 'Internal server error' });
+    }
+});
+
 export default router;
+

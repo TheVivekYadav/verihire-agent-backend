@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Clock, Lightbulb, Loader2, Lock, Send, Trophy } from 'lucide-react';
+import { ArrowLeft, Clock, Code2, Lightbulb, Loader2, Lock, Send, Trophy } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -394,6 +394,17 @@ export default function DsaWorkspacePage() {
                 </p>
                 <p className="text-muted-foreground mt-1 text-xs">{timeRemaining}</p>
               </div>
+            )}
+
+            {/* Start Coding CTA — only after trial expires */}
+            {trialExpired && !isBlocked && (
+              <Link
+                href={`/dsa/${problemId}/code`}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-5 py-3 text-sm font-bold text-emerald-300 transition-all hover:bg-emerald-500/20 hover:border-emerald-500/50 hover:shadow-lg hover:shadow-emerald-900/20"
+              >
+                <Code2 className="h-4 w-4" />
+                Start Coding Challenge →
+              </Link>
             )}
           </div>
 

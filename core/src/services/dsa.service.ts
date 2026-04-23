@@ -6,17 +6,35 @@
  * - Attempt lifecycle (start, submit, hint, view-solution, mark-understood)
  * - Conversation history
  * - Admin config management
+ * - Code judge integration (Judge0 CE)
  */
 
 import crypto from 'crypto';
+import fetch from 'node-fetch';
 import {
     DsaAdminConfig,
     DsaAttempt,
+    DsaCodeSubmission,
+    DsaCodeTestResult,
     DsaConversation,
     DsaProblem,
     mongoDBService,
 } from './mongodb.service';
 import { dsaAIService } from './dsaAI.service';
+
+// Judge0 language IDs
+const LANGUAGE_MAP: Record<string, number> = {
+    c:          50,
+    cpp:        54,
+    java:       62,
+    javascript: 63,
+    python:     71,
+};
+
+const JUDGE0_URL  = process.env.JUDGE0_URL  ?? 'http://judge0-server:2358';
+const JUDGE0_TOKEN = process.env.JUDGE0_AUTH_TOKEN ?? 'verihire-judge0-secret';
+
+
 
 function todayString(): string {
     return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
@@ -512,6 +530,142 @@ export class DsaService {
     async getConversationForAdmin(attemptId: string): Promise<DsaConversation | null> {
         return mongoDBService.getDsaConversationByAttemptId(attemptId);
     }
+
+    // ────────────────────────────────────────────
+    // Code Judge (Judge0 CE)
+    // ────────────────────────────────────────────
+
+    /**
+     * Submit real code against test cases via Judge0.
+     * runOnly=true → visible test cases only (Run button)
+     * runOnly=false → all test cases (Submit button, stores to DB)
+     */
+    async submitCode(
+        userId: string,
+        attemptId: string,
+        language: string,
+        code: string,
+        runOnly: boolean
+    ): Promise<{ submission?: DsaCodeSubmission; testResults: DsaCodeTestResult[]; verdict: string; passedCount: number; totalCount: number }> {
+        const attempt = await mongoDBService.getDsaAttemptById(attemptId);
+        if (!attempt || attempt.userId !== userId) {
+            throw Object.assign(new Error('Attempt not found'), { statusCode: 404 });
+        }
+        // Gate: coding only unlocks after trial expires
+        if (new Date() < attempt.trialEndsAt) {
+            throw Object.assign(
+                new Error('Coding phase unlocks after your trial period ends.'),
+                { statusCode: 403 }
+            );
+        }
+
+        const langId = LANGUAGE_MAP[language.toLowerCase()];
+        if (!langId) throw Object.assign(new Error(`Unsupported language: ${language}`), { statusCode: 400 });
+
+        const problem = await mongoDBService.getDsaProblemById(attempt.problemId);
+        if (!problem) throw Object.assign(new Error('Problem not found'), { statusCode: 404 });
+
+        const testCases = runOnly
+            ? (problem.testCases ?? []).filter(tc => !tc.isHidden)
+            : (problem.testCases ?? []);
+
+        if (testCases.length === 0) {
+            return { testResults: [], verdict: 'no_test_cases', passedCount: 0, totalCount: 0 };
+        }
+
+        // Build Judge0 batch submissions
+        const submissions = testCases.map(tc => ({
+            language_id: langId,
+            source_code: Buffer.from(code).toString('base64'),
+            stdin: Buffer.from(tc.input).toString('base64'),
+            expected_output: Buffer.from(tc.expectedOutput).toString('base64'),
+            cpu_time_limit: 10,
+            memory_limit: 256000,
+        }));
+
+        // POST batch to Judge0
+        const batchRes = await fetch(`${JUDGE0_URL}/submissions/batch?base64_encoded=true`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Auth-Token': JUDGE0_TOKEN },
+            body: JSON.stringify({ submissions }),
+        });
+        if (!batchRes.ok) throw new Error(`Judge0 batch error: ${batchRes.status}`);
+        const tokens = (await batchRes.json() as { token: string }[]).map(t => t.token);
+
+        // Poll for results (max 30 s)
+        let results: any[] = [];
+        for (let i = 0; i < 15; i++) {
+            await new Promise(r => setTimeout(r, 2000));
+            const pollRes = await fetch(
+                `${JUDGE0_URL}/submissions/batch?tokens=${tokens.join(',')}&base64_encoded=true&fields=status,stdout,stderr,time,memory,compile_output`,
+                { headers: { 'X-Auth-Token': JUDGE0_TOKEN } }
+            );
+            const pollData = await pollRes.json() as { submissions: any[] };
+            results = pollData.submissions;
+            const allDone = results.every((r: any) => r.status?.id >= 3);
+            if (allDone) break;
+        }
+
+        const testResults: DsaCodeTestResult[] = testCases.map((tc, idx) => {
+            const r = results[idx] ?? {};
+            const stdout = r.stdout ? Buffer.from(r.stdout, 'base64').toString().trim() : '';
+            const expected = tc.expectedOutput.trim();
+            const passed = stdout === expected && r.status?.id === 3; // 3 = Accepted
+            return {
+                testCaseId: tc.id,
+                input: tc.input,
+                expectedOutput: tc.expectedOutput,
+                actualOutput: stdout || (r.stderr ? Buffer.from(r.stderr, 'base64').toString().trim() : ''),
+                passed,
+                time: r.time ? Math.round(r.time * 1000) : undefined,
+                memory: r.memory,
+                isHidden: tc.isHidden,
+            };
+        });
+
+        const passedCount = testResults.filter(t => t.passed).length;
+        const totalCount  = testResults.length;
+
+        // Determine verdict
+        let verdict = passedCount === totalCount ? 'accepted' : 'wrong_answer';
+        const hasRte = results.some((r: any) => r.status?.id === 6);
+        const hasTle = results.some((r: any) => r.status?.id === 5);
+        const hasCe  = results.some((r: any) => r.status?.id === 4);
+        if (hasCe)       verdict = 'compile_error';
+        else if (hasRte) verdict = 'runtime_error';
+        else if (hasTle) verdict = 'time_limit';
+
+        // Only persist on full Submit (not Run)
+        let submission: DsaCodeSubmission | undefined;
+        if (!runOnly) {
+            submission = {
+                id:          crypto.randomUUID(),
+                attemptId,
+                userId,
+                problemId:   attempt.problemId,
+                language,
+                languageId:  langId,
+                code,
+                testResults,
+                passedCount,
+                totalCount,
+                verdict,
+                submittedAt: new Date(),
+            };
+            await mongoDBService.saveCodeSubmission(submission);
+        }
+
+        return { submission, testResults, verdict, passedCount, totalCount };
+    }
+
+    async getCodeSubmissions(userId: string, attemptId: string): Promise<DsaCodeSubmission[]> {
+        const attempt = await mongoDBService.getDsaAttemptById(attemptId);
+        if (!attempt || attempt.userId !== userId) {
+            throw Object.assign(new Error('Attempt not found'), { statusCode: 404 });
+        }
+        return mongoDBService.getCodeSubmissions(attemptId);
+    }
 }
 
 export const dsaService = new DsaService();
+

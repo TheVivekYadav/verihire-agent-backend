@@ -144,6 +144,13 @@ export type ActivityEventType =
 
 // ── DSA Interfaces ─────────────────────────────────────────────────────────────
 
+export interface DsaTestCase {
+    id: string;
+    input: string;
+    expectedOutput: string;
+    isHidden: boolean; // Hidden cases run on Submit only, not Run
+}
+
 export interface DsaProblem {
     id: string;
     title: string;
@@ -153,6 +160,10 @@ export interface DsaProblem {
     tags: string[];
     solution: string;
     solutionExplanation: string;
+    /** Starter code per language (optional) */
+    starterCode?: Record<string, string>;
+    /** Test cases — visible + hidden */
+    testCases: DsaTestCase[];
     createdBy: string;
     createdAt: Date;
     updatedAt: Date;
@@ -192,6 +203,33 @@ export interface DsaConversation {
     submissions: DsaSubmission[];
     createdAt: Date;
     updatedAt: Date;
+}
+
+export interface DsaCodeTestResult {
+    testCaseId: string;
+    input: string;
+    expectedOutput: string;
+    actualOutput: string;
+    passed: boolean;
+    time?: number;   // ms
+    memory?: number; // KB
+    isHidden: boolean;
+}
+
+export interface DsaCodeSubmission {
+    id: string;
+    attemptId: string;
+    userId: string;
+    problemId: string;
+    language: string;  // 'python' | 'javascript' | 'java' | 'c' | 'cpp'
+    languageId: number; // Judge0 language ID
+    code: string;
+    testResults: DsaCodeTestResult[];
+    passedCount: number;
+    totalCount: number;
+    /** 'accepted' | 'wrong_answer' | 'runtime_error' | 'time_limit' | 'compile_error' */
+    verdict: string;
+    submittedAt: Date;
 }
 
 export interface DsaAdminConfig {
@@ -853,8 +891,51 @@ export class MongoDBService {
     }
 
     // ────────────────────────────────────────────
+    // DSA Code Submissions
+    // ────────────────────────────────────────────
+
+    async saveCodeSubmission(submission: DsaCodeSubmission): Promise<string> {
+        if (this.db) {
+            await this.db.collection<DsaCodeSubmission>('dsa_code_submissions').insertOne(submission);
+        }
+        return submission.id;
+    }
+
+    async getCodeSubmissions(attemptId: string): Promise<DsaCodeSubmission[]> {
+        if (!this.db) return [];
+        return this.db
+            .collection<DsaCodeSubmission>('dsa_code_submissions')
+            .find({ attemptId })
+            .sort({ submittedAt: -1 })
+            .toArray();
+    }
+
+    async getCodeSubmissionStats(problemId: string): Promise<{
+        total: number;
+        accepted: number;
+        languageCounts: Record<string, number>;
+        avgPassRate: number;
+    }> {
+        if (!this.db) return { total: 0, accepted: 0, languageCounts: {}, avgPassRate: 0 };
+        const submissions = await this.db
+            .collection<DsaCodeSubmission>('dsa_code_submissions')
+            .find({ problemId })
+            .toArray();
+        const total = submissions.length;
+        const accepted = submissions.filter(s => s.verdict === 'accepted').length;
+        const languageCounts: Record<string, number> = {};
+        let totalPassRate = 0;
+        for (const s of submissions) {
+            languageCounts[s.language] = (languageCounts[s.language] ?? 0) + 1;
+            totalPassRate += s.totalCount > 0 ? s.passedCount / s.totalCount : 0;
+        }
+        return { total, accepted, languageCounts, avgPassRate: total > 0 ? totalPassRate / total : 0 };
+    }
+
+    // ────────────────────────────────────────────
     // Dashboard Analytics
     // ────────────────────────────────────────────
+
 
     async getScoreTrend(userId: string, limit = 20): Promise<{ date: string; score: number; topic: string }[]> {
         if (!this.db) return [];

@@ -1257,7 +1257,7 @@ router.get('/dsa/problems', async (req, res) => {
 /**
  * POST /api/admin/dsa/problems
  * Create a new DSA problem.
- * Body: { title, description, difficulty, category, tags, solution, solutionExplanation }
+ * Body: { title, description, difficulty, category, tags, solution, solutionExplanation, testCases?, starterCode? }
  */
 router.post('/dsa/problems', activityLogger, async (req, res) => {
     try {
@@ -1265,21 +1265,14 @@ router.post('/dsa/problems', activityLogger, async (req, res) => {
         if (!adminId) return res.status(401).json({ error: 'Unauthorized' });
 
         const {
-            title,
-            description,
-            difficulty,
-            category,
-            tags,
-            solution,
-            solutionExplanation,
+            title, description, difficulty, category, tags,
+            solution, solutionExplanation, testCases, starterCode,
         } = req.body as {
-            title?: string;
-            description?: string;
-            difficulty?: string;
-            category?: string;
-            tags?: string[];
-            solution?: string;
+            title?: string; description?: string; difficulty?: string;
+            category?: string; tags?: string[]; solution?: string;
             solutionExplanation?: string;
+            testCases?: import('../services/mongodb.service').DsaTestCase[];
+            starterCode?: Record<string, string>;
         };
 
         if (!title || !description || !difficulty || !category || !solution) {
@@ -1292,13 +1285,14 @@ router.post('/dsa/problems', activityLogger, async (req, res) => {
         }
 
         const problem = await dsaService.createProblem(adminId, {
-            title,
-            description,
+            title, description,
             difficulty: difficulty as 'easy' | 'medium' | 'hard',
             category,
             tags: Array.isArray(tags) ? tags : [],
             solution,
             solutionExplanation: solutionExplanation ?? '',
+            testCases: Array.isArray(testCases) ? testCases : [],
+            starterCode: starterCode ?? {},
         });
         res.status(201).json({ problem });
     } catch (error) {
@@ -1313,15 +1307,13 @@ router.post('/dsa/problems', activityLogger, async (req, res) => {
  */
 router.put('/dsa/problems/:id', activityLogger, async (req, res) => {
     try {
-        const { title, description, difficulty, category, tags, solution, solutionExplanation } =
+        const { title, description, difficulty, category, tags, solution, solutionExplanation, testCases, starterCode } =
             req.body as {
-                title?: string;
-                description?: string;
-                difficulty?: string;
-                category?: string;
-                tags?: string[];
-                solution?: string;
+                title?: string; description?: string; difficulty?: string;
+                category?: string; tags?: string[]; solution?: string;
                 solutionExplanation?: string;
+                testCases?: import('../services/mongodb.service').DsaTestCase[];
+                starterCode?: Record<string, string>;
             };
 
         if (difficulty && !['easy', 'medium', 'hard'].includes(difficulty)) {
@@ -1336,6 +1328,8 @@ router.put('/dsa/problems/:id', activityLogger, async (req, res) => {
             ...(Array.isArray(tags) && { tags }),
             ...(solution !== undefined && { solution }),
             ...(solutionExplanation !== undefined && { solutionExplanation }),
+            ...(Array.isArray(testCases) && { testCases }),
+            ...(starterCode !== undefined && { starterCode }),
         });
 
         if (!updated) return res.status(404).json({ error: 'Problem not found' });
@@ -1345,6 +1339,50 @@ router.put('/dsa/problems/:id', activityLogger, async (req, res) => {
         res.status(500).json({ error: 'Internal server error' });
     }
 });
+
+/**
+ * POST /api/admin/dsa/generate-test-cases
+ * Use OpenAI to auto-generate test cases for a DSA problem.
+ * Body: { description: string; solution: string }
+ */
+router.post('/dsa/generate-test-cases', async (req, res) => {
+    try {
+        const { description, solution } = req.body as { description?: string; solution?: string };
+        if (!description || !solution) {
+            return res.status(400).json({ error: 'description and solution are required' });
+        }
+        const config = await dsaService.getAdminConfig();
+        const { default: OpenAI } = await import('openai');
+        const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+        const completion = await openai.chat.completions.create({
+            model: config.aiModel ?? 'gpt-4o-mini',
+            response_format: { type: 'json_object' },
+            messages: [
+                {
+                    role: 'system',
+                    content: 'You are an expert software engineer. Generate test cases for a DSA coding problem. Return JSON: { "testCases": [ { "input": "...", "expectedOutput": "...", "isHidden": false } ] }. Generate 3 visible and 3 hidden test cases. Input and expectedOutput are plain strings that will be passed via stdin/stdout.',
+                },
+                {
+                    role: 'user',
+                    content: `Problem Description:\n${description}\n\nReference Solution (use this to determine correct outputs):\n${solution}`,
+                },
+            ],
+        });
+        const text = completion.choices[0]?.message?.content ?? '{}';
+        const parsed = JSON.parse(text) as { testCases?: { input: string; expectedOutput: string; isHidden?: boolean }[] };
+        const testCases = (parsed.testCases ?? []).map((tc, i) => ({
+            id: `ai_tc_${Date.now()}_${i}`,
+            input: tc.input ?? '',
+            expectedOutput: tc.expectedOutput ?? '',
+            isHidden: tc.isHidden ?? false,
+        }));
+        res.json({ testCases });
+    } catch (error) {
+        console.error('[Admin DSA] Error generating test cases:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 
 /**
  * DELETE /api/admin/dsa/problems/:id
