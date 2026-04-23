@@ -4,6 +4,7 @@ import { ArrowLeft, Clock, Code2, Lightbulb, Loader2, Lock, Send, Trophy } from 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useUser } from '@clerk/nextjs';
 
 interface DsaProblem {
   id: string;
@@ -61,6 +62,8 @@ function msToReadable(ms: number): string {
 export default function DsaWorkspacePage() {
   const params = useParams();
   const problemId = params?.problemId as string;
+  const { user } = useUser();
+  const isAdmin = user?.publicMetadata?.role === 'admin';
 
   const [problem, setProblem] = useState<DsaProblem | null>(null);
   const [attempt, setAttempt] = useState<DsaAttempt | null>(null);
@@ -140,6 +143,7 @@ export default function DsaWorkspacePage() {
   }, [conversation]);
 
   const trialExpired = attempt ? Date.now() >= new Date(attempt.trialEndsAt).getTime() : false;
+  const canStartCoding = trialExpired || isAdmin;
   const hintsUsedToday =
     attempt?.lastHintDate === new Date().toISOString().slice(0, 10)
       ? (attempt?.hintsUsedToday ?? 0)
@@ -264,7 +268,7 @@ export default function DsaWorkspacePage() {
             </div>
           </div>
           {/* Trial countdown */}
-          {attempt && !trialExpired && !isBlocked && (
+          {attempt && !canStartCoding && !isBlocked && (
             <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
               <Clock className="h-4 w-4" />
               {timeRemaining}
@@ -327,7 +331,7 @@ export default function DsaWorkspacePage() {
             </div>
 
             {/* Solution panel */}
-            {trialExpired && !isBlocked && (
+            {canStartCoding && !isBlocked && (
               <div className="border-border bg-card rounded-xl border p-6 shadow-sm">
                 <h2 className="text-foreground mb-3 flex items-center gap-2 text-base font-semibold">
                   <Trophy className="h-4 w-4 text-amber-500" />
@@ -386,7 +390,7 @@ export default function DsaWorkspacePage() {
               </div>
             )}
 
-            {!trialExpired && !isBlocked && (
+            {!canStartCoding && !isBlocked && (
               <div className="border-border bg-card rounded-xl border border-dashed p-6 text-center">
                 <Lock className="text-muted-foreground mx-auto mb-2 h-6 w-6" />
                 <p className="text-muted-foreground text-sm">
@@ -397,7 +401,7 @@ export default function DsaWorkspacePage() {
             )}
 
             {/* Start Coding CTA — only after trial expires */}
-            {trialExpired && !isBlocked && (
+            {canStartCoding && !isBlocked && (
               <Link
                 href={`/dsa/${problemId}/code`}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-5 py-3 text-sm font-bold text-emerald-300 transition-all hover:bg-emerald-500/20 hover:border-emerald-500/50 hover:shadow-lg hover:shadow-emerald-900/20"

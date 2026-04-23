@@ -87,7 +87,7 @@ export function CanvasGateNode({
       {/* Input ports (left side) */}
       {Array.from({ length: inPorts }).map((_, i) => {
         const py = inPorts === 1 ? GATE_H / 2 : (GATE_H / (inPorts + 1)) * (i + 1);
-        const isConnecting = connectingFrom && connectingFrom.id !== gateId;
+        const isConnecting = connectingFrom && connectingFrom.id !== gate.id;
         return (
           <g key={i} className="group/port">
             {/* Invisible larger hit area */}
@@ -119,7 +119,7 @@ export function CanvasGateNode({
         const py = outPorts === 1 ? GATE_H / 2 : (GATE_H / (outPorts + 1)) * (i + 1);
         const sig = multiSignals?.[i] ?? 0;
         const portActive = sig === 1;
-        const isFromThis = connectingFrom?.id === gateId && connectingFrom?.port === i;
+        const isFromThis = connectingFrom?.id === gate.id && connectingFrom?.port === i;
 
         return (
           <g key={i} className="group/port">

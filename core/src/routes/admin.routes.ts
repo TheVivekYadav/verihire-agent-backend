@@ -1400,6 +1400,38 @@ router.delete('/dsa/problems/:id', activityLogger, async (req, res) => {
 });
 
 /**
+ * POST /api/admin/dsa/attempts/:id/unlock
+ * Manually unlock the coding phase for an attempt (bypass the trial timer).
+ */
+router.post('/dsa/attempts/:id/unlock', activityLogger, async (req, res) => {
+    try {
+        const adminId = req.user?.id;
+        if (!adminId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const { mongoDBService } = await import('../services/mongodb.service');
+        const db = mongoDBService.db;
+        if (!db) {
+            return res.status(500).json({ error: 'Database not initialized' });
+        }
+
+        const attemptId = req.params.id;
+        const result = await db.collection('dsa_attempts').updateOne(
+            { id: attemptId },
+            { $set: { trialEndsAt: new Date(Date.now() - 1000) } }
+        );
+
+        if (result.matchedCount === 0) {
+            return res.status(404).json({ error: 'Attempt not found' });
+        }
+
+        res.json({ success: true });
+    } catch (error) {
+        console.error('[Admin DSA] Error unlocking attempt:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
  * GET /api/admin/dsa/attempts
  * List all user attempts, paginated.
  * Query params: page?, limit?, userId?, problemId?, status?
