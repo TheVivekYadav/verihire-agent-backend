@@ -1,10 +1,17 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 
+/**
+ * Routes that require authentication.
+ * '/' (landing page) is intentionally NOT listed here so guests can view it.
+ * /sign-in and /sign-up are also not listed — Clerk handles them natively.
+ */
 const isProtectedRoute = createRouteMatcher([
-  '/',
   '/interview(.*)',
   '/profile(.*)',
   '/dashboard(.*)',
+  '/history(.*)',
+  '/projects(.*)',
+  '/dsa(.*)',
   '/dl(.*)',
   '/api/token(.*)',
   '/api/connection-details',
@@ -12,6 +19,8 @@ const isProtectedRoute = createRouteMatcher([
   '/api/resume(.*)',
   '/api/github(.*)',
   '/api/dl(.*)',
+  '/api/interview(.*)',
+  '/api/billing(.*)',
 ]);
 
 export default clerkMiddleware(async (auth, req) => {
