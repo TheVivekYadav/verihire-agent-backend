@@ -1,7 +1,8 @@
 'use client';
-import { Mic, BarChart3, BookOpen, Users, FileText } from 'lucide-react';
+import { Mic, BarChart3, BookOpen, Users } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CircularRing } from './ui/circular-ring';
+import { LiveRoomsSection } from './live-rooms-section';
 
 interface DashboardStats {
   totalInterviews: number;
@@ -14,7 +15,7 @@ interface InterviewType {
   id: string; name: string; description: string;
   category: 'core' | 'dev' | 'custom'; subtopics: string[]; agentConfigId?: string;
 }
-interface PublicRoom { name: string; numParticipants: number; creationTime: string; }
+interface PublicRoom { name: string; numParticipants: number; creationTime: string; topic?: string; }
 
 const CATEGORY_STYLE: Record<string, string> = {
   core: 'border-violet-500/30 from-violet-500/5',
@@ -44,7 +45,6 @@ export function OverviewPanel({
     <div className="space-y-8">
       {/* ── Row 1: Recent interviews + Proficiency ─── */}
       <div className="grid gap-6 md:grid-cols-2">
-        {/* Recent interviews */}
         <div className="border-border bg-card rounded-2xl border p-5 shadow-sm">
           <h2 className="text-foreground mb-4 flex items-center gap-2 font-semibold">
             <Mic className="h-4 w-4 text-violet-500" /> Recent Sessions
@@ -68,7 +68,6 @@ export function OverviewPanel({
           )}
         </div>
 
-        {/* Domain proficiency — circular rings */}
         <div className="border-border bg-card rounded-2xl border p-5 shadow-sm">
           <h2 className="text-foreground mb-4 flex items-center gap-2 font-semibold">
             <BarChart3 className="h-4 w-4 text-blue-500" /> Domain Proficiency
@@ -123,7 +122,6 @@ export function OverviewPanel({
                 </div>
               );
             })}
-            {/* General fallback */}
             <div className="rounded-2xl border border-dashed border-border bg-card p-5 flex flex-col items-center justify-center text-center gap-3">
               <div className="bg-muted rounded-full p-3"><Mic className="h-5 w-5 text-muted-foreground"/></div>
               <div>
@@ -144,7 +142,7 @@ export function OverviewPanel({
         )}
       </div>
 
-      {/* ── Row 3: DSA + Public Rooms ─── */}
+      {/* ── Row 3: DSA + Live Rooms ─── */}
       <div className="grid gap-6 md:grid-cols-2">
         <div className="border-border bg-card rounded-2xl border p-5 shadow-sm">
           <h2 className="text-foreground mb-2 flex items-center gap-2 font-semibold"><BookOpen className="h-4 w-4 text-violet-500"/>DSA Practice</h2>
@@ -154,25 +152,18 @@ export function OverviewPanel({
           </a>
         </div>
 
+        {/* ── Live Rooms — the sellable feature */}
         <div className="border-border bg-card rounded-2xl border p-5 shadow-sm">
-          <h2 className="text-foreground mb-3 flex items-center gap-2 font-semibold"><Users className="h-4 w-4 text-primary"/>Public Rooms</h2>
-          {loadingPublicRooms ? (
-            <div className="space-y-2">{[0,1].map(i=><Skeleton key={i} className="h-10 w-full rounded-lg"/>)}</div>
-          ) : publicRooms.length > 0 ? (
-            <ul className="space-y-2">
-              {publicRooms.slice(0,3).map(room=>(
-                <li key={room.name} className="flex items-center justify-between rounded-xl bg-muted/40 px-3 py-2">
-                  <div>
-                    <p className="text-foreground text-sm font-medium truncate max-w-[140px]">{room.name}</p>
-                    <p className="text-muted-foreground text-xs">{room.numParticipants} live</p>
-                  </div>
-                  <button onClick={()=>onStartInterview(`/interview?room=${encodeURIComponent(room.name)}`,room.name)} className="bg-primary text-primary-foreground rounded-lg px-3 py-1.5 text-xs font-semibold hover:opacity-90">Join</button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground text-sm py-4 text-center">No live rooms right now.</p>
-          )}
+          <h2 className="text-foreground mb-4 flex items-center gap-2 font-semibold">
+            <Users className="h-4 w-4 text-primary"/>
+            Live Interview Rooms
+            {publicRooms.length > 0 && (
+              <span className="ml-auto flex h-5 items-center rounded-full bg-emerald-500/15 border border-emerald-500/25 px-2 text-[10px] font-bold text-emerald-500">
+                {publicRooms.length} LIVE
+              </span>
+            )}
+          </h2>
+          <LiveRoomsSection rooms={publicRooms} loading={loadingPublicRooms} />
         </div>
       </div>
     </div>

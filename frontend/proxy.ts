@@ -21,7 +21,9 @@ const isProtectedRoute = createRouteMatcher([
   '/api/dl(.*)',
   '/api/interview(.*)',
   '/api/billing(.*)',
+  // NOTE: /join/* and /api/rooms/*/info are intentionally NOT listed — public for candidates
 ]);
+
 
 export default clerkMiddleware(async (auth, req) => {
   if (isProtectedRoute(req)) await auth.protect();
