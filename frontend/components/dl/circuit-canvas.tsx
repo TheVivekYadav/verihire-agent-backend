@@ -43,6 +43,11 @@ export function CircuitCanvas({
     onSignalsChange(sigs);
   }, [onSignalsChange]);
 
+  /* ── auto-recompute when anything changes ── */
+  useEffect(() => {
+    recompute(gates, wires, inputValues);
+  }, [gates, wires, inputValues, recompute]);
+
   /* ── SVG coordinate helper ── */
   const svgCoords = (e: React.MouseEvent | MouseEvent) => {
     const rect = svgRef.current?.getBoundingClientRect();

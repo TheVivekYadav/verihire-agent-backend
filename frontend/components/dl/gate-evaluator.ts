@@ -47,6 +47,7 @@ export function evaluateCanvas(
   const signals: Record<string, number> = { ...inputValues };
   const sorted = topoSort(gates, inputIds);
   for (const g of sorted) {
+    if (g.type === 'INPUT' && inputIds.has(g.id)) continue;
     const vals = g.inputs.map(inp => signals[inp] ?? 0);
     signals[g.id] = evalGate(g.type, vals);
   }
