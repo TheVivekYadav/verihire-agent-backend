@@ -208,7 +208,9 @@ export function evaluateWithInputs(
         boolInputs
     );
     const allSignals: Record<string, 0 | 1> = {};
-    result.allSignals.forEach((v, k) => { allSignals[k] = v ? 1 : 0; });
+    for (const [k, v] of result.allSignals) {
+        allSignals[k] = v ? 1 : 0;
+    }
     return { outputs: result.outputs, allSignals };
 }
 

@@ -1455,7 +1455,7 @@ router.put('/dl/config', async (req, res) => {
 
         if (
             maxHintsPerSession !== undefined &&
-            (typeof maxHintsPerSession !== 'number' || maxHintsPerSession < 0)
+            (typeof maxHintsPerSession !== 'number' || !Number.isInteger(maxHintsPerSession) || maxHintsPerSession < 0)
         ) {
             return res.status(400).json({ error: 'maxHintsPerSession must be a non-negative integer' });
         }

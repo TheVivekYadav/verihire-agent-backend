@@ -61,7 +61,7 @@ export class DlService {
         const now = new Date();
 
         // Generate (or validate) the truth table from the component topology
-        let truthTable = data.circuitType === 'combinational'
+        const truthTable = data.circuitType === 'combinational'
             ? dlSimulatorService.generateTruthTable(data.components, data.inputSignals, data.outputSignals)
             : []; // sequential circuits require externally supplied truth tables
 
