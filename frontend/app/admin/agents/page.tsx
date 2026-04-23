@@ -6,15 +6,18 @@ import {
   Check,
   ChevronDown,
   Hash,
+  Info,
   Loader2,
   Pencil,
   Plus,
   Settings,
+  Sparkles,
   ToggleLeft,
   ToggleRight,
   Trash2,
   X,
 } from 'lucide-react';
+import { INTERVIEW_TEMPLATES, TEMPLATE_COLOR_MAP } from '@/lib/interview-templates';
 import { useCallback, useEffect, useState } from 'react';
 
 interface VoiceAgent {
@@ -499,6 +502,15 @@ export default function AgentsPage() {
 
   function renderAgentForm() {
     const isEdit = Boolean(editingAgent);
+
+    // Webhook picker: friendly label → actual URL
+    const WEBHOOK_OPTIONS = [
+      { label: 'Interview Context  (loads candidate profile + KB)', value: `${process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://core:8000'}/api/webhooks/context/interview` },
+      { label: 'Profile Context  (loads profile-building data)', value: `${process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://core:8000'}/api/webhooks/context/profile` },
+      { label: 'None  (no pre-session context)', value: '' },
+    ];
+    const webhookOption = WEBHOOK_OPTIONS.find(o => o.value === formData.onEnterWebhook) ?? WEBHOOK_OPTIONS[2];
+
     return (
       <div className="flex h-full flex-col">
         {/* Form header */}
@@ -518,162 +530,147 @@ export default function AgentsPage() {
 
         {/* Scrollable form */}
         <div className="flex-1 overflow-y-auto p-6">
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <form onSubmit={handleSubmit} className="space-y-6">
+
+            {/* ── Domain Template Quick-fill ───────────────────────────────── */}
+            {!isEdit && (
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+                <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+                  <Sparkles className="h-3.5 w-3.5" /> Quick-fill from a domain template
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {INTERVIEW_TEMPLATES.map((t) => {
+                    const c = TEMPLATE_COLOR_MAP[t.color];
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setFormData({
+                          ...formData,
+                          name: formData.name || `${t.label} Interviewer`,
+                          description: formData.description || t.description,
+                          customInstructions: t.agentInstructions,
+                          agentType: 'interview',
+                          onEnterWebhook: `${process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://core:8000'}/api/webhooks/context/interview`,
+                        })}
+                        title={t.description}
+                        className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition-all hover:scale-[1.02] ${c.border} ${c.bg} ${c.text}`}
+                      >
+                        <span className="text-base leading-none">{t.emoji}</span>
+                        <span className="truncate">{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <Info className="h-3 w-3" />
+                  Clicking a template pre-fills the instructions. You can edit them freely.
+                </p>
+              </div>
+            )}
+
+            {/* ── Identity ─────────────────────────────────────────────────── */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <FieldLabel required>Agent Name</FieldLabel>
                 <TextInput
                   value={formData.name}
                   onChange={(v) => setFormData({ ...formData, name: v })}
-                  placeholder="e.g., Senior Java Interviewer"
+                  placeholder="e.g., Cybersecurity Interviewer"
                 />
               </div>
-
               <div>
                 <FieldLabel required>Agent Type</FieldLabel>
                 <SelectInput
                   value={formData.agentType}
-                  onChange={(v) =>
-                    setFormData({ ...formData, agentType: v as 'interview' | 'profile' })
-                  }
+                  onChange={(v) => setFormData({ ...formData, agentType: v as 'interview' | 'profile' })}
                   options={[
-                    { value: 'interview', label: 'Interview' },
-                    { value: 'profile', label: 'Profile Building' },
+                    { value: 'interview', label: '🎤 Interview' },
+                    { value: 'profile', label: '👤 Profile Building' },
                   ]}
                 />
               </div>
-
               <div className="sm:col-span-2">
                 <FieldLabel>Description</FieldLabel>
                 <TextInput
                   value={formData.description}
                   onChange={(v) => setFormData({ ...formData, description: v })}
-                  placeholder="Brief description of this agent's purpose"
-                />
-              </div>
-
-              <div>
-                <FieldLabel>LLM Model</FieldLabel>
-                <SelectInput
-                  value={formData.llmModel}
-                  onChange={(v) => setFormData({ ...formData, llmModel: v })}
-                  options={[
-                    { value: 'gpt-4o-mini', label: 'gpt-4o-mini' },
-                    { value: 'gpt-4o', label: 'gpt-4o' },
-                    { value: 'gpt-4.1', label: 'gpt-4.1' },
-                    { value: 'gpt-4.1-mini', label: 'gpt-4.1-mini' },
-                    { value: 'gpt-4.1-nano', label: 'gpt-4.1-nano' },
-                  ]}
-                />
-              </div>
-
-              <div>
-                <FieldLabel>STT Model</FieldLabel>
-                <SelectInput
-                  value={formData.sttModel}
-                  onChange={(v) => setFormData({ ...formData, sttModel: v })}
-                  options={[
-                    { value: 'nova-3', label: 'nova-3' },
-                    { value: 'nova-2', label: 'nova-2' },
-                    { value: 'enhanced', label: 'enhanced' },
-                    { value: 'base', label: 'base' },
-                  ]}
-                />
-              </div>
-
-              <div>
-                <FieldLabel>TTS Voice</FieldLabel>
-                <SelectInput
-                  value={formData.ttsVoice}
-                  onChange={(v) => setFormData({ ...formData, ttsVoice: v })}
-                  options={[
-                    'alloy',
-                    'ash',
-                    'ballad',
-                    'coral',
-                    'echo',
-                    'fable',
-                    'nova',
-                    'onyx',
-                    'sage',
-                    'shimmer',
-                    'verse',
-                  ].map((v) => ({ value: v, label: v }))}
+                  placeholder="e.g. Conducts cybersecurity interviews, OWASP focused"
                 />
               </div>
             </div>
 
+            {/* ── Interview Context (replaces raw webhook URL) ──────────────── */}
             <div>
-              <FieldLabel>Custom Instructions</FieldLabel>
-              <p className="text-muted-foreground mb-1 text-xs">
-                Override the default topic-based instructions. Leave empty to use built-in
-                behaviour.
+              <FieldLabel>Session Context</FieldLabel>
+              <p className="text-muted-foreground mb-2 text-xs">
+                What information should the AI load before speaking to the candidate?
+              </p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {WEBHOOK_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setFormData({ ...formData, onEnterWebhook: opt.value })}
+                    className={`rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition-all ${
+                      webhookOption.value === opt.value
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* ── Agent Instructions ────────────────────────────────────────── */}
+            <div>
+              <FieldLabel>AI Instructions</FieldLabel>
+              <p className="text-muted-foreground mb-1.5 text-xs">
+                Tell the AI how to conduct the interview. Use a template above or write your own.
               </p>
               <textarea
                 value={formData.customInstructions}
-                onChange={(e) =>
-                  setFormData({ ...formData, customInstructions: e.target.value })
-                }
-                placeholder="e.g. You are a senior system design interviewer at Google…"
-                rows={6}
+                onChange={(e) => setFormData({ ...formData, customInstructions: e.target.value })}
+                placeholder="e.g. You are a senior cybersecurity interviewer. Start by asking about the OWASP Top 10…"
+                rows={7}
                 className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 w-full resize-y rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
               />
             </div>
 
-            <div>
-              <FieldLabel>On-Enter Webhook URL</FieldLabel>
-              <p className="text-muted-foreground mb-1 text-xs">
-                Called when the agent joins a session. The response is appended to the system prompt
-                so the agent knows the user's context before speaking. Leave empty to skip.
-              </p>
-              <TextInput
-                value={formData.onEnterWebhook}
-                onChange={(v) => setFormData({ ...formData, onEnterWebhook: v })}
-                placeholder="e.g. http://core:8000/api/webhooks/context/interview"
-              />
-              <p className="text-muted-foreground mt-1 text-xs">
-                Built-in options:{' '}
-                <code className="bg-muted rounded px-1 text-[11px]">…/webhooks/context/interview</code>{' '}or{' '}
-                <code className="bg-muted rounded px-1 text-[11px]">…/webhooks/context/profile</code>
-              </p>
-            </div>
-
+            {/* ── Tools ────────────────────────────────────────────────────── */}
             <div>
               <FieldLabel>Attached Tools</FieldLabel>
               <p className="text-muted-foreground mb-2 text-xs">
-                Select tools from the shared Tools library that this agent can call.
+                Select tools this agent can call (e.g. scoring, KB search).
               </p>
               {availableTools.length === 0 ? (
-                <p className="text-muted-foreground text-xs">
-                  No tools found. Create tools first in Admin → Tools.
+                <p className="text-muted-foreground rounded-lg border border-dashed border-border bg-card px-3 py-4 text-center text-xs">
+                  No tools yet — create them in Admin → Tools.
                 </p>
               ) : (
-                <div className="border-border bg-card max-h-56 space-y-2 overflow-y-auto rounded-lg border p-3">
+                <div className="border-border bg-card max-h-48 space-y-1.5 overflow-y-auto rounded-xl border p-3">
                   {availableTools.map((tool) => {
                     const checked = formData.selectedToolNames.includes(tool.name);
                     return (
-                      <label
-                        key={tool.id}
-                        className="hover:bg-accent/60 flex cursor-pointer items-start gap-2 rounded-md p-2"
-                      >
+                      <label key={tool.id} className="hover:bg-accent/60 flex cursor-pointer items-start gap-2.5 rounded-lg px-2 py-1.5">
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={(e) => {
                             const next = e.target.checked
                               ? [...formData.selectedToolNames, tool.name]
-                              : formData.selectedToolNames.filter((name) => name !== tool.name);
+                              : formData.selectedToolNames.filter((n) => n !== tool.name);
                             setFormData({ ...formData, selectedToolNames: next });
                           }}
                           className="mt-0.5"
                         />
                         <span className="min-w-0">
-                          <span className="text-foreground block text-sm font-medium">
+                          <span className="text-foreground flex items-center gap-1.5 text-sm font-medium">
                             {tool.name}
                             {tool.isBuiltIn && (
-                              <span className="ml-2 rounded bg-blue-500/20 px-1.5 py-0.5 text-[10px] text-blue-300">
-                                built-in
-                              </span>
+                              <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[10px] text-blue-300">built-in</span>
                             )}
                           </span>
                           <span className="text-muted-foreground block text-xs">{tool.description}</span>
@@ -685,6 +682,52 @@ export default function AgentsPage() {
               )}
             </div>
 
+            {/* ── Advanced: model settings ──────────────────────────────────── */}
+            <details className="group rounded-xl border border-border">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors">
+                <span className="flex items-center gap-2"><Settings className="h-3.5 w-3.5" /> Advanced — Model Settings</span>
+                <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="grid grid-cols-1 gap-4 border-t border-border px-4 py-4 sm:grid-cols-3">
+                <div>
+                  <FieldLabel>LLM Model</FieldLabel>
+                  <SelectInput
+                    value={formData.llmModel}
+                    onChange={(v) => setFormData({ ...formData, llmModel: v })}
+                    options={[
+                      { value: 'gpt-4o-mini', label: 'GPT-4o mini  (fast, cheap)' },
+                      { value: 'gpt-4o', label: 'GPT-4o  (smartest)' },
+                      { value: 'gpt-4.1', label: 'GPT-4.1' },
+                      { value: 'gpt-4.1-mini', label: 'GPT-4.1 mini' },
+                      { value: 'gpt-4.1-nano', label: 'GPT-4.1 nano  (fastest)' },
+                    ]}
+                  />
+                </div>
+                <div>
+                  <FieldLabel>STT Model</FieldLabel>
+                  <SelectInput
+                    value={formData.sttModel}
+                    onChange={(v) => setFormData({ ...formData, sttModel: v })}
+                    options={[
+                      { value: 'nova-3', label: 'Nova 3  (best accuracy)' },
+                      { value: 'nova-2', label: 'Nova 2' },
+                      { value: 'enhanced', label: 'Enhanced' },
+                      { value: 'base', label: 'Base  (fastest)' },
+                    ]}
+                  />
+                </div>
+                <div>
+                  <FieldLabel>TTS Voice</FieldLabel>
+                  <SelectInput
+                    value={formData.ttsVoice}
+                    onChange={(v) => setFormData({ ...formData, ttsVoice: v })}
+                    options={['alloy','ash','ballad','coral','echo','fable','nova','onyx','sage','shimmer','verse'].map((v) => ({ value: v, label: v }))}
+                  />
+                </div>
+              </div>
+            </details>
+
+            {/* ── Actions ──────────────────────────────────────────────────── */}
             <div className="flex gap-3">
               <button
                 type="submit"
@@ -692,13 +735,7 @@ export default function AgentsPage() {
                 className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold transition-colors disabled:opacity-50"
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                {submitting
-                  ? isEdit
-                    ? 'Saving…'
-                    : 'Creating…'
-                  : isEdit
-                    ? 'Save Changes'
-                    : 'Create Agent'}
+                {submitting ? (isEdit ? 'Saving…' : 'Creating…') : (isEdit ? 'Save Changes' : 'Create Agent')}
               </button>
               <button
                 type="button"
