@@ -222,6 +222,13 @@ export const SessionView = ({
   // Closed Captions toggle
   const [ccEnabled, setCcEnabled] = useState(false);
 
+  // Session timer — starts when the agent joins
+  const [sessionSeconds, setSessionSeconds] = useState(0);
+  const sessionTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Hint banner: tell user how to end interview
+  const [showEndHint, setShowEndHint] = useState(false);
+
   // Confidence score
   const confidence = useConfidenceScore();
 
@@ -233,12 +240,33 @@ export const SessionView = ({
       setShowJoinedNotice(true);
       prevAgentJoined.current = true;
       const timer = setTimeout(() => setShowJoinedNotice(false), JOINED_NOTICE_DURATION_MS);
-      return () => clearTimeout(timer);
+      // Start session timer
+      setSessionSeconds(0);
+      sessionTimerRef.current = setInterval(() => setSessionSeconds((s) => s + 1), 1000);
+      // Show the end-hint after 20s so the user knows how to finish
+      const hintTimer = setTimeout(() => setShowEndHint(true), 20_000);
+      return () => { clearTimeout(timer); clearTimeout(hintTimer); };
     }
     if (!agentJoined) {
       prevAgentJoined.current = false;
+      if (sessionTimerRef.current) { clearInterval(sessionTimerRef.current); sessionTimerRef.current = null; }
     }
   }, [agentJoined]);
+
+  // Stop timer when interview ends
+  useEffect(() => {
+    if (interviewEnded && sessionTimerRef.current) {
+      clearInterval(sessionTimerRef.current);
+      sessionTimerRef.current = null;
+    }
+  }, [interviewEnded]);
+
+  function formatTime(seconds: number) {
+    const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+    const s = (seconds % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
 
   // Panel-ready banner: trigger when a second remote participant joins
   useEffect(() => {
@@ -502,6 +530,13 @@ export const SessionView = ({
             </span>
           </div>
 
+          {/* Session timer */}
+          {agentJoined && sessionSeconds > 0 && (
+            <div className="hidden sm:flex items-center gap-1 rounded-lg bg-muted px-2.5 py-1 text-xs font-mono font-semibold text-foreground">
+              ⏱️ {formatTime(sessionSeconds)}
+            </div>
+          )}
+
           {/* Admin toggle */}
           {isAdmin && (
             <button
@@ -558,6 +593,26 @@ export const SessionView = ({
       </div>
 
       {/* ── Main content ────────────────────────────────────────────────── */}
+
+      {/* End-interview hint banner (shown after 20s) */}
+      <AnimatePresence>
+        {showEndHint && agentJoined && !interviewEnded && (
+          <motion.div
+            key="end-hint"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.3 }}
+            className="shrink-0 bg-gradient-to-r from-violet-500/10 to-blue-500/10 border-b border-violet-500/20 px-6 py-2 flex items-center justify-between gap-4"
+          >
+            <p className="text-xs text-foreground/80">
+              💡 <strong>When you’re done:</strong> say <span className="font-mono bg-foreground/10 px-1.5 py-0.5 rounded">&ldquo;end the interview&rdquo;</span> or <span className="font-mono bg-foreground/10 px-1.5 py-0.5 rounded">&ldquo;score me&rdquo;</span> — your results will be saved automatically.
+            </p>
+            <button onClick={() => setShowEndHint(false)} className="shrink-0 text-muted-foreground hover:text-foreground text-xs">dismiss ✕</button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="flex flex-1 overflow-hidden">
         {/* Participant grid */}
         <div
@@ -873,6 +928,11 @@ export const SessionView = ({
               <p className="text-muted-foreground mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider">
                 <MessageSquare className="h-3.5 w-3.5" />
                 Live Transcript
+                {messages.length > 0 && (
+                  <span className="ml-auto rounded-full bg-primary/15 text-primary px-2 py-0.5 text-[10px] font-bold normal-case">
+                    {messages.filter(m => m.from && 'isAgent' in m.from && (m.from as { isAgent?: boolean }).isAgent).length} Q
+                  </span>
+                )}
               </p>
               <div className="flex-1 overflow-y-auto space-y-2 pr-1">
                 {messages.length === 0 ? (
