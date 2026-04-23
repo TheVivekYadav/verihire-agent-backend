@@ -1411,4 +1411,246 @@ router.get('/dsa/conversations/:attemptId', async (req, res) => {
     }
 });
 
+// ── Digital Logic Simulation Admin Routes ─────────────────────────────────────
+
+/**
+ * GET /api/admin/dl/config
+ * Return the current DL simulation configuration.
+ */
+router.get('/dl/config', async (_req, res) => {
+    try {
+        const { dlService } = await import('../services/dl.service');
+        const config = await dlService.getAdminConfig();
+        res.json({ config });
+    } catch (error) {
+        console.error('[Admin DL] Error fetching config:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * PUT /api/admin/dl/config
+ * Update the DL simulation configuration.
+ * Body: { maxHintsPerSession?, aiModel?, systemPromptSimulation?,
+ *          systemPromptEvaluation?, systemPromptHint? }
+ */
+router.put('/dl/config', async (req, res) => {
+    try {
+        const adminId = req.user?.id;
+        if (!adminId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const {
+            maxHintsPerSession,
+            aiModel,
+            systemPromptSimulation,
+            systemPromptEvaluation,
+            systemPromptHint,
+        } = req.body as {
+            maxHintsPerSession?: number;
+            aiModel?: string;
+            systemPromptSimulation?: string;
+            systemPromptEvaluation?: string;
+            systemPromptHint?: string;
+        };
+
+        if (
+            maxHintsPerSession !== undefined &&
+            (typeof maxHintsPerSession !== 'number' || maxHintsPerSession < 0)
+        ) {
+            return res.status(400).json({ error: 'maxHintsPerSession must be a non-negative integer' });
+        }
+
+        const { dlService } = await import('../services/dl.service');
+        const config = await dlService.updateAdminConfig(adminId, {
+            ...(maxHintsPerSession !== undefined && { maxHintsPerSession }),
+            ...(aiModel && { aiModel }),
+            ...(systemPromptSimulation && { systemPromptSimulation }),
+            ...(systemPromptEvaluation && { systemPromptEvaluation }),
+            ...(systemPromptHint && { systemPromptHint }),
+        });
+        res.json({ config });
+    } catch (error) {
+        console.error('[Admin DL] Error updating config:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/dl/circuits
+ * List all DL circuits with optional filters: difficulty, circuitType
+ */
+router.get('/dl/circuits', async (req, res) => {
+    try {
+        const { difficulty, circuitType } = req.query as {
+            difficulty?: string;
+            circuitType?: string;
+        };
+        const { dlService } = await import('../services/dl.service');
+        const circuits = await dlService.listCircuits({ difficulty, circuitType });
+        res.json({ circuits });
+    } catch (error) {
+        console.error('[Admin DL] Error listing circuits:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/admin/dl/circuits
+ * Create a new DL circuit problem.
+ * Body: { title, description, difficulty, circuitType, components, inputSignals,
+ *          outputSignals, expectedBehavior, questionHints?, canonicalAnswers?, tags? }
+ */
+router.post('/dl/circuits', activityLogger, async (req, res) => {
+    try {
+        const adminId = req.user?.id;
+        if (!adminId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const {
+            title,
+            description,
+            difficulty,
+            circuitType,
+            components,
+            inputSignals,
+            outputSignals,
+            expectedBehavior,
+            questionHints,
+            canonicalAnswers,
+            tags,
+        } = req.body as {
+            title?: string;
+            description?: string;
+            difficulty?: string;
+            circuitType?: string;
+            components?: unknown[];
+            inputSignals?: string[];
+            outputSignals?: string[];
+            expectedBehavior?: string;
+            questionHints?: string[];
+            canonicalAnswers?: string[];
+            tags?: string[];
+        };
+
+        if (
+            !title ||
+            !description ||
+            !difficulty ||
+            !circuitType ||
+            !Array.isArray(components) ||
+            !Array.isArray(inputSignals) ||
+            !Array.isArray(outputSignals) ||
+            !expectedBehavior
+        ) {
+            return res.status(400).json({
+                error: 'title, description, difficulty, circuitType, components, inputSignals, outputSignals and expectedBehavior are required',
+            });
+        }
+        if (!['easy', 'medium', 'hard'].includes(difficulty)) {
+            return res.status(400).json({ error: 'difficulty must be easy, medium or hard' });
+        }
+        if (!['combinational', 'sequential'].includes(circuitType)) {
+            return res.status(400).json({ error: 'circuitType must be combinational or sequential' });
+        }
+
+        const { dlService } = await import('../services/dl.service');
+        const circuit = await dlService.createCircuit(adminId, {
+            title,
+            description,
+            difficulty: difficulty as 'easy' | 'medium' | 'hard',
+            circuitType: circuitType as 'combinational' | 'sequential',
+            components: components as import('../services/mongodb.service').CircuitComponent[],
+            inputSignals,
+            outputSignals,
+            expectedBehavior,
+            questionHints: Array.isArray(questionHints) ? questionHints : [],
+            canonicalAnswers: Array.isArray(canonicalAnswers) ? canonicalAnswers : [],
+            tags: Array.isArray(tags) ? tags : [],
+        });
+        res.status(201).json({ circuit });
+    } catch (error) {
+        console.error('[Admin DL] Error creating circuit:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * PUT /api/admin/dl/circuits/:id
+ * Update an existing DL circuit. Re-validates and re-indexes in Qdrant.
+ */
+router.put('/dl/circuits/:id', activityLogger, async (req, res) => {
+    try {
+        const {
+            title,
+            description,
+            difficulty,
+            circuitType,
+            components,
+            inputSignals,
+            outputSignals,
+            expectedBehavior,
+            questionHints,
+            canonicalAnswers,
+            tags,
+        } = req.body as {
+            title?: string;
+            description?: string;
+            difficulty?: string;
+            circuitType?: string;
+            components?: unknown[];
+            inputSignals?: string[];
+            outputSignals?: string[];
+            expectedBehavior?: string;
+            questionHints?: string[];
+            canonicalAnswers?: string[];
+            tags?: string[];
+        };
+
+        if (difficulty && !['easy', 'medium', 'hard'].includes(difficulty)) {
+            return res.status(400).json({ error: 'difficulty must be easy, medium or hard' });
+        }
+        if (circuitType && !['combinational', 'sequential'].includes(circuitType)) {
+            return res.status(400).json({ error: 'circuitType must be combinational or sequential' });
+        }
+
+        const { dlService } = await import('../services/dl.service');
+        const updated = await dlService.updateCircuit(req.params.id, {
+            ...(title && { title }),
+            ...(description && { description }),
+            ...(difficulty && { difficulty: difficulty as 'easy' | 'medium' | 'hard' }),
+            ...(circuitType && { circuitType: circuitType as 'combinational' | 'sequential' }),
+            ...(Array.isArray(components) && {
+                components: components as import('../services/mongodb.service').CircuitComponent[],
+            }),
+            ...(Array.isArray(inputSignals) && { inputSignals }),
+            ...(Array.isArray(outputSignals) && { outputSignals }),
+            ...(expectedBehavior && { expectedBehavior }),
+            ...(Array.isArray(questionHints) && { questionHints }),
+            ...(Array.isArray(canonicalAnswers) && { canonicalAnswers }),
+            ...(Array.isArray(tags) && { tags }),
+        });
+
+        if (!updated) return res.status(404).json({ error: 'Circuit not found' });
+        res.json({ circuit: updated });
+    } catch (error) {
+        console.error('[Admin DL] Error updating circuit:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * DELETE /api/admin/dl/circuits/:id
+ * Delete a DL circuit and remove its Qdrant vector.
+ */
+router.delete('/dl/circuits/:id', activityLogger, async (req, res) => {
+    try {
+        const { dlService } = await import('../services/dl.service');
+        const deleted = await dlService.deleteCircuit(req.params.id);
+        if (!deleted) return res.status(404).json({ error: 'Circuit not found' });
+        res.json({ success: true });
+    } catch (error) {
+        console.error('[Admin DL] Error deleting circuit:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 export default router;

@@ -135,6 +135,11 @@ export type ActivityEventType =
     | 'dsa_solution_view'
     | 'dsa_mark_understood'
     | 'dsa_re_attempt'
+    | 'dl_session_start'
+    | 'dl_input_probe'
+    | 'dl_answer_submit'
+    | 'dl_hint_request'
+    | 'dl_session_complete'
     | 'error'
     | string;
 
@@ -195,6 +200,99 @@ export interface DsaAdminConfig {
     maxHintsPerDay: number;
     aiModel: string;
     systemPromptFeedback: string;
+    systemPromptHint: string;
+    updatedBy: string;
+    updatedAt: Date;
+}
+
+// ── Digital Logic Interfaces ─────────────────────────────────────────────────
+
+/** A single gate or component in a circuit topology. */
+export interface CircuitComponent {
+    gateId: string;
+    /** Gate type: combinational gate or a sequential primitive. */
+    type: 'AND' | 'OR' | 'NOT' | 'NAND' | 'NOR' | 'XOR' | 'XNOR' | 'BUFFER' | 'D_FF' | 'MUX';
+    /** Input signal names or output signal names from other gates. */
+    inputs: string[];
+    /** Output signal name produced by this gate. */
+    output: string;
+}
+
+/** A single row in a circuit's truth table. */
+export interface TruthTableRow {
+    inputs: Record<string, 0 | 1>;
+    outputs: Record<string, 0 | 1>;
+}
+
+/** A digital logic circuit problem document (collection: dl_circuits). */
+export interface DigitalLogicCircuit {
+    id: string;
+    title: string;
+    description: string;
+    difficulty: 'easy' | 'medium' | 'hard';
+    circuitType: 'combinational' | 'sequential';
+    /** Ordered list of gates/components that describe the circuit topology. */
+    components: CircuitComponent[];
+    /** Named input signal names (e.g. ["A", "B", "Cin"]). */
+    inputSignals: string[];
+    /** Named output signal names (e.g. ["Sum", "Cout"]). */
+    outputSignals: string[];
+    /** Pre-computed truth table rows. */
+    truthTable: TruthTableRow[];
+    /** Plain-English description of what the circuit does. */
+    expectedBehavior: string;
+    /** Guided hints for the interviewer to reveal one by one. */
+    questionHints: string[];
+    /** Key phrases/concepts that constitute a correct answer. */
+    canonicalAnswers: string[];
+    tags: string[];
+    createdBy: string;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+/** A single turn in the simulation interview conversation. */
+export interface DlConversationTurn {
+    role: 'user' | 'assistant' | 'system';
+    content: string;
+    timestamp: Date;
+}
+
+/** A record of one input-probe operation performed during a session. */
+export interface DlInputProbe {
+    inputs: Record<string, 0 | 1>;
+    /** Simulation outputs computed by dlSimulator. */
+    actualOutputs: Record<string, 0 | 1>;
+    timestamp: Date;
+}
+
+/** A simulation interview session (collection: dl_sim_sessions). */
+export interface DlSimSession {
+    id: string;
+    userId: string;
+    circuitId: string;
+    /** Snapshot of the circuit at session start (immutable reference). */
+    circuitSnapshot: DigitalLogicCircuit;
+    status: 'active' | 'completed' | 'abandoned';
+    conversationHistory: DlConversationTurn[];
+    /** Log of every input vector the user probed. */
+    inputVectorsApplied: DlInputProbe[];
+    /** 0-100 score accumulated across Q&A turns. */
+    score: number;
+    summary: string;
+    hintsUsed: number;
+    aiFeedback?: AiFeedback;
+    startedAt: Date;
+    endedAt?: Date;
+    updatedAt: Date;
+}
+
+/** Admin-configurable defaults for the DL simulation feature (singleton). */
+export interface DlAdminConfig {
+    maxHintsPerSession: number;
+    aiModel: string;
+    systemPromptSimulation: string;
+    systemPromptEvaluation: string;
     systemPromptHint: string;
     updatedBy: string;
     updatedAt: Date;
@@ -813,6 +911,191 @@ export class MongoDBService {
             .toArray();
         if (results.length === 0) return { platformAverage: 0, total: 0 };
         return { platformAverage: Math.round(results[0].platformAverage), total: results[0].total };
+    }
+
+    // ────────────────────────────────────────────
+    // Digital Logic Admin Config (singleton)
+    // ────────────────────────────────────────────
+
+    private readonly DL_CONFIG_KEY = 'singleton';
+
+    async getDlAdminConfig(): Promise<DlAdminConfig> {
+        const defaults: DlAdminConfig = {
+            maxHintsPerSession: 3,
+            aiModel: 'gpt-4o-mini',
+            systemPromptSimulation:
+                'You are an expert digital logic design interviewer. The user is being interviewed on digital logic circuits. Present circuit-based questions clearly, walk them through simulated outputs, and guide them to understand gate-level behaviour. Be encouraging but rigorous. Keep responses under 300 words.',
+            systemPromptEvaluation:
+                'You are an expert digital logic design interviewer evaluating a candidate\'s answer. Assess correctness, depth of understanding, and whether they address key concepts. Return a JSON object with fields: isCorrect (boolean), feedback (string, max 200 words), partialScore (0-10 integer), followUpQuestion (string or null).',
+            systemPromptHint:
+                'You are a digital logic tutor. The candidate is stuck. Provide a single focused hint about the circuit without giving away the answer. Keep the hint under 80 words.',
+            updatedBy: 'system',
+            updatedAt: new Date(),
+        };
+        if (!this.db) return defaults;
+        const doc = await this.db
+            .collection<DlAdminConfig & { _key: string }>('dl_admin_config')
+            .findOne({ _key: this.DL_CONFIG_KEY });
+        if (!doc) return defaults;
+        const { _key: _k, ...rest } = doc as DlAdminConfig & { _key: string; _id?: unknown };
+        void _k;
+        return { ...defaults, ...rest };
+    }
+
+    async updateDlAdminConfig(
+        data: Partial<Omit<DlAdminConfig, 'updatedAt'>>,
+        updatedBy: string
+    ): Promise<DlAdminConfig> {
+        const current = await this.getDlAdminConfig();
+        const updated: DlAdminConfig = { ...current, ...data, updatedBy, updatedAt: new Date() };
+        if (this.db) {
+            await this.db
+                .collection<DlAdminConfig & { _key: string }>('dl_admin_config')
+                .updateOne(
+                    { _key: this.DL_CONFIG_KEY },
+                    { $set: { ...updated, _key: this.DL_CONFIG_KEY } },
+                    { upsert: true }
+                );
+        }
+        return updated;
+    }
+
+    // ────────────────────────────────────────────
+    // Digital Logic Circuits
+    // ────────────────────────────────────────────
+
+    async createDlCircuit(circuit: DigitalLogicCircuit): Promise<string> {
+        if (this.db) {
+            await this.db.collection<DigitalLogicCircuit>('dl_circuits').insertOne(circuit);
+        }
+        return circuit.id;
+    }
+
+    async getDlCircuitById(id: string): Promise<DigitalLogicCircuit | null> {
+        if (!this.db) return null;
+        return (await this.db.collection<DigitalLogicCircuit>('dl_circuits').findOne({ id })) ?? null;
+    }
+
+    async listDlCircuits(filters?: {
+        difficulty?: string;
+        circuitType?: string;
+        tags?: string[];
+    }): Promise<DigitalLogicCircuit[]> {
+        if (!this.db) return [];
+        const filter: Record<string, unknown> = {};
+        if (filters?.difficulty) filter.difficulty = filters.difficulty;
+        if (filters?.circuitType) filter.circuitType = filters.circuitType;
+        if (filters?.tags && filters.tags.length > 0) filter.tags = { $in: filters.tags };
+        return this.db
+            .collection<DigitalLogicCircuit>('dl_circuits')
+            .find(filter)
+            .sort({ createdAt: -1 })
+            .toArray();
+    }
+
+    async updateDlCircuit(
+        id: string,
+        data: Partial<Omit<DigitalLogicCircuit, 'id' | 'createdBy' | 'createdAt'>>
+    ): Promise<DigitalLogicCircuit | null> {
+        if (!this.db) return null;
+        return (
+            (await this.db
+                .collection<DigitalLogicCircuit>('dl_circuits')
+                .findOneAndUpdate(
+                    { id },
+                    { $set: { ...data, updatedAt: new Date() } },
+                    { returnDocument: 'after' }
+                )) ?? null
+        );
+    }
+
+    async deleteDlCircuit(id: string): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db.collection('dl_circuits').deleteOne({ id });
+        return result.deletedCount > 0;
+    }
+
+    // ────────────────────────────────────────────
+    // Digital Logic Simulation Sessions
+    // ────────────────────────────────────────────
+
+    async createDlSimSession(session: DlSimSession): Promise<string> {
+        if (this.db) {
+            await this.db.collection<DlSimSession>('dl_sim_sessions').insertOne(session);
+        }
+        return session.id;
+    }
+
+    async getDlSimSessionById(id: string, userId: string): Promise<DlSimSession | null> {
+        if (!this.db) return null;
+        return (await this.db.collection<DlSimSession>('dl_sim_sessions').findOne({ id, userId })) ?? null;
+    }
+
+    async updateDlSimSession(
+        id: string,
+        userId: string,
+        data: Partial<Omit<DlSimSession, 'id' | 'userId' | 'circuitId' | 'circuitSnapshot' | 'startedAt'>>
+    ): Promise<DlSimSession | null> {
+        if (!this.db) return null;
+        return (
+            (await this.db
+                .collection<DlSimSession>('dl_sim_sessions')
+                .findOneAndUpdate(
+                    { id, userId },
+                    { $set: { ...data, updatedAt: new Date() } },
+                    { returnDocument: 'after' }
+                )) ?? null
+        );
+    }
+
+    async appendDlConversationTurn(
+        sessionId: string,
+        userId: string,
+        turn: DlConversationTurn
+    ): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db
+            .collection<DlSimSession>('dl_sim_sessions')
+            .updateOne(
+                { id: sessionId, userId },
+                { $push: { conversationHistory: turn }, $set: { updatedAt: new Date() } }
+            );
+        return result.modifiedCount > 0;
+    }
+
+    async appendDlInputProbe(
+        sessionId: string,
+        userId: string,
+        probe: DlInputProbe
+    ): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db
+            .collection<DlSimSession>('dl_sim_sessions')
+            .updateOne(
+                { id: sessionId, userId },
+                { $push: { inputVectorsApplied: probe }, $set: { updatedAt: new Date() } }
+            );
+        return result.modifiedCount > 0;
+    }
+
+    async listDlSimSessionsForUser(
+        userId: string,
+        page: number,
+        limit: number
+    ): Promise<{ sessions: DlSimSession[]; total: number }> {
+        if (!this.db) return { sessions: [], total: 0 };
+        const skip = (page - 1) * limit;
+        const [sessions, total] = await Promise.all([
+            this.db
+                .collection<DlSimSession>('dl_sim_sessions')
+                .find({ userId })
+                .sort({ startedAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .toArray(),
+            this.db.collection('dl_sim_sessions').countDocuments({ userId }),
+        ]);
+        return { sessions, total };
     }
 }
 
