@@ -143,6 +143,32 @@ export class DlService {
         return { signals, outputs };
     }
 
+    async generateTruthTable(circuitId: string) {
+        const circuit = await mongoDBService.getDlCircuitById(circuitId);
+        if (!circuit) {
+            throw Object.assign(new Error('Circuit not found'), { statusCode: 404 });
+        }
+        const rows = dlSimulatorService.generateTruthTable(circuit);
+        const headers = [...circuit.inputs, ...circuit.outputs];
+        return { headers, rows };
+    }
+
+    async observeSimulation(
+        circuitId: string,
+        inputs: Record<string, number>,
+        signals: Record<string, number>,
+        interactionCount: number
+    ) {
+        const [circuit, config] = await Promise.all([
+            mongoDBService.getDlCircuitById(circuitId),
+            mongoDBService.getDlAdminConfig(),
+        ]);
+        if (!circuit) {
+            throw Object.assign(new Error('Circuit not found'), { statusCode: 404 });
+        }
+        return dlAIService.generateObservation(circuit, inputs, signals, interactionCount, config);
+    }
+
     // ────────────────────────────────────────────
     // Session Lifecycle
     // ────────────────────────────────────────────

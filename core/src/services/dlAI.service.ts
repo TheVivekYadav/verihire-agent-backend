@@ -67,6 +67,11 @@ export interface FinalFeedback {
     recommendations: string[];
 }
 
+export interface ObservationResult {
+    message: string;
+    type: 'insight' | 'question' | 'hint';
+}
+
 export class DlAIService {
     /**
      * Generate the next interview question for the given circuit.
@@ -195,6 +200,56 @@ export class DlAIService {
             strengths: Array.isArray(parsed.strengths) ? parsed.strengths : [],
             weaknesses: Array.isArray(parsed.weaknesses) ? parsed.weaknesses : [],
             recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations : [],
+        };
+    }
+
+    /**
+     * Generate a short contextual observation based on the current simulation state.
+     * Called when the user is interacting with the circuit (toggling inputs, placing gates).
+     * Should be fast (max_tokens 150) and conversational.
+     */
+    async generateObservation(
+        circuit: DlCircuit,
+        inputs: Record<string, number>,
+        signals: Record<string, number>,
+        interactionCount: number,
+        config: DlAdminConfig
+    ): Promise<ObservationResult> {
+        const inputStr = Object.entries(inputs).map(([k, v]) => `${k}=${v}`).join(', ');
+        const signalStr = Object.entries(signals).map(([k, v]) => `${k}=${v}`).join(', ');
+
+        const systemPrompt = `You are an AI tutor observing a student interact with a digital logic circuit simulator.
+Be concise (1-2 sentences max). Alternate between:
+- Pointing out interesting patterns in the current signal state
+- Asking a quick conceptual question about what they observe
+- Giving a hint to deepen understanding
+Never repeat yourself. Keep it friendly and encouraging.`;
+
+        const userMessage = [
+            circuitSummary(circuit),
+            `\nCurrent inputs: ${inputStr}`,
+            `Current signals: ${signalStr}`,
+            `User has made ${interactionCount} interaction(s) so far.`,
+            '\nGenerate a brief observation, insight, or question about this state.',
+            'Respond with JSON: { "message": string, "type": "insight"|"question"|"hint" }',
+        ].join('\n');
+
+        const response = await getClient().chat.completions.create({
+            model: config.aiModel,
+            response_format: { type: 'json_object' },
+            messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userMessage },
+            ],
+            temperature: 0.8,
+            max_tokens: 150,
+        });
+
+        const raw = response.choices[0]?.message?.content ?? '{}';
+        const parsed = JSON.parse(raw) as ObservationResult;
+        return {
+            message: parsed.message ?? 'Interesting circuit state. Keep exploring!',
+            type: parsed.type ?? 'insight',
         };
     }
 }

@@ -5,6 +5,22 @@ import { dlService } from '../services/dl.service';
 
 const router = Router();
 
+// ── Config ─────────────────────────────────────────────────────────────────────
+
+/**
+ * GET /api/dl/config
+ * Returns public DL session configuration (maxQuestionsPerSession etc.).
+ */
+router.get('/config', requireAuth, async (_req, res) => {
+    try {
+        const config = await dlService.getAdminConfig();
+        res.json({ config });
+    } catch (error) {
+        console.error('[DL] Error fetching config:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 // ── Circuit listing & detail ──────────────────────────────────────────────────
 
 /**
@@ -70,6 +86,60 @@ router.post('/circuits/:id/simulate', requireAuth, activityLogger, async (req, r
             return res.status(statusCode).json({ error: error.message });
         }
         console.error('[DL] Error simulating circuit:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/dl/circuits/:id/truth-table
+ * Generate the complete truth table for a circuit (all 2^n input combinations).
+ * Returns { headers: string[], rows: Record<string,number>[] }
+ */
+router.get('/circuits/:id/truth-table', requireAuth, async (req, res) => {
+    try {
+        const result = await dlService.generateTruthTable(req.params.id);
+        res.json(result);
+    } catch (err: unknown) {
+        const error = err as Error & { statusCode?: number };
+        const statusCode = error.statusCode ?? 500;
+        if (statusCode !== 500) {
+            return res.status(statusCode).json({ error: error.message });
+        }
+        console.error('[DL] Error generating truth table:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/dl/circuits/:id/observe
+ * AI observer endpoint — called when user is actively interacting with the simulation.
+ * Body: { inputs: Record<string,number>, signals: Record<string,number>, interactionCount: number }
+ * Returns: { message: string, type: 'insight'|'question'|'hint' }
+ */
+router.post('/circuits/:id/observe', requireAuth, async (req, res) => {
+    try {
+        const { inputs, signals, interactionCount } = req.body as {
+            inputs?: Record<string, number>;
+            signals?: Record<string, number>;
+            interactionCount?: number;
+        };
+        if (!inputs || !signals) {
+            return res.status(400).json({ error: 'inputs and signals are required' });
+        }
+        const result = await dlService.observeSimulation(
+            req.params.id,
+            inputs,
+            signals,
+            interactionCount ?? 0
+        );
+        res.json(result);
+    } catch (err: unknown) {
+        const error = err as Error & { statusCode?: number };
+        const statusCode = error.statusCode ?? 500;
+        if (statusCode !== 500) {
+            return res.status(statusCode).json({ error: error.message });
+        }
+        console.error('[DL] Error observing simulation:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });

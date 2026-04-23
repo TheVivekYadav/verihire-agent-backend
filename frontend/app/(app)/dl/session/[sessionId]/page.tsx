@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, CheckCircle, Cpu, Loader2, Send, Trophy } from 'lucide-react';
+import { ArrowLeft, CheckCircle, Cpu, Loader2, Send, Trophy, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -17,326 +17,286 @@ interface DlQuestion {
   answeredAt?: string;
 }
 
-interface DlAiFeedback {
-  strengths: string[];
-  weaknesses: string[];
-  recommendations: string[];
-  generatedAt: string;
-}
+interface DlAiFeedback { strengths: string[]; weaknesses: string[]; recommendations: string[]; generatedAt: string; }
 
 interface DlSession {
-  id: string;
-  circuitId: string;
-  status: 'active' | 'completed';
-  questionsAsked: DlQuestion[];
-  score?: number;
-  summary?: string;
-  aiFeedback?: DlAiFeedback;
-  startedAt: string;
-  endedAt?: string;
+  id: string; circuitId: string; status: 'active' | 'completed';
+  questionsAsked: DlQuestion[]; score?: number; summary?: string;
+  aiFeedback?: DlAiFeedback; startedAt: string; endedAt?: string;
 }
 
-const QUESTION_TYPE_STYLES: Record<string, string> = {
-  simulation: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-  conceptual: 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300',
-  design: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
+const Q_COLORS: Record<string, string> = {
+  simulation: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+  conceptual: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+  design:     'bg-amber-500/20 text-amber-300 border-amber-500/30',
 };
 
-const RATING_COLOR = (r: number) => {
-  if (r >= 8) return 'text-emerald-600 dark:text-emerald-400';
-  if (r >= 5) return 'text-amber-600 dark:text-amber-400';
-  return 'text-rose-600 dark:text-rose-400';
-};
+const ratingColor = (r: number) =>
+  r >= 8 ? 'text-emerald-400' : r >= 5 ? 'text-amber-400' : 'text-rose-400';
 
 export default function DlSessionPage() {
-  const params = useParams();
-  const sessionId = params?.sessionId as string;
+  const { sessionId } = useParams() as { sessionId: string };
 
-  const [session, setSession] = useState<DlSession | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const [currentQuestion, setCurrentQuestion] = useState<DlQuestion | null>(null);
-  const [answer, setAnswer] = useState('');
+  const [session, setSession]     = useState<DlSession | null>(null);
+  const [loading, setLoading]     = useState(true);
+  const [error, setError]         = useState<string | null>(null);
+  const [currentQ, setCurrentQ]   = useState<DlQuestion | null>(null);
+  const [answer, setAnswer]       = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const [ending, setEnding] = useState(false);
-  const [maxQuestions, setMaxQuestions] = useState(5);
-
+  const [asking, setAsking]       = useState(false);
+  const [ending, setEnding]       = useState(false);
+  const [maxQ, setMaxQ]           = useState(5);
+  const [autoCountdown, setAutoCountdown] = useState<number | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadSession = async () => {
-    const res = await fetch(`/api/dl/sessions/${sessionId}`);
-    const data = await res.json();
-    if (data.error) throw new Error(data.error);
-    return data.session as DlSession;
+    const r = await fetch(`/api/dl/sessions/${sessionId}`);
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    return d.session as DlSession;
   };
 
   useEffect(() => {
     if (!sessionId) return;
-    setLoading(true);
-
-    // Load session + config in parallel
     Promise.all([
-      fetch(`/api/dl/sessions/${sessionId}`).then((r) => r.json()),
-      fetch('/api/dl/config').then((r) => r.json()).catch(() => ({ config: null })),
-    ])
-      .then(([sessionData, cfgData]) => {
-        if (sessionData.error) { setError(sessionData.error); return; }
-        setSession(sessionData.session);
-        if (cfgData.config?.maxQuestionsPerSession) {
-          setMaxQuestions(cfgData.config.maxQuestionsPerSession);
-        }
-      })
-      .catch(() => setError('Failed to load session'))
+      fetch(`/api/dl/sessions/${sessionId}`).then(r => r.json()),
+      fetch('/api/dl/config').then(r => r.json()).catch(() => ({ config: null })),
+    ]).then(([sd, cfg]) => {
+      if (sd.error) { setError(sd.error); return; }
+      setSession(sd.session);
+      if (cfg.config?.maxQuestionsPerSession) setMaxQ(cfg.config.maxQuestionsPerSession);
+      // Auto-ask first question
+      if (sd.session.status === 'active' && sd.session.questionsAsked.length === 0) {
+        void askQuestion(sd.session);
+      }
+    }).catch(() => setError('Failed to load session'))
       .finally(() => setLoading(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [session?.questionsAsked.length, currentQuestion]);
+  }, [session?.questionsAsked.length, currentQ]);
 
-  async function handleAskQuestion() {
-    if (!session) return;
-    setAsking(true);
-    setError(null);
+  async function askQuestion(_session?: DlSession) {
+    const s = _session ?? session;
+    if (!s || s.status === 'completed') return;
+    setAsking(true); setError(null);
     try {
       const res = await fetch(`/api/dl/sessions/${sessionId}/ask`, { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error); return; }
-      setCurrentQuestion(data.question);
-    } finally {
-      setAsking(false);
-    }
+      const d = await res.json();
+      if (!res.ok) { setError(d.error); return; }
+      setCurrentQ(d.question);
+    } finally { setAsking(false); }
   }
 
-  async function handleSubmitAnswer() {
-    if (!currentQuestion || !answer.trim()) return;
-    setSubmitting(true);
-    setError(null);
+  async function handleSubmit() {
+    if (!currentQ || !answer.trim()) return;
+    setSubmitting(true); setError(null);
     try {
       const res = await fetch(`/api/dl/sessions/${sessionId}/answer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ questionId: currentQuestion.id, answer: answer.trim() }),
+        body: JSON.stringify({ questionId: currentQ.id, answer: answer.trim() }),
       });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error); return; }
-
-      // Refresh session to show answered question
+      const d = await res.json();
+      if (!res.ok) { setError(d.error); return; }
       setAnswer('');
-      setCurrentQuestion(null);
+      setCurrentQ(null);
       const updated = await loadSession();
       setSession(updated);
-    } finally {
-      setSubmitting(false);
-    }
+      // Auto-ask next if not at limit
+      const answered = updated.questionsAsked.filter(q => q.answeredAt).length;
+      if (updated.status === 'active' && answered < maxQ) {
+        startCountdown(() => void askQuestion(updated));
+      }
+    } finally { setSubmitting(false); }
   }
 
-  async function handleEndSession() {
-    if (!session) return;
-    if (!confirm('End session? This will generate your final AI feedback report.')) return;
-    setEnding(true);
-    setError(null);
+  function startCountdown(cb: () => void) {
+    setAutoCountdown(2);
+    let n = 2;
+    countdownRef.current = setInterval(() => {
+      n -= 1;
+      setAutoCountdown(n);
+      if (n <= 0) {
+        clearInterval(countdownRef.current!);
+        setAutoCountdown(null);
+        cb();
+      }
+    }, 1000);
+  }
+
+  async function handleEnd() {
+    if (!session || !confirm('End session and generate your feedback report?')) return;
+    setEnding(true); setError(null);
     try {
       const res = await fetch(`/api/dl/sessions/${sessionId}/end`, { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error); return; }
-      setSession(data.session);
-    } finally {
-      setEnding(false);
-    }
+      const d = await res.json();
+      if (!res.ok) { setError(d.error); return; }
+      setSession(d.session);
+    } finally { setEnding(false); }
   }
 
-  if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-      </div>
-    );
-  }
+  if (loading) return (
+    <div className="flex h-screen items-center justify-center bg-[#0a140e]">
+      <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
+    </div>
+  );
+  if (!session) return (
+    <div className="flex h-screen flex-col items-center justify-center gap-4 bg-[#0a140e]">
+      <p className="text-white/50">{error ?? 'Session not found.'}</p>
+      <Link href="/dl" className="text-sm text-emerald-400 underline">Back to circuits</Link>
+    </div>
+  );
 
-  if (!session) {
-    return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4">
-        <p className="text-muted-foreground">{error ?? 'Session not found.'}</p>
-        <Link href="/dl" className="text-primary text-sm underline">
-          Back to circuits
-        </Link>
-      </div>
-    );
-  }
-
-  const answeredCount = session.questionsAsked.filter((q) => q.answeredAt).length;
+  const answered = session.questionsAsked.filter(q => q.answeredAt).length;
   const isCompleted = session.status === 'completed';
-  const canAskMore = !isCompleted && answeredCount < maxQuestions && !currentQuestion;
-  const canEnd = !isCompleted && session.questionsAsked.length > 0 && !currentQuestion;
 
   return (
-    <div className="bg-background min-h-screen">
+    <div className="min-h-screen bg-[#0a140e] text-white">
       {/* Header */}
-      <div className="border-border bg-card border-b px-6 py-4">
-        <div className="mx-auto flex max-w-4xl items-center gap-4">
-          <Link href={`/dl/${session.circuitId}`} className="text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="h-5 w-5" />
+      <div className="sticky top-0 z-10 border-b border-white/10 bg-[#0d1a10]/90 px-6 py-3 backdrop-blur">
+        <div className="mx-auto flex max-w-3xl items-center gap-4">
+          <Link href={`/dl/${session.circuitId}`} className="text-white/40 hover:text-white">
+            <ArrowLeft className="h-4 w-4" />
           </Link>
+          <Cpu className="h-4 w-4 shrink-0 text-emerald-400" />
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <Cpu className="h-4 w-4 text-blue-500 shrink-0" />
-              <h1 className="text-foreground truncate text-base font-bold">Interview Session</h1>
-            </div>
-            <p className="text-muted-foreground text-xs">
-              {answeredCount} / {maxQuestions} questions answered
-              {isCompleted && ' · Completed'}
+            <h1 className="text-sm font-bold truncate">AI Interview Session</h1>
+            <p className="text-[11px] text-white/40">
+              {answered}/{maxQ} answered{isCompleted ? ' · Complete' : ''}
             </p>
+          </div>
+          {/* Progress bar */}
+          <div className="hidden w-32 sm:block">
+            <div className="h-1.5 rounded-full bg-white/10">
+              <div
+                className="h-1.5 rounded-full bg-emerald-500 transition-all"
+                style={{ width: `${Math.min((answered / maxQ) * 100, 100)}%` }}
+              />
+            </div>
           </div>
           {!isCompleted && session.questionsAsked.length > 0 && (
             <button
-              onClick={() => void handleEndSession()}
-              disabled={ending || !!currentQuestion}
-              className="flex items-center gap-2 rounded-lg border border-amber-400 px-4 py-2 text-sm font-semibold text-amber-600 hover:bg-amber-50 disabled:opacity-50 dark:text-amber-400 dark:hover:bg-amber-950"
+              onClick={() => void handleEnd()}
+              disabled={ending || !!currentQ}
+              className="flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 disabled:opacity-50"
             >
-              {ending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trophy className="h-4 w-4" />}
+              {ending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trophy className="h-3.5 w-3.5" />}
               End Session
             </button>
           )}
         </div>
       </div>
 
-      <div className="mx-auto max-w-4xl px-6 py-8">
+      <div className="mx-auto max-w-3xl px-6 py-8 space-y-5">
         {error && (
-          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400">
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-400">
             {error}
           </div>
         )}
 
-        {/* Answered questions history */}
-        <div className="mb-6 space-y-6">
-          {session.questionsAsked.map((q, i) => (
-            <div key={q.id} className="border-border bg-card rounded-xl border p-5 shadow-sm">
-              <div className="mb-3 flex items-start gap-3">
-                <span className="text-muted-foreground mt-0.5 text-xs font-bold">Q{i + 1}</span>
-                <div className="flex-1 min-w-0">
-                  <div className="mb-1 flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${QUESTION_TYPE_STYLES[q.questionType] ?? ''}`}
-                    >
-                      {q.questionType}
-                    </span>
-                    {q.inputVector && (
-                      <span className="text-muted-foreground font-mono text-xs">
-                        inputs: {Object.entries(q.inputVector).map(([k, v]) => `${k}=${v}`).join(', ')}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-foreground text-sm font-medium leading-relaxed">{q.questionText}</p>
-                </div>
-              </div>
-
-              {q.userAnswer && (
-                <div className="mt-3 space-y-3">
-                  {/* User answer */}
-                  <div className="flex justify-end">
-                    <div className="bg-primary/10 max-w-[85%] rounded-2xl rounded-tr-sm px-4 py-3 text-sm">
-                      <p className="text-foreground whitespace-pre-wrap">{q.userAnswer}</p>
-                    </div>
-                  </div>
-                  {/* AI evaluation */}
-                  {q.aiEvaluation && (
-                    <div className="flex justify-start">
-                      <div className="bg-muted max-w-[85%] rounded-2xl rounded-tl-sm px-4 py-3 text-sm">
-                        <p className="text-foreground whitespace-pre-wrap">{q.aiEvaluation}</p>
-                        {q.rating !== undefined && (
-                          <p className={`mt-2 text-xs font-bold ${RATING_COLOR(q.rating)}`}>
-                            Rating: {q.rating}/10
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
+        {/* Answered questions */}
+        {session.questionsAsked.map((q, i) => (
+          <div key={q.id} className="rounded-xl border border-white/10 bg-white/5 p-5">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-white/30">Q{i + 1}</span>
+              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${Q_COLORS[q.questionType] ?? ''}`}>
+                {q.questionType}
+              </span>
+              {q.inputVector && (
+                <span className="font-mono text-[10px] text-white/30">
+                  {Object.entries(q.inputVector).map(([k, v]) => `${k}=${v}`).join(', ')}
+                </span>
               )}
             </div>
-          ))}
-        </div>
+            <p className="text-sm font-medium leading-relaxed text-white/90">{q.questionText}</p>
 
-        {/* Current unanswered question */}
-        {currentQuestion && (
-          <div className="border-blue-300 bg-card mb-6 rounded-xl border-2 p-5 shadow-sm dark:border-blue-700">
-            <div className="mb-3 flex items-start gap-3">
-              <span className="text-muted-foreground mt-0.5 text-xs font-bold">
-                Q{session.questionsAsked.length + 1}
-              </span>
-              <div className="flex-1 min-w-0">
-                <div className="mb-1 flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${QUESTION_TYPE_STYLES[currentQuestion.questionType] ?? ''}`}
-                  >
-                    {currentQuestion.questionType}
-                  </span>
-                  {currentQuestion.inputVector && (
-                    <span className="text-muted-foreground font-mono text-xs">
-                      inputs: {Object.entries(currentQuestion.inputVector).map(([k, v]) => `${k}=${v}`).join(', ')}
-                    </span>
-                  )}
+            {q.userAnswer && (
+              <div className="mt-4 space-y-3">
+                <div className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-emerald-500/10 border border-emerald-500/20 px-4 py-3">
+                    <p className="whitespace-pre-wrap text-sm text-white/80">{q.userAnswer}</p>
+                  </div>
                 </div>
-                <p className="text-foreground text-sm font-medium leading-relaxed">
-                  {currentQuestion.questionText}
-                </p>
+                {q.aiEvaluation && (
+                  <div className="flex justify-start">
+                    <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-white/5 border border-white/10 px-4 py-3">
+                      <div className="flex items-center gap-1.5 mb-2">
+                        <Zap className="h-3 w-3 text-emerald-400" />
+                        <span className="text-[10px] font-semibold text-emerald-400">AI Feedback</span>
+                      </div>
+                      <p className="whitespace-pre-wrap text-sm text-white/70">{q.aiEvaluation}</p>
+                      {q.rating !== undefined && (
+                        <p className={`mt-2 text-xs font-bold ${ratingColor(q.rating)}`}>
+                          Rating: {q.rating}/10
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
+            )}
+          </div>
+        ))}
 
+        {/* Current question */}
+        {currentQ && (
+          <div className="rounded-xl border-2 border-emerald-500/40 bg-emerald-500/5 p-5">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-white/30">Q{session.questionsAsked.length + 1}</span>
+              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${Q_COLORS[currentQ.questionType] ?? ''}`}>
+                {currentQ.questionType}
+              </span>
+            </div>
+            <p className="mb-4 text-sm font-medium leading-relaxed text-white/90">{currentQ.questionText}</p>
             <textarea
               value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-              placeholder="Type your answer here…"
-              rows={5}
-              className="border-border bg-background text-foreground mt-3 w-full resize-none rounded-lg border p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              onChange={e => setAnswer(e.target.value)}
+              placeholder="Type your answer…"
+              rows={4}
+              className="w-full resize-none rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-white placeholder:text-white/20 focus:border-emerald-500/50 focus:outline-none focus:ring-1 focus:ring-emerald-500/30"
             />
             <button
-              onClick={() => void handleSubmitAnswer()}
+              onClick={() => void handleSubmit()}
               disabled={submitting || !answer.trim()}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-600 disabled:opacity-60"
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-black hover:bg-emerald-400 disabled:opacity-60"
             >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              Submit Answer
+              {submitting ? 'Evaluating…' : 'Submit Answer'}
             </button>
           </div>
         )}
 
-        {/* Ask next question button */}
-        {canAskMore && (
-          <button
-            onClick={() => void handleAskQuestion()}
-            disabled={asking}
-            className="border-border bg-card hover:bg-accent mb-6 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed p-5 text-sm font-semibold transition-colors disabled:opacity-60"
-          >
+        {/* AI typing / countdown */}
+        {(asking || autoCountdown !== null) && (
+          <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-5 py-4">
+            <Zap className="h-4 w-4 shrink-0 text-emerald-400 animate-pulse" />
             {asking ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Generating question…
-              </>
+              <div className="flex gap-1.5">
+                {[0,1,2].map(i => (
+                  <span key={i} className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-bounce"
+                    style={{ animationDelay: `${i * 150}ms` }} />
+                ))}
+              </div>
             ) : (
-              <>
-                <Send className="h-4 w-4" />
-                Ask Next Question ({answeredCount}/{maxQuestions})
-              </>
+              <p className="text-xs text-white/50">Next question in {autoCountdown}s…</p>
             )}
-          </button>
+          </div>
         )}
 
-        {/* End session prompt when all questions answered */}
-        {!isCompleted && answeredCount >= maxQuestions && !currentQuestion && (
-          <div className="border-border bg-card mb-6 rounded-xl border p-6 text-center">
-            <CheckCircle className="text-emerald-500 mx-auto mb-3 h-8 w-8" />
-            <h3 className="text-foreground mb-1 font-semibold">All Questions Complete!</h3>
-            <p className="text-muted-foreground mb-4 text-sm">
-              You&apos;ve answered all {maxQuestions} questions. Click below to get your AI feedback report.
-            </p>
+        {/* All done → generate report */}
+        {!isCompleted && answered >= maxQ && !currentQ && (
+          <div className="rounded-xl border border-white/10 bg-white/5 p-6 text-center">
+            <CheckCircle className="mx-auto mb-3 h-8 w-8 text-emerald-400" />
+            <h3 className="mb-1 font-semibold">All Questions Complete!</h3>
+            <p className="mb-4 text-sm text-white/50">Generate your final AI feedback report.</p>
             <button
-              onClick={() => void handleEndSession()}
+              onClick={() => void handleEnd()}
               disabled={ending}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-black hover:bg-amber-400 disabled:opacity-60"
             >
               {ending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trophy className="h-4 w-4" />}
               Generate Final Report
@@ -344,101 +304,50 @@ export default function DlSessionPage() {
           </div>
         )}
 
-        {/* Final results card */}
+        {/* Final results */}
         {isCompleted && (
-          <div className="border-border bg-card rounded-xl border p-6 shadow-sm">
+          <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-6">
             <div className="mb-5 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-950">
-                <Trophy className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20">
+                <Trophy className="h-5 w-5 text-amber-400" />
               </div>
               <div>
-                <h2 className="text-foreground text-lg font-bold">Session Complete</h2>
+                <h2 className="text-lg font-bold">Session Complete</h2>
                 {session.score !== undefined && (
-                  <p className="text-muted-foreground text-sm">
-                    Final score:{' '}
-                    <span
-                      className={`font-bold ${
-                        session.score >= 70
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : session.score >= 40
-                          ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-rose-600 dark:text-rose-400'
-                      }`}
-                    >
+                  <p className="text-sm text-white/50">
+                    Score: <span className={`font-bold ${session.score >= 70 ? 'text-emerald-400' : session.score >= 40 ? 'text-amber-400' : 'text-rose-400'}`}>
                       {session.score}/100
                     </span>
                   </p>
                 )}
               </div>
             </div>
-
-            {session.summary && (
-              <div className="mb-4">
-                <p className="text-muted-foreground mb-1 text-xs font-semibold uppercase tracking-wide">
-                  Summary
-                </p>
-                <p className="text-foreground/80 text-sm leading-relaxed">{session.summary}</p>
-              </div>
-            )}
-
+            {session.summary && <p className="mb-5 text-sm leading-relaxed text-white/70">{session.summary}</p>}
             {session.aiFeedback && (
               <div className="grid gap-4 sm:grid-cols-3">
-                {session.aiFeedback.strengths.length > 0 && (
-                  <div className="rounded-xl bg-emerald-50 p-4 dark:bg-emerald-950/30">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                      Strengths
-                    </p>
-                    <ul className="space-y-1">
-                      {session.aiFeedback.strengths.map((s, i) => (
-                        <li key={i} className="text-xs text-emerald-800 dark:text-emerald-300">
-                          • {s}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {session.aiFeedback.weaknesses.length > 0 && (
-                  <div className="rounded-xl bg-rose-50 p-4 dark:bg-rose-950/30">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-400">
-                      Areas to Improve
-                    </p>
-                    <ul className="space-y-1">
-                      {session.aiFeedback.weaknesses.map((w, i) => (
-                        <li key={i} className="text-xs text-rose-800 dark:text-rose-300">
-                          • {w}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {session.aiFeedback.recommendations.length > 0 && (
-                  <div className="rounded-xl bg-blue-50 p-4 dark:bg-blue-950/30">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-400">
-                      Recommendations
-                    </p>
-                    <ul className="space-y-1">
-                      {session.aiFeedback.recommendations.map((r, i) => (
-                        <li key={i} className="text-xs text-blue-800 dark:text-blue-300">
-                          • {r}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                {[
+                  { key: 'strengths' as const, label: 'Strengths', cls: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300' },
+                  { key: 'weaknesses' as const, label: 'Areas to Improve', cls: 'bg-rose-500/10 border-rose-500/20 text-rose-300' },
+                  { key: 'recommendations' as const, label: 'Recommendations', cls: 'bg-blue-500/10 border-blue-500/20 text-blue-300' },
+                ].map(({ key, label, cls }) => (
+                  session.aiFeedback![key].length > 0 && (
+                    <div key={key} className={`rounded-xl border p-4 ${cls}`}>
+                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest opacity-70">{label}</p>
+                      <ul className="space-y-1">
+                        {session.aiFeedback![key].map((s, i) => (
+                          <li key={i} className="text-xs opacity-80">• {s}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )
+                ))}
               </div>
             )}
-
             <div className="mt-5 flex flex-wrap gap-3">
-              <Link
-                href={`/dl/${session.circuitId}`}
-                className="border-border rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-muted"
-              >
+              <Link href={`/dl/${session.circuitId}`} className="rounded-lg border border-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/5">
                 Back to Circuit
               </Link>
-              <Link
-                href="/dl"
-                className="border-border rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-muted"
-              >
+              <Link href="/dl" className="rounded-lg border border-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/5">
                 All Circuits
               </Link>
             </div>
