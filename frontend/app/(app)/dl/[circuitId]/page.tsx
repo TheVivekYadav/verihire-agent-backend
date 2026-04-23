@@ -47,10 +47,22 @@ export default function CircuitBuilderPage() {
 
   // ─── AI observer ────────────────────────────────────────────────
   const [aiMessages, setAiMessages] = useState<AiMessage[]>([]);
+  const [unlockedHintTs, setUnlockedHintTs] = useState<Set<number>>(new Set());
   const [observing, setObserving]   = useState(false);
   const [startingSession, setStartingSession] = useState(false);
   const aiDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   const interactionCount = useRef(0);
+
+  const hintsUsed = unlockedHintTs.size;
+  const maxHints = 3;
+
+  const handleUnlockHint = (ts: number) => {
+    setUnlockedHintTs(prev => {
+      const next = new Set(prev);
+      next.add(ts);
+      return next;
+    });
+  };
 
   // ─── Load circuit + truth table ─────────────────────────────────
   useEffect(() => {
@@ -202,6 +214,10 @@ export default function CircuitBuilderPage() {
             observing={observing}
             onStartSession={() => void handleStartSession()}
             starting={startingSession}
+            unlockedHintTs={unlockedHintTs}
+            hintsUsed={hintsUsed}
+            maxHints={maxHints}
+            onUnlockHint={handleUnlockHint}
           />
         </aside>
 
@@ -307,29 +323,48 @@ export default function CircuitBuilderPage() {
             /* ── Build Mode Canvas ── */
             <div className="relative flex-1 overflow-hidden">
               {/* Canvas input toggles overlay */}
-              {inputGatesOnCanvas.length > 0 && (
-                <div className="absolute left-3 top-3 z-10 flex flex-col gap-1.5 rounded-xl border border-white/10 bg-[#0a140e]/90 p-3 backdrop-blur">
-                  <p className="text-[9px] font-semibold uppercase tracking-widest text-white/30">Inputs</p>
-                  {inputGatesOnCanvas.map(g => (
-                    <div key={g.id} className="flex items-center gap-2">
-                      <span className="w-10 font-mono text-[10px] text-white/60 truncate">{g.id}</span>
-                      <button
-                        onClick={() => toggleCanvasInput(g.id)}
-                        className={`relative h-5 w-9 rounded-full transition-colors ${
-                          inputValues[g.id] === 1 ? 'bg-emerald-500' : 'bg-white/10'
-                        }`}
-                      >
-                        <span className={`absolute top-0.5 h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                          inputValues[g.id] === 1 ? 'translate-x-4' : 'translate-x-0.5'
-                        }`} />
-                      </button>
-                      <span className={`font-mono text-[10px] font-bold ${inputValues[g.id] === 1 ? 'text-emerald-400' : 'text-white/30'}`}>
-                        {inputValues[g.id] ?? 0}
-                      </span>
-                    </div>
-                  ))}
+              <div className="absolute left-3 top-3 z-10 flex flex-col gap-3">
+                {/* Circuit Goal */}
+                <div className="w-56 rounded-xl border border-emerald-500/30 bg-[#0a140e]/95 p-3 backdrop-blur shadow-xl">
+                  <div className="mb-2 flex items-center gap-2">
+                    <Zap className="h-3.5 w-3.5 text-emerald-400" />
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Circuit Goal</p>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-white/70">
+                    {circuit.description}
+                  </p>
+                  <div className="mt-3 border-t border-white/5 pt-2">
+                    <p className="text-[9px] font-semibold text-white/30 uppercase tracking-tighter">Your Task</p>
+                    <p className="mt-0.5 text-[10px] text-white/50">
+                      Build this circuit on the canvas using the gate palette on the right. Toggle inputs to verify behavior.
+                    </p>
+                  </div>
                 </div>
-              )}
+
+                {inputGatesOnCanvas.length > 0 && (
+                  <div className="flex flex-col gap-1.5 rounded-xl border border-white/10 bg-[#0a140e]/90 p-3 backdrop-blur">
+                    <p className="text-[9px] font-semibold uppercase tracking-widest text-white/30">Inputs</p>
+                    {inputGatesOnCanvas.map(g => (
+                      <div key={g.id} className="flex items-center gap-2">
+                        <span className="w-10 font-mono text-[10px] text-white/60 truncate">{g.id}</span>
+                        <button
+                          onClick={() => toggleCanvasInput(g.id)}
+                          className={`relative h-5 w-9 rounded-full transition-colors ${
+                            inputValues[g.id] === 1 ? 'bg-emerald-500' : 'bg-white/10'
+                          }`}
+                        >
+                          <span className={`absolute top-0.5 h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                            inputValues[g.id] === 1 ? 'translate-x-4' : 'translate-x-0.5'
+                          }`} />
+                        </button>
+                        <span className={`font-mono text-[10px] font-bold ${inputValues[g.id] === 1 ? 'text-emerald-400' : 'text-white/30'}`}>
+                          {inputValues[g.id] ?? 0}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
               <CircuitCanvas
                 gates={gates}
                 wires={wires}

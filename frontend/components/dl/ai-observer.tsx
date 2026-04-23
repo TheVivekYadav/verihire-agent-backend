@@ -38,9 +38,22 @@ interface Props {
   observing: boolean;
   onStartSession: () => void;
   starting: boolean;
+  unlockedHintTs: Set<number>;
+  hintsUsed: number;
+  maxHints: number;
+  onUnlockHint: (ts: number) => void;
 }
 
-export function AiObserver({ messages, observing, onStartSession, starting }: Props) {
+export function AiObserver({
+  messages,
+  observing,
+  onStartSession,
+  starting,
+  unlockedHintTs,
+  hintsUsed,
+  maxHints,
+  onUnlockHint,
+}: Props) {
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const lastSpokenTs = useRef<number>(0);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -54,11 +67,14 @@ export function AiObserver({ messages, observing, onStartSession, starting }: Pr
   useEffect(() => {
     if (!ttsEnabled || messages.length === 0) return;
     const latest = messages[messages.length - 1];
-    if (latest.ts > lastSpokenTs.current && latest.type !== 'system') {
+    const isHint = latest.type === 'hint';
+    const isUnlocked = !isHint || unlockedHintTs.has(latest.ts);
+
+    if (latest.ts > lastSpokenTs.current && latest.type !== 'system' && isUnlocked) {
       lastSpokenTs.current = latest.ts;
       speak(latest.text);
     }
-  }, [messages, ttsEnabled]);
+  }, [messages, ttsEnabled, unlockedHintTs]);
 
   const toggleTts = () => {
     setTtsEnabled(prev => {
@@ -105,15 +121,39 @@ export function AiObserver({ messages, observing, onStartSession, starting }: Pr
             I&apos;ll observe and comment automatically.
           </p>
         )}
-        {messages.map(m => (
-          <div
-            key={m.ts}
-            className={`flex gap-2 rounded-xl border p-2.5 text-[11px] leading-relaxed text-white/80 animate-in fade-in slide-in-from-bottom-1 duration-300 ${BUBBLE[m.type]}`}
-          >
-            <span className="mt-0.5">{ICONS[m.type]}</span>
-            <p>{m.text}</p>
-          </div>
-        ))}
+        {messages.map(m => {
+          const isHint = m.type === 'hint';
+          const isUnlocked = !isHint || unlockedHintTs.has(m.ts);
+          const canUnlock = hintsUsed < maxHints;
+
+          return (
+            <div
+              key={m.ts}
+              className={`flex flex-col gap-2 rounded-xl border p-2.5 animate-in fade-in slide-in-from-bottom-1 duration-300 ${BUBBLE[m.type]}`}
+            >
+              <div className="flex gap-2">
+                <span className="mt-0.5">{ICONS[m.type]}</span>
+                {isUnlocked ? (
+                  <p className="text-[11px] leading-relaxed text-white/80">{m.text}</p>
+                ) : (
+                  <div className="flex flex-1 flex-col gap-2">
+                    <p className="text-[11px] font-medium text-emerald-400/60 italic">
+                      Hidden Hint
+                    </p>
+                    <button
+                      onClick={() => onUnlockHint(m.ts)}
+                      disabled={!canUnlock}
+                      className="flex w-fit items-center gap-1.5 rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-40"
+                    >
+                      <Zap className="h-3 w-3" />
+                      {canUnlock ? `Reveal Hint (${maxHints - hintsUsed} left)` : 'No Hint Credits Left'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
         {/* Typing indicator */}
         {observing && (
           <div className="flex items-center gap-1.5 px-2 py-2">
@@ -144,6 +184,9 @@ export function AiObserver({ messages, observing, onStartSession, starting }: Pr
           <Zap className="h-3.5 w-3.5" />
           {starting ? 'Starting…' : 'Start Interview'}
         </button>
+        <p className="px-1 text-center text-[9px] leading-tight text-white/30">
+          Ready to be tested? This starts a formal session with the AI Agent.
+        </p>
       </div>
     </div>
   );
