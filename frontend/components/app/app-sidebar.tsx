@@ -8,10 +8,9 @@ import { ThemeToggle } from './theme-toggle';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Dashboard', Icon: Home, exact: true },
-  { href: '/interview', label: 'Interview', Icon: Mic, exact: false },
-  { href: '/projects', label: 'Projects', Icon: Github, exact: false },
-  { href: '/dsa', label: 'DSA Practice', Icon: BookOpen, exact: false },
-  { href: '/dl', label: 'Digital Logic', Icon: Cpu, exact: false },
+  { href: '/projects', label: 'Projects', Icon: Github, exact: false, beta: true },
+  { href: '/dsa', label: 'DSA Practice', Icon: BookOpen, exact: false, beta: true },
+  { href: '/dl', label: 'Digital Logic', Icon: Cpu, exact: false, beta: true },
   { href: '/profile', label: 'Profile', Icon: User, exact: false },
   { href: '/history', label: 'History', Icon: ClipboardList, exact: false },
 ] as const;
@@ -108,24 +107,36 @@ export function AppSidebar({
             </span>
           </div>
 
-          {NAV_ITEMS.map(({ href, label, Icon, exact }) => (
-            <Link
-              key={href}
-              href={href}
-              onClick={onCloseMobile}
-              title={collapsed ? label : undefined}
-              className={cn(
-                'flex items-center rounded-lg text-sm font-medium transition-colors',
-                collapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2',
-                isActive(href, exact)
-                  ? 'bg-sidebar-primary/15 text-sidebar-primary font-semibold'
-                  : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-              )}
-            >
-              <Icon size={17} className="shrink-0" />
-              {!collapsed && <span>{label}</span>}
-            </Link>
-          ))}
+          {NAV_ITEMS.map(({ href, label, Icon, exact, ...rest }) => {
+            const beta = (rest as any).beta;
+            return (
+              <Link
+                key={href}
+                href={href}
+                onClick={onCloseMobile}
+                title={collapsed ? label : undefined}
+                className={cn(
+                  'flex items-center rounded-lg text-sm font-medium transition-colors',
+                  collapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2',
+                  isActive(href, exact)
+                    ? 'bg-sidebar-primary/15 text-sidebar-primary font-semibold'
+                    : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                )}
+              >
+                <Icon size={17} className="shrink-0" />
+                {!collapsed && (
+                  <div className="flex flex-1 items-center justify-between min-w-0">
+                    <span className="truncate">{label}</span>
+                    {beta && (
+                      <span className="ml-auto rounded-full bg-primary/10 px-1.5 py-0.5 text-[8px] font-bold text-primary border border-primary/20 leading-none">
+                        BETA
+                      </span>
+                    )}
+                  </div>
+                )}
+              </Link>
+            );
+          })}
 
           {isAdmin && (
             <>
