@@ -28,6 +28,8 @@ interface AgentRequest {
   buildSteps: BuildStep[];
   rejectionReason?: string;
   kbDocCount?: number;
+  agentId?: string;
+  interviewTypeId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -341,7 +343,7 @@ export function AgentBuildTracker({ requestId }: { requestId: string }) {
                 {request.kbDocCount ? `Knowledge base loaded with ${request.kbDocCount} chunks.` : 'Knowledge base indexed.'} Start your interview now.
               </p>
               <Link
-                href="/interview"
+                href={request.interviewTypeId ? `/interview?topic=${request.interviewTypeId}&agentConfigId=${request.agentId}` : '/interview'}
                 className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 transition-all hover:scale-105"
               >
                 <Mic className="h-4 w-4" /> Start Interview

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { mongoDBService, DEFAULT_BUILD_STEPS, AgentRequest } from '../services/mongodb.service';
+import { adminService } from '../services/admin.service';
 
 function delay(ms: number) {
     return new Promise(resolve => setTimeout(resolve, ms));
@@ -156,10 +157,54 @@ async function runBuildPipeline(id: string, agentReq: AgentRequest) {
         });
     }
 
+    // Fetch built-in tools
+    const builtInTools = (await mongoDBService.getAgentTools())
+        .filter(t => t.isBuiltIn)
+        .map(t => ({
+            name: t.name,
+            description: t.description,
+            parameters: t.parameters,
+            webhookUrl: t.webhookUrl
+        }));
+
+    const agentName = `Agent: ${agentReq.title} (${id.slice(0, 6)})`;
+    const agentId = await mongoDBService.saveVoiceAgentConfig({
+        id: `agent_${id}`,
+        name: agentName,
+        description: agentReq.description,
+        agentType: 'interview',
+        llmModel: 'gpt-4o-mini',
+        sttModel: 'nova-3',
+        ttsVoice: 'alloy',
+        customInstructions: `You are an expert interviewer for: ${agentReq.domain}.\n\nTopics to cover:\n${agentReq.description}\n\nUse case:\n${agentReq.useCase}\n\nYou must ask questions related to these topics and evaluate the candidate's answers.`,
+        tools: builtInTools,
+        isActive: true,
+        createdBy: 'system',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+    });
+
+    let interviewTypeId: string | undefined;
+    if (agentId) {
+        const it = await adminService.createInterviewType('system', {
+            name: agentReq.title,
+            description: agentReq.description,
+            category: 'custom',
+            subtopics: agentReq.description.split(',').map(s => s.trim()).filter(Boolean),
+            agentConfigId: agentId,
+            agentConfigName: agentName,
+        });
+        interviewTypeId = it.id;
+    }
+
     // Final: set overall status to published
     const docCount = 420 + Math.floor(Math.random() * 600);
     await mongoDBService.updateAgentRequest(id, {
         status: 'published',
         kbDocCount: docCount,
+        agentId: agentId || undefined,
+        interviewTypeId,
     });
 }
+
+
