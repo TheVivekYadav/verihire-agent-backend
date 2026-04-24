@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, ChevronLeft, ChevronRight, ClipboardList, Cpu, Github, Home, Mic, Shield, User, X } from 'lucide-react';
+import { BookOpen, Bot, ChevronLeft, ChevronRight, ClipboardList, Cpu, Github, Home, Mic, Shield, Sparkles, User, X } from 'lucide-react';
+
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from './theme-toggle';
 // { href: '/interview', label: 'Interview', Icon: Mic, exact: false },
@@ -14,6 +15,7 @@ const NAV_ITEMS = [
   { href: '/dl', label: 'Digital Logic', Icon: Cpu, exact: false, beta: true },
   { href: '/profile', label: 'Profile', Icon: User, exact: false },
   { href: '/history', label: 'History', Icon: ClipboardList, exact: false },
+  { href: '/request-agent', label: 'Request Agent', Icon: Sparkles, exact: false },
 ] as const;
 
 interface AppSidebarProps {

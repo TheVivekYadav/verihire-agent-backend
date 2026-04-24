@@ -13,6 +13,7 @@ const isProtectedRoute = createRouteMatcher([
   '/projects(.*)',
   '/dsa(.*)',
   '/dl(.*)',
+  '/request-agent(.*)',
   '/api/token(.*)',
   '/api/connection-details',
   '/api/dashboard(.*)',
@@ -21,8 +22,10 @@ const isProtectedRoute = createRouteMatcher([
   '/api/dl(.*)',
   '/api/interview(.*)',
   '/api/billing(.*)',
+  '/api/agent-requests(.*)',
   // NOTE: /join/* and /api/rooms/*/info are intentionally NOT listed — public for candidates
 ]);
+
 
 
 export default clerkMiddleware(async (auth, req) => {

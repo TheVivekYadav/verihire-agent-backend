@@ -18,6 +18,7 @@ import {
   Grid2x2,
   LayoutDashboard,
   Settings,
+  Sparkles,
   Tag,
   Users,
   Wrench,
@@ -264,13 +265,8 @@ export function AdminSidebar({
               </span>
             </div>
           )}
-          <NavLink
-            href="/admin"
-            Icon={LayoutDashboard}
-            label="Dashboard"
-            collapsed={collapsed}
-            onClick={onCloseMobile}
-          />
+          <NavLink href="/admin" Icon={LayoutDashboard} label="Dashboard" collapsed={collapsed} onClick={onCloseMobile} />
+          <NavLink href="/admin/agent-requests" Icon={Sparkles} label="Agent Requests" collapsed={collapsed} onClick={onCloseMobile} />
 
           {!collapsed && (
             <div className="mb-1 mt-4 px-2">

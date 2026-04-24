@@ -14,6 +14,7 @@ import resumeRoutes from './resume.routes';
 import sqlRoutes from './sql.routes';
 import topicsRoutes from './topics.routes';
 import webhookRoutes from './webhook.routes';
+import agentRequestRoutes from './agentRequest.routes';
 
 const router = Router();
 
@@ -33,6 +34,7 @@ router.use('/webhooks', webhookRoutes);
 router.use('/billing', billingRoutes);
 router.use('/dsa', dsaRoutes);
 router.use('/dl', dlRoutes);
+router.use('/agent-requests', agentRequestRoutes);
 
 // Health check endpoint
 router.get('/health', (req, res) => {

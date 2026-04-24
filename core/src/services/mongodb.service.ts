@@ -1264,6 +1264,99 @@ export class MongoDBService {
         ]);
         return { sessions, total };
     }
+
+    // ── Agent Requests ─────────────────────────────────────────────────────────
+
+    async createAgentRequest(req: Omit<AgentRequest, 'id' | 'createdAt' | 'updatedAt'>): Promise<AgentRequest | null> {
+        if (!this.db) return null;
+        const { randomUUID } = await import('crypto');
+        const doc: AgentRequest = {
+            ...req,
+            id: randomUUID(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        };
+        await this.db.collection<AgentRequest>('agent_requests').insertOne(doc);
+        return doc;
+    }
+
+
+    async listAgentRequests(filter?: { userId?: string; status?: string }): Promise<AgentRequest[]> {
+        if (!this.db) return [];
+        const q: Record<string, unknown> = {};
+        if (filter?.userId) q.userId = filter.userId;
+        if (filter?.status) q.status = filter.status;
+        return this.db.collection<AgentRequest>('agent_requests').find(q).sort({ createdAt: -1 }).toArray();
+    }
+
+    async getAgentRequest(id: string): Promise<AgentRequest | null> {
+        if (!this.db) return null;
+        return this.db.collection<AgentRequest>('agent_requests').findOne({ id });
+    }
+
+    async updateAgentRequest(id: string, patch: Partial<AgentRequest>): Promise<boolean> {
+        if (!this.db) return false;
+        const result = await this.db.collection<AgentRequest>('agent_requests').updateOne(
+            { id },
+            { $set: { ...patch, updatedAt: new Date() } }
+        );
+        return result.modifiedCount > 0;
+    }
+
+    async updateAgentRequestStep(id: string, stepIndex: number, stepPatch: Partial<BuildStep>): Promise<boolean> {
+        if (!this.db) return false;
+        const setFields: Record<string, unknown> = { updatedAt: new Date() };
+        for (const [k, v] of Object.entries(stepPatch)) {
+            setFields[`buildSteps.${stepIndex}.${k}`] = v;
+        }
+        const result = await this.db.collection<AgentRequest>('agent_requests').updateOne(
+            { id },
+            { $set: setFields }
+        );
+        return result.modifiedCount > 0;
+    }
 }
 
+// ── Agent Request types (exported for use in controllers) ──────────────────
+
+export interface BuildStep {
+    key: string;
+    label: string;
+    detail: string;
+    status: 'pending' | 'running' | 'done' | 'error';
+    startedAt?: Date;
+    completedAt?: Date;
+}
+
+export interface AgentRequest {
+    id: string;
+    userId: string;
+    userName: string;
+    userEmail?: string;
+    domain: string;
+    title: string;
+    description: string;
+    useCase: string;
+    status: 'pending' | 'approved' | 'building' | 'published' | 'rejected';
+    buildSteps: BuildStep[];
+    rejectionReason?: string;
+    agentId?: string;
+    interviewTypeId?: string;
+    kbDocCount?: number;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export const DEFAULT_BUILD_STEPS: BuildStep[] = [
+    { key: 'approved',       label: 'Request Approved',           detail: 'Admin reviewed and approved your request',          status: 'pending' },
+    { key: 'agent',          label: 'Creating AI Agent',          detail: 'Configuring LLM, STT, and TTS models',              status: 'pending' },
+    { key: 'interview_type', label: 'Setting Up Interview Type',  detail: 'Defining subtopics and evaluation criteria',        status: 'pending' },
+    { key: 'google_scrape',  label: 'Scraping Google Scholar',    detail: 'Finding authoritative articles and research papers', status: 'pending' },
+    { key: 'yt_scrape',      label: 'Processing YouTube Videos',  detail: 'Extracting transcripts from tutorial videos',       status: 'pending' },
+    { key: 'kb_index',       label: 'Indexing Knowledge Base',    detail: 'Chunking and embedding documents for AI retrieval', status: 'pending' },
+    { key: 'test',           label: 'Running Test Interview',     detail: 'Verifying agent quality with a sample session',     status: 'pending' },
+    { key: 'publish',        label: 'Publishing Agent',           detail: 'Making the agent available for interviews',         status: 'pending' },
+];
+
 export const mongoDBService = new MongoDBService();
+
