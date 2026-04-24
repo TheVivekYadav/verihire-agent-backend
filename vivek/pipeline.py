@@ -15,6 +15,7 @@ from livekit.agents import AgentSession
 from livekit.plugins import deepgram, openai
 
 from generic_agent import GenericAgent
+from panel_context import PanelContext
 
 logger = logging.getLogger("verihire.pipeline")
 
@@ -105,6 +106,7 @@ def build_session(
     agent_config: Optional[dict] = None,
     interview_type_id: Optional[str] = None,
     agent_role: str = "primary",
+    panel_context: Optional[PanelContext] = None,
 ) -> Tuple[AgentSession, object]:
     """Build the ``(session, agent)`` pair for the given room.
 
@@ -166,6 +168,7 @@ def build_session(
         on_enter_webhook=on_enter_webhook,
         interview_type_id=resolved_interview_type_id,
         agent_role=agent_role,
+        panel_context=panel_context,
     )
 
     return session, agent

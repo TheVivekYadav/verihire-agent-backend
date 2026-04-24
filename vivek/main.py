@@ -1,6 +1,8 @@
+import asyncio
 import json
 import logging
 import os
+import uuid
 from dotenv import load_dotenv
 
 import httpx
@@ -17,6 +19,15 @@ from livekit.agents.voice import MetricsCollectedEvent
 from livekit.plugins import silero
 
 from pipeline import build_session, parse_room_name, RoomInfo, RoomKind
+from panel_context import (
+    PanelContext,
+    Panelist,
+    is_agent_identity,
+    is_admin_identity,
+    is_panelist_identity,
+    is_candidate_identity,
+)
+from floor_manager import FloorManager
 
 logger = logging.getLogger("verihire-voice-agent")
 
@@ -238,13 +249,119 @@ async def entrypoint(ctx: JobContext):
     else:
         logger.warning("Agent config %s not found; using hardcoded defaults", agent_config_id)
 
+    # ── Build PanelContext from room/job metadata ─────────────────────────────
+    raw_meta = _parse_metadata(room_metadata, "Room")
+    panel_mode = raw_meta.get("panelMode", False)
+    shared_session_id = raw_meta.get("sessionId") or str(uuid.uuid4())
+
+    panel_context = PanelContext(
+        room_name=room_name,
+        candidate_user_id=room_info.user_id,
+        candidate_name="Candidate",
+        topic=room_info.topic,
+        session_id=shared_session_id,
+        panel_mode=bool(panel_mode),
+    )
+
+    # Pre-populate panelists from room metadata (set when admin creates room)
+    for p in raw_meta.get("panelists", []):
+        if isinstance(p, dict) and p.get("identity") and p.get("name"):
+            panel_context.add_panelist(
+                identity=p["identity"],
+                name=p["name"],
+                role=p.get("role", "Panelist"),
+                is_agent=p.get("isAgent", False),
+            )
+
     session, agent = build_session(
         room_info,
         ctx.proc.userdata["vad"],
         agent_config,
         interview_type_id=interview_type_id,
         agent_role=agent_role,
+        panel_context=panel_context,
     )
+
+    # ── FloorManager ─────────────────────────────────────────────────────────
+    agent_local_identity = getattr(
+        getattr(ctx.room, "local_participant", None), "identity", agent_role
+    )
+
+    async def _ai_should_speak() -> None:
+        """Called by FloorManager after 5s silence — agent takes stage naturally."""
+        try:
+            await agent.session.generate_reply(
+                instructions=(
+                    "There has been a 5-second pause. Politely say something like "
+                    "'I have a few follow-up questions — may I?' and then ask your "
+                    "next interview question naturally."
+                )
+            )
+        except Exception as exc:
+            logger.debug("AI silence-takeover reply error: %s", exc)
+
+    from room_events import publish_room_event as _pub
+    floor_manager = FloorManager(
+        room=ctx.room,
+        agent_identity=agent_local_identity,
+        agent_name="AI Interviewer",
+        publisher=_pub,
+        on_ai_should_speak=_ai_should_speak,
+    )
+
+    # ── Auto-detect candidate from room participants ───────────────────────────
+    # Scan participants already in room
+    for p in ctx.room.remote_participants.values():
+        ident = p.identity
+        if is_candidate_identity(ident) and panel_context.candidate_user_id == room_info.user_id:
+            panel_context.candidate_user_id = ident
+            panel_context.candidate_name = p.name or ident
+            room_info = RoomInfo(
+                room_name=room_info.room_name,
+                kind=room_info.kind,
+                user_id=ident,
+                topic=room_info.topic,
+            )
+            logger.info("Auto-detected candidate from existing participants: %s", ident)
+        elif is_panelist_identity(ident):
+            parts = ident.split("-", 2)  # panelist-{name}-{userId}
+            pname = parts[1] if len(parts) > 1 else p.name or ident
+            panel_context.add_panelist(identity=ident, name=pname, role="Panelist")
+
+    # Listen for new participants joining
+    try:
+        from livekit.rtc import RoomEvent  # type: ignore[import]
+
+        def _on_participant_connected(participant: object) -> None:
+            ident = getattr(participant, "identity", "")
+            pname = getattr(participant, "name", "") or ident
+
+            if is_candidate_identity(ident):
+                # First non-admin, non-agent, non-panelist participant = candidate
+                if panel_context.candidate_user_id in (room_name, room_info.user_id, ""):
+                    panel_context.candidate_user_id = ident
+                    panel_context.candidate_name = pname
+                    logger.info("Auto-detected candidate on join: %s (%s)", ident, pname)
+                    # Also update agent's user_id for correct webhook saves
+                    if hasattr(agent, "user_id"):
+                        agent.user_id = ident  # type: ignore[attr-defined]
+
+            elif is_panelist_identity(ident):
+                parts = ident.split("-", 2)
+                p_name = parts[1] if len(parts) > 1 else pname
+                panel_context.add_panelist(identity=ident, name=p_name, role="Panelist")
+
+        ctx.room.on(RoomEvent.ParticipantConnected, _on_participant_connected)
+
+        def _on_participant_disconnected(participant: object) -> None:
+            ident = getattr(participant, "identity", "")
+            panel_context.remove_panelist(ident)
+            asyncio.create_task(floor_manager.on_participant_left(ident))
+
+        ctx.room.on(RoomEvent.ParticipantDisconnected, _on_participant_disconnected)
+        logger.info("Panel participant listeners registered")
+    except Exception as exc:
+        logger.warning("Could not register participant listeners: %s", exc)
 
     # Set up metrics collection
     usage_collector = metrics.UsageCollector()

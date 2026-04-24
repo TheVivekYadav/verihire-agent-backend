@@ -63,6 +63,18 @@ export default function AdminDsaAttemptsPage() {
 
   const totalPages = pagination?.totalPages ?? 1;
 
+  const handleUnlock = async (id: string) => {
+    if (!confirm('Are you sure you want to bypass the trial timer for this attempt?')) return;
+    try {
+      const res = await fetch(`/api/admin/dsa/attempts/${id}/unlock`, { method: 'POST' });
+      if (!res.ok) throw new Error('Failed to unlock');
+      alert('Attempt unlocked successfully');
+      fetchAttempts(page);
+    } catch (e) {
+      alert('Error unlocking attempt');
+    }
+  };
+
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
       <div className="mb-6">
@@ -149,51 +161,65 @@ export default function AdminDsaAttemptsPage() {
               </tr>
             </thead>
             <tbody>
-              {attempts.map((a, i) => (
-                <tr
-                  key={a.id}
-                  className={`border-border border-b last:border-0 ${i % 2 === 0 ? '' : 'bg-muted/20'}`}
-                >
-                  <td className="text-muted-foreground max-w-[120px] truncate px-4 py-3 font-mono text-xs">
-                    {a.userId}
-                  </td>
-                  <td className="text-muted-foreground max-w-[120px] truncate px-4 py-3 font-mono text-xs">
-                    {a.problemId}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS_STYLES[a.status] ?? 'bg-muted text-muted-foreground'}`}
-                    >
-                      {a.status.replace('_', ' ')}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${a.isBlocked ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300' : 'bg-muted text-muted-foreground'}`}
-                    >
-                      {a.isBlocked ? 'Yes' : 'No'}
-                    </span>
-                  </td>
-                  <td className="text-muted-foreground px-4 py-3 text-center text-sm">
-                    {a.totalHintsUsed}
-                  </td>
-                  <td className="text-muted-foreground px-4 py-3 text-xs">
-                    {new Date(a.trialEndsAt).toLocaleDateString()}
-                  </td>
-                  <td className="text-muted-foreground px-4 py-3 text-xs">
-                    {new Date(a.createdAt).toLocaleDateString()}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Link
-                      href={`/admin/dsa/conversations/${a.id}`}
-                      className="text-muted-foreground hover:text-foreground rounded p-1"
-                      title="View conversation"
-                    >
-                      <Eye className="h-4 w-4" />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
+              {attempts.map((a, i) => {
+                const isTimerActive = a.status === 'in_trial' && Date.now() < new Date(a.trialEndsAt).getTime();
+                return (
+                  <tr
+                    key={a.id}
+                    className={`border-border border-b last:border-0 ${i % 2 === 0 ? '' : 'bg-muted/20'}`}
+                  >
+                    <td className="text-muted-foreground max-w-[120px] truncate px-4 py-3 font-mono text-xs">
+                      {a.userId}
+                    </td>
+                    <td className="text-muted-foreground max-w-[120px] truncate px-4 py-3 font-mono text-xs">
+                      {a.problemId}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS_STYLES[a.status] ?? 'bg-muted text-muted-foreground'}`}
+                      >
+                        {a.status.replace('_', ' ')}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${a.isBlocked ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300' : 'bg-muted text-muted-foreground'}`}
+                      >
+                        {a.isBlocked ? 'Yes' : 'No'}
+                      </span>
+                    </td>
+                    <td className="text-muted-foreground px-4 py-3 text-center text-sm">
+                      {a.totalHintsUsed}
+                    </td>
+                    <td className="text-muted-foreground px-4 py-3 text-xs">
+                      {new Date(a.trialEndsAt).toLocaleDateString()}
+                    </td>
+                    <td className="text-muted-foreground px-4 py-3 text-xs">
+                      {new Date(a.createdAt).toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        {isTimerActive && (
+                          <button
+                            onClick={() => handleUnlock(a.id)}
+                            className="text-xs font-medium text-emerald-500 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-300"
+                            title="Unlock coding phase"
+                          >
+                            Unlock
+                          </button>
+                        )}
+                        <Link
+                          href={`/admin/dsa/conversations/${a.id}`}
+                          className="text-muted-foreground hover:text-foreground rounded p-1"
+                          title="View conversation"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

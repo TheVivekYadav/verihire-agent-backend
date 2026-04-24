@@ -8,6 +8,7 @@ import httpx
 from livekit.agents.llm import function_tool
 
 from agent_events import log_agent_event
+from agent_context import fetch_focused_rag_context
 from room_events import publish_room_event
 
 
@@ -133,6 +134,29 @@ def build_dynamic_tools(
                 agent_secret = os.getenv("AGENT_SECRET")
                 headers = {"Content-Type": "application/json", "X-Agent-Secret": agent_secret or ""}
 
+                # ── Mid-session RAG lookup ───────────────────────────────
+                # Before hitting the webhook, search the knowledge base with
+                # the tool's arguments as the query. This means the agent has
+                # full domain context and doesn't need to ask the candidate
+                # for information it should already know.
+                if _interview_type_id and not is_end_interview_tool(function_name):
+                    rag_query = " ".join(
+                        str(v) for v in arguments.values() if isinstance(v, (str, int, float))
+                    ) or topic
+                    rag_ctx = await fetch_focused_rag_context(
+                        user_id=user_id,
+                        session_id=session_id,
+                        interview_type_id=_interview_type_id,
+                        query=rag_query,
+                    )
+                    if rag_ctx:
+                        payload["rag_context"] = rag_ctx
+                        logger.info(
+                            "Tool '%s': injected %d chars of RAG context into payload",
+                            function_name,
+                            len(rag_ctx),
+                        )
+
                 last_exc: Optional[Exception] = None
                 for attempt in range(2):
                     try:
@@ -160,6 +184,10 @@ def build_dynamic_tools(
                                 await publish_event(room, {"type": "tool_success", "tool": function_name})
                                 if is_end_interview_tool(function_name):
                                     await publish_event(room, {"type": "interview_ended"})
+                            # For endInterview: return a short sentence so the LLM
+                            # says only a brief sign-off, not the full score/summary.
+                            if is_end_interview_tool(function_name):
+                                return "Interview results saved."
                             return data.get("message") or data.get("context") or "Success"
 
                         reason = f"HTTP {rsp.status_code}: {rsp.text[:300]}"

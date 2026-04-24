@@ -4,6 +4,7 @@ import agentsRoutes from './agents.routes';
 import authRoutes from './auth.routes';
 import billingRoutes from './billing.routes';
 import dashboardRoutes from './dashboard.routes';
+import dlRoutes from './dl.routes';
 import dsaRoutes from './dsa.routes';
 import githubRoutes from './github.routes';
 import interviewRoutes from './interview.routes';
@@ -13,6 +14,7 @@ import resumeRoutes from './resume.routes';
 import sqlRoutes from './sql.routes';
 import topicsRoutes from './topics.routes';
 import webhookRoutes from './webhook.routes';
+import agentRequestRoutes from './agentRequest.routes';
 
 const router = Router();
 
@@ -31,6 +33,8 @@ router.use('/agents', agentsRoutes);
 router.use('/webhooks', webhookRoutes);
 router.use('/billing', billingRoutes);
 router.use('/dsa', dsaRoutes);
+router.use('/dl', dlRoutes);
+router.use('/agent-requests', agentRequestRoutes);
 
 // Health check endpoint
 router.get('/health', (req, res) => {
@@ -62,6 +66,7 @@ router.get('/', (req, res) => {
             webhooks: '/api/webhooks',
             billing: '/api/billing',
             dsa: '/api/dsa',
+            dl: '/api/dl',
         }
     });
 });

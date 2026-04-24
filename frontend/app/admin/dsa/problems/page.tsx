@@ -17,6 +17,7 @@ interface DsaProblem {
   difficulty: 'easy' | 'medium' | 'hard';
   category: string;
   tags: string[];
+  testCases: { id: string; isHidden: boolean }[];
   createdAt: string;
 }
 
@@ -136,6 +137,7 @@ export default function AdminDsaProblemsPage() {
                 <th className="text-muted-foreground px-4 py-3 font-medium">Title</th>
                 <th className="text-muted-foreground px-4 py-3 font-medium">Difficulty</th>
                 <th className="text-muted-foreground px-4 py-3 font-medium">Category</th>
+                <th className="text-muted-foreground px-4 py-3 font-medium">Test Cases</th>
                 <th className="text-muted-foreground px-4 py-3 font-medium">Created</th>
                 <th className="text-muted-foreground px-4 py-3 font-medium">Actions</th>
               </tr>
@@ -157,6 +159,10 @@ export default function AdminDsaProblemsPage() {
                     </span>
                   </td>
                   <td className="text-muted-foreground px-4 py-3">{p.category}</td>
+                  <td className="text-muted-foreground px-4 py-3 font-mono text-xs">
+                    {(p.testCases ?? []).filter(tc => !tc.isHidden).length} vis ·{' '}
+                    {(p.testCases ?? []).filter(tc => tc.isHidden).length} hid
+                  </td>
                   <td className="text-muted-foreground px-4 py-3 text-xs">
                     {new Date(p.createdAt).toLocaleDateString()}
                   </td>

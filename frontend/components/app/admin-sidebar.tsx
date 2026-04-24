@@ -12,11 +12,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Code2,
+  Cpu,
   Database,
   FileText,
   Grid2x2,
   LayoutDashboard,
   Settings,
+  Sparkles,
   Tag,
   Users,
   Wrench,
@@ -40,6 +42,12 @@ const DSA_ITEMS = [
   { href: '/admin/dsa/problems', Icon: Code2, label: 'Problems' },
   { href: '/admin/dsa/attempts', Icon: FileText, label: 'Attempts' },
   { href: '/admin/dsa/config', Icon: Settings, label: 'Config' },
+] as const;
+
+const DL_ITEMS = [
+  { href: '/admin/dl/circuits', Icon: Cpu, label: 'Circuits' },
+  { href: '/admin/dl/sessions', Icon: FileText, label: 'Sessions' },
+  { href: '/admin/dl/config', Icon: Settings, label: 'Config' },
 ] as const;
 
 const MONITOR_ITEMS = [
@@ -257,13 +265,8 @@ export function AdminSidebar({
               </span>
             </div>
           )}
-          <NavLink
-            href="/admin"
-            Icon={LayoutDashboard}
-            label="Dashboard"
-            collapsed={collapsed}
-            onClick={onCloseMobile}
-          />
+          <NavLink href="/admin" Icon={LayoutDashboard} label="Dashboard" collapsed={collapsed} onClick={onCloseMobile} />
+          <NavLink href="/admin/agent-requests" Icon={Sparkles} label="Agent Requests" collapsed={collapsed} onClick={onCloseMobile} />
 
           {!collapsed && (
             <div className="mb-1 mt-4 px-2">
@@ -285,6 +288,13 @@ export function AdminSidebar({
             label="DSA Practice"
             icon={Code2}
             items={DSA_ITEMS}
+            collapsed={collapsed}
+            onItemClick={onCloseMobile}
+          />
+          <NavGroup
+            label="DL Practice"
+            icon={Cpu}
+            items={DL_ITEMS}
             collapsed={collapsed}
             onItemClick={onCloseMobile}
           />

@@ -1257,7 +1257,7 @@ router.get('/dsa/problems', async (req, res) => {
 /**
  * POST /api/admin/dsa/problems
  * Create a new DSA problem.
- * Body: { title, description, difficulty, category, tags, solution, solutionExplanation }
+ * Body: { title, description, difficulty, category, tags, solution, solutionExplanation, testCases?, starterCode? }
  */
 router.post('/dsa/problems', activityLogger, async (req, res) => {
     try {
@@ -1265,21 +1265,14 @@ router.post('/dsa/problems', activityLogger, async (req, res) => {
         if (!adminId) return res.status(401).json({ error: 'Unauthorized' });
 
         const {
-            title,
-            description,
-            difficulty,
-            category,
-            tags,
-            solution,
-            solutionExplanation,
+            title, description, difficulty, category, tags,
+            solution, solutionExplanation, testCases, starterCode,
         } = req.body as {
-            title?: string;
-            description?: string;
-            difficulty?: string;
-            category?: string;
-            tags?: string[];
-            solution?: string;
+            title?: string; description?: string; difficulty?: string;
+            category?: string; tags?: string[]; solution?: string;
             solutionExplanation?: string;
+            testCases?: import('../services/mongodb.service').DsaTestCase[];
+            starterCode?: Record<string, string>;
         };
 
         if (!title || !description || !difficulty || !category || !solution) {
@@ -1292,13 +1285,14 @@ router.post('/dsa/problems', activityLogger, async (req, res) => {
         }
 
         const problem = await dsaService.createProblem(adminId, {
-            title,
-            description,
+            title, description,
             difficulty: difficulty as 'easy' | 'medium' | 'hard',
             category,
             tags: Array.isArray(tags) ? tags : [],
             solution,
             solutionExplanation: solutionExplanation ?? '',
+            testCases: Array.isArray(testCases) ? testCases : [],
+            starterCode: starterCode ?? {},
         });
         res.status(201).json({ problem });
     } catch (error) {
@@ -1313,15 +1307,13 @@ router.post('/dsa/problems', activityLogger, async (req, res) => {
  */
 router.put('/dsa/problems/:id', activityLogger, async (req, res) => {
     try {
-        const { title, description, difficulty, category, tags, solution, solutionExplanation } =
+        const { title, description, difficulty, category, tags, solution, solutionExplanation, testCases, starterCode } =
             req.body as {
-                title?: string;
-                description?: string;
-                difficulty?: string;
-                category?: string;
-                tags?: string[];
-                solution?: string;
+                title?: string; description?: string; difficulty?: string;
+                category?: string; tags?: string[]; solution?: string;
                 solutionExplanation?: string;
+                testCases?: import('../services/mongodb.service').DsaTestCase[];
+                starterCode?: Record<string, string>;
             };
 
         if (difficulty && !['easy', 'medium', 'hard'].includes(difficulty)) {
@@ -1336,6 +1328,8 @@ router.put('/dsa/problems/:id', activityLogger, async (req, res) => {
             ...(Array.isArray(tags) && { tags }),
             ...(solution !== undefined && { solution }),
             ...(solutionExplanation !== undefined && { solutionExplanation }),
+            ...(Array.isArray(testCases) && { testCases }),
+            ...(starterCode !== undefined && { starterCode }),
         });
 
         if (!updated) return res.status(404).json({ error: 'Problem not found' });
@@ -1345,6 +1339,50 @@ router.put('/dsa/problems/:id', activityLogger, async (req, res) => {
         res.status(500).json({ error: 'Internal server error' });
     }
 });
+
+/**
+ * POST /api/admin/dsa/generate-test-cases
+ * Use OpenAI to auto-generate test cases for a DSA problem.
+ * Body: { description: string; solution: string }
+ */
+router.post('/dsa/generate-test-cases', async (req, res) => {
+    try {
+        const { description, solution } = req.body as { description?: string; solution?: string };
+        if (!description || !solution) {
+            return res.status(400).json({ error: 'description and solution are required' });
+        }
+        const config = await dsaService.getAdminConfig();
+        const { default: OpenAI } = await import('openai');
+        const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+        const completion = await openai.chat.completions.create({
+            model: config.aiModel ?? 'gpt-4o-mini',
+            response_format: { type: 'json_object' },
+            messages: [
+                {
+                    role: 'system',
+                    content: 'You are an expert software engineer. Generate test cases for a DSA coding problem. Return JSON: { "testCases": [ { "input": "...", "expectedOutput": "...", "isHidden": false } ] }. Generate 3 visible and 3 hidden test cases. Input and expectedOutput are plain strings that will be passed via stdin/stdout.',
+                },
+                {
+                    role: 'user',
+                    content: `Problem Description:\n${description}\n\nReference Solution (use this to determine correct outputs):\n${solution}`,
+                },
+            ],
+        });
+        const text = completion.choices[0]?.message?.content ?? '{}';
+        const parsed = JSON.parse(text) as { testCases?: { input: string; expectedOutput: string; isHidden?: boolean }[] };
+        const testCases = (parsed.testCases ?? []).map((tc, i) => ({
+            id: `ai_tc_${Date.now()}_${i}`,
+            input: tc.input ?? '',
+            expectedOutput: tc.expectedOutput ?? '',
+            isHidden: tc.isHidden ?? false,
+        }));
+        res.json({ testCases });
+    } catch (error) {
+        console.error('[Admin DSA] Error generating test cases:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 
 /**
  * DELETE /api/admin/dsa/problems/:id
@@ -1357,6 +1395,38 @@ router.delete('/dsa/problems/:id', activityLogger, async (req, res) => {
         res.json({ success: true });
     } catch (error) {
         console.error('[Admin DSA] Error deleting problem:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/admin/dsa/attempts/:id/unlock
+ * Manually unlock the coding phase for an attempt (bypass the trial timer).
+ */
+router.post('/dsa/attempts/:id/unlock', activityLogger, async (req, res) => {
+    try {
+        const adminId = req.user?.id;
+        if (!adminId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const { mongoDBService } = await import('../services/mongodb.service');
+        const db = (mongoDBService as any).db;
+        if (!db) {
+            return res.status(500).json({ error: 'Database not initialized' });
+        }
+
+        const attemptId = req.params.id;
+        const result = await db.collection('dsa_attempts').updateOne(
+            { id: attemptId },
+            { $set: { trialEndsAt: new Date(Date.now() - 1000) } }
+        );
+
+        if (result.matchedCount === 0) {
+            return res.status(404).json({ error: 'Attempt not found' });
+        }
+
+        res.json({ success: true });
+    } catch (error) {
+        console.error('[Admin DSA] Error unlocking attempt:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -1407,6 +1477,314 @@ router.get('/dsa/conversations/:attemptId', async (req, res) => {
         res.json({ conversation });
     } catch (error) {
         console.error('[Admin DSA] Error fetching conversation:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// ── Digital Logic Admin Routes ─────────────────────────────────────────────────
+
+import { dlService } from '../services/dl.service';
+
+/**
+ * GET /api/admin/dl/config
+ * Return the current DL interview configuration.
+ */
+router.get('/dl/config', async (_req, res) => {
+    try {
+        const config = await dlService.getAdminConfig();
+        res.json({ config });
+    } catch (error) {
+        console.error('[Admin DL] Error fetching config:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * PUT /api/admin/dl/config
+ * Update the DL interview configuration.
+ */
+router.put('/dl/config', async (req, res) => {
+    try {
+        const adminId = req.user?.id;
+        if (!adminId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const {
+            aiModel,
+            systemPromptQuestion,
+            systemPromptEvaluate,
+            systemPromptFinal,
+            maxQuestionsPerSession,
+        } = req.body as {
+            aiModel?: string;
+            systemPromptQuestion?: string;
+            systemPromptEvaluate?: string;
+            systemPromptFinal?: string;
+            maxQuestionsPerSession?: number;
+        };
+
+        if (
+            maxQuestionsPerSession !== undefined &&
+            (typeof maxQuestionsPerSession !== 'number' || maxQuestionsPerSession < 1)
+        ) {
+            return res.status(400).json({ error: 'maxQuestionsPerSession must be a positive integer' });
+        }
+
+        const config = await dlService.updateAdminConfig(adminId, {
+            ...(aiModel && { aiModel }),
+            ...(systemPromptQuestion && { systemPromptQuestion }),
+            ...(systemPromptEvaluate && { systemPromptEvaluate }),
+            ...(systemPromptFinal && { systemPromptFinal }),
+            ...(maxQuestionsPerSession !== undefined && { maxQuestionsPerSession }),
+        });
+        res.json({ config });
+    } catch (error) {
+        console.error('[Admin DL] Error updating config:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/dl/circuits
+ * List all digital logic circuits (full data including conceptualNotes).
+ */
+router.get('/dl/circuits', async (req, res) => {
+    try {
+        const { difficulty, category } = req.query as {
+            difficulty?: string;
+            category?: string;
+        };
+        const circuits = await mongoDBService.listDlCircuits({ difficulty, category });
+        res.json({ circuits });
+    } catch (error) {
+        console.error('[Admin DL] Error listing circuits:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/admin/dl/circuits
+ * Create a new digital logic circuit.
+ * Body: { title, description, difficulty, category, tags, inputs, outputs, gates, conceptualNotes }
+ */
+router.post('/dl/circuits', activityLogger, async (req, res) => {
+    try {
+        const adminId = req.user?.id;
+        if (!adminId) return res.status(401).json({ error: 'Unauthorized' });
+
+        const {
+            title,
+            description,
+            difficulty,
+            category,
+            tags,
+            inputs,
+            outputs,
+            gates,
+            conceptualNotes,
+        } = req.body as {
+            title?: string;
+            description?: string;
+            difficulty?: string;
+            category?: string;
+            tags?: string[];
+            inputs?: string[];
+            outputs?: string[];
+            gates?: import('../services/mongodb.service').DlGate[];
+            conceptualNotes?: string;
+        };
+
+        if (!title || !description || !difficulty || !category || !inputs || !outputs || !gates || !conceptualNotes) {
+            return res.status(400).json({
+                error: 'title, description, difficulty, category, inputs, outputs, gates, and conceptualNotes are required',
+            });
+        }
+        if (!['easy', 'medium', 'hard'].includes(difficulty)) {
+            return res.status(400).json({ error: 'difficulty must be easy, medium, or hard' });
+        }
+
+        const circuit = await dlService.createCircuit(adminId, {
+            title,
+            description,
+            difficulty: difficulty as 'easy' | 'medium' | 'hard',
+            category,
+            tags: Array.isArray(tags) ? tags : [],
+            inputs,
+            outputs,
+            gates,
+            conceptualNotes,
+        });
+
+        res.status(201).json({ circuit });
+    } catch (err: unknown) {
+        const error = err as Error & { statusCode?: number };
+        const statusCode = error.statusCode ?? 500;
+        if (statusCode !== 500) {
+            return res.status(statusCode).json({ error: error.message });
+        }
+        console.error('[Admin DL] Error creating circuit:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/dl/circuits/:id
+ * Get a single digital logic circuit by ID.
+ */
+router.get('/dl/circuits/:id', async (req, res) => {
+    try {
+        const circuit = await dlService.getCircuit(req.params.id);
+        if (!circuit) return res.status(404).json({ error: 'Circuit not found' });
+        res.json({ circuit });
+    } catch (error) {
+        console.error('[Admin DL] Error fetching circuit:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * PUT /api/admin/dl/circuits/:id
+ * Update an existing digital logic circuit.
+ */
+router.put('/dl/circuits/:id', activityLogger, async (req, res) => {
+    try {
+        const {
+            title,
+            description,
+            difficulty,
+            category,
+            tags,
+            inputs,
+            outputs,
+            gates,
+            conceptualNotes,
+        } = req.body as {
+            title?: string;
+            description?: string;
+            difficulty?: string;
+            category?: string;
+            tags?: string[];
+            inputs?: string[];
+            outputs?: string[];
+            gates?: import('../services/mongodb.service').DlGate[];
+            conceptualNotes?: string;
+        };
+
+        if (difficulty !== undefined && !['easy', 'medium', 'hard'].includes(difficulty)) {
+            return res.status(400).json({ error: 'difficulty must be easy, medium, or hard' });
+        }
+
+        const updated = await dlService.updateCircuit(req.params.id, {
+            ...(title !== undefined && { title }),
+            ...(description !== undefined && { description }),
+            ...(difficulty !== undefined && { difficulty: difficulty as 'easy' | 'medium' | 'hard' }),
+            ...(category !== undefined && { category }),
+            ...(tags !== undefined && { tags }),
+            ...(inputs !== undefined && { inputs }),
+            ...(outputs !== undefined && { outputs }),
+            ...(gates !== undefined && { gates }),
+            ...(conceptualNotes !== undefined && { conceptualNotes }),
+        });
+
+        if (!updated) return res.status(404).json({ error: 'Circuit not found' });
+        res.json({ circuit: updated });
+    } catch (err: unknown) {
+        const error = err as Error & { statusCode?: number };
+        const statusCode = error.statusCode ?? 500;
+        if (statusCode !== 500) {
+            return res.status(statusCode).json({ error: error.message });
+        }
+        console.error('[Admin DL] Error updating circuit:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * DELETE /api/admin/dl/circuits/:id
+ * Delete a digital logic circuit and its Qdrant vector entry.
+ */
+router.delete('/dl/circuits/:id', activityLogger, async (req, res) => {
+    try {
+        const deleted = await dlService.deleteCircuit(req.params.id);
+        if (!deleted) return res.status(404).json({ error: 'Circuit not found' });
+        res.json({ success: true });
+    } catch (error) {
+        console.error('[Admin DL] Error deleting circuit:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * POST /api/admin/dl/seed
+ * Seed the default DL circuits into MongoDB (skips existing titles).
+ * Returns { created: number, skipped: number }
+ */
+router.post('/dl/seed', activityLogger, async (req, res) => {
+    try {
+        const adminId = req.auth?.userId ?? 'admin_seed';
+        const existing = await mongoDBService.listDlCircuits();
+        const existingTitles = new Set(existing.map((c) => c.title));
+
+        const DEFAULT_CIRCUITS = [
+            { title: '2-Input AND Gate', description: 'A single 2-input AND gate. Output is 1 only when both inputs are 1.', difficulty: 'easy' as const, category: 'Basic Gates', tags: ['AND', 'combinational'], inputs: ['A', 'B'], outputs: ['G1'], gates: [{ id: 'G1', type: 'AND' as const, inputs: ['A', 'B'], label: 'AND' }], conceptualNotes: 'The AND gate implements logical conjunction. Output HIGH only when ALL inputs are HIGH. Boolean: Y = A·B. Truth table: 00→0, 01→0, 10→0, 11→1.' },
+            { title: '2-Input OR Gate', description: 'A single 2-input OR gate. Output is 1 when at least one input is 1.', difficulty: 'easy' as const, category: 'Basic Gates', tags: ['OR', 'combinational'], inputs: ['A', 'B'], outputs: ['G1'], gates: [{ id: 'G1', type: 'OR' as const, inputs: ['A', 'B'], label: 'OR' }], conceptualNotes: 'The OR gate implements logical disjunction. Output HIGH when at least one input is HIGH. Boolean: Y = A+B. Truth table: 00→0, 01→1, 10→1, 11→1.' },
+            { title: 'NOT Gate (Inverter)', description: 'A single NOT gate. Output is the complement of the input.', difficulty: 'easy' as const, category: 'Basic Gates', tags: ['NOT', 'inverter', 'combinational'], inputs: ['A'], outputs: ['G1'], gates: [{ id: 'G1', type: 'NOT' as const, inputs: ['A'], label: 'NOT' }], conceptualNotes: "NOT gate negates its single input. Boolean: Y = A'. Truth table: 0→1, 1→0." },
+            { title: 'NAND Gate', description: 'A 2-input NAND gate (universal gate). Output is 0 only when both inputs are 1.', difficulty: 'easy' as const, category: 'Basic Gates', tags: ['NAND', 'universal', 'combinational'], inputs: ['A', 'B'], outputs: ['G1'], gates: [{ id: 'G1', type: 'NAND' as const, inputs: ['A', 'B'], label: 'NAND' }], conceptualNotes: "NAND is universal — any Boolean function can be implemented using only NAND gates. Boolean: Y = (A·B)'. Truth table: 00→1, 01→1, 10→1, 11→0." },
+            { title: 'NOR Gate', description: 'A 2-input NOR gate (universal gate). Output is 1 only when both inputs are 0.', difficulty: 'easy' as const, category: 'Basic Gates', tags: ['NOR', 'universal', 'combinational'], inputs: ['A', 'B'], outputs: ['G1'], gates: [{ id: 'G1', type: 'NOR' as const, inputs: ['A', 'B'], label: 'NOR' }], conceptualNotes: "NOR is universal. Boolean: Y = (A+B)'. Truth table: 00→1, 01→0, 10→0, 11→0." },
+            { title: 'XOR Gate', description: '2-input XOR gate. Output is 1 when inputs differ.', difficulty: 'easy' as const, category: 'Basic Gates', tags: ['XOR', 'combinational'], inputs: ['A', 'B'], outputs: ['G1'], gates: [{ id: 'G1', type: 'XOR' as const, inputs: ['A', 'B'], label: 'XOR' }], conceptualNotes: "XOR outputs HIGH when odd number of inputs are HIGH. Boolean: Y = A⊕B. Truth table: 00→0, 01→1, 10→1, 11→0." },
+            { title: 'Half Adder', description: 'Adds two 1-bit numbers. Produces Sum (XOR) and Carry (AND).', difficulty: 'medium' as const, category: 'Arithmetic', tags: ['adder', 'XOR', 'AND', 'combinational'], inputs: ['A', 'B'], outputs: ['SUM', 'CARRY'], gates: [{ id: 'SUM', type: 'XOR' as const, inputs: ['A', 'B'], label: 'Sum' }, { id: 'CARRY', type: 'AND' as const, inputs: ['A', 'B'], label: 'Carry' }], conceptualNotes: 'Half adder computes binary sum of two bits. Sum = A⊕B, Carry = A·B. Building block for multi-bit adders.' },
+            { title: '2:1 Multiplexer (MUX)', description: 'Selects one of two data inputs (D0, D1) based on selector S.', difficulty: 'medium' as const, category: 'Data Routing', tags: ['MUX', 'selector', 'combinational'], inputs: ['D0', 'D1', 'S'], outputs: ['OUT'], gates: [{ id: 'NOT_S', type: 'NOT' as const, inputs: ['S'], label: "S'" }, { id: 'AND0', type: 'AND' as const, inputs: ['D0', 'NOT_S'], label: 'D0·S̄' }, { id: 'AND1', type: 'AND' as const, inputs: ['D1', 'S'], label: 'D1·S' }, { id: 'OUT', type: 'OR' as const, inputs: ['AND0', 'AND1'], label: 'Y' }], conceptualNotes: "2:1 MUX routes one of two inputs to output. Boolean: Y = D0·S' + D1·S." },
+            { title: 'Full Adder', description: 'Adds three 1-bit inputs (A, B, Cin) producing Sum and Carry-out.', difficulty: 'medium' as const, category: 'Arithmetic', tags: ['adder', 'full adder', 'combinational'], inputs: ['A', 'B', 'Cin'], outputs: ['SUM', 'COUT'], gates: [{ id: 'XOR1', type: 'XOR' as const, inputs: ['A', 'B'], label: 'A⊕B' }, { id: 'SUM', type: 'XOR' as const, inputs: ['XOR1', 'Cin'], label: 'Sum' }, { id: 'AND1', type: 'AND' as const, inputs: ['A', 'B'], label: 'A·B' }, { id: 'AND2', type: 'AND' as const, inputs: ['XOR1', 'Cin'], label: '(A⊕B)·Cin' }, { id: 'COUT', type: 'OR' as const, inputs: ['AND1', 'AND2'], label: 'Cout' }], conceptualNotes: 'Full adder: Sum = A⊕B⊕Cin; Cout = A·B + Cin·(A⊕B). Chains to form ripple-carry adders.' },
+            { title: '3-Input Majority Gate', description: 'Output is 1 when the majority (2 or 3) of inputs A, B, C are 1.', difficulty: 'hard' as const, category: 'Logic Functions', tags: ['majority', 'combinational', 'SOP'], inputs: ['A', 'B', 'C'], outputs: ['OUT'], gates: [{ id: 'AB', type: 'AND' as const, inputs: ['A', 'B'], label: 'A·B' }, { id: 'AC', type: 'AND' as const, inputs: ['A', 'C'], label: 'A·C' }, { id: 'BC', type: 'AND' as const, inputs: ['B', 'C'], label: 'B·C' }, { id: 'OUT', type: 'OR' as const, inputs: ['AB', 'AC', 'BC'], label: 'Majority' }], conceptualNotes: '3-input majority: HIGH when ≥2 of 3 inputs are HIGH. SOP: Y = A·B + A·C + B·C.' },
+            { title: '4-to-2 Priority Encoder', description: 'Encodes 4 one-hot inputs (I0–I3) into 2-bit binary (Y1, Y0). I3 has highest priority.', difficulty: 'hard' as const, category: 'Data Encoding', tags: ['encoder', 'priority', 'combinational'], inputs: ['I0', 'I1', 'I2', 'I3'], outputs: ['Y1', 'Y0'], gates: [{ id: 'Y1', type: 'OR' as const, inputs: ['I2', 'I3'], label: 'Y1' }, { id: 'Y0', type: 'OR' as const, inputs: ['I1', 'I3'], label: 'Y0' }], conceptualNotes: '4:2 priority encoder. Y1 = I2+I3, Y0 = I1+I3. Highest active input wins.' },
+            { title: '1-to-2 Demultiplexer', description: 'Routes one input to one of two outputs based on selector S.', difficulty: 'medium' as const, category: 'Data Routing', tags: ['DEMUX', 'combinational', 'selector'], inputs: ['IN', 'S'], outputs: ['Y0', 'Y1'], gates: [{ id: 'NOT_S', type: 'NOT' as const, inputs: ['S'], label: "S'" }, { id: 'Y0', type: 'AND' as const, inputs: ['IN', 'NOT_S'], label: "IN·S'" }, { id: 'Y1', type: 'AND' as const, inputs: ['IN', 'S'], label: 'IN·S' }], conceptualNotes: "DEMUX: Y0 = IN·S', Y1 = IN·S. Routes one input to multiple outputs. Opposite of MUX." },
+            { title: '2-bit Comparator (A=B)', description: 'Compares two 1-bit inputs A and B. Output EQ=1 when A equals B.', difficulty: 'medium' as const, category: 'Comparison', tags: ['comparator', 'XNOR', 'combinational'], inputs: ['A', 'B'], outputs: ['EQ'], gates: [{ id: 'EQ', type: 'XNOR' as const, inputs: ['A', 'B'], label: 'A=B' }], conceptualNotes: 'A 1-bit equality comparator uses XNOR: EQ = A⊙B = (A⊕B)\'. Output HIGH when A=B.' },
+            { title: 'SR Latch (NAND)', description: 'Basic storage element built from two cross-coupled NAND gates.', difficulty: 'hard' as const, category: 'Sequential', tags: ['latch', 'SR', 'NAND', 'sequential', 'memory'], inputs: ['S_bar', 'R_bar'], outputs: ['Q', 'Q_bar'], gates: [{ id: 'Q', type: 'NAND' as const, inputs: ['S_bar', 'Q_bar'], label: 'Q' }, { id: 'Q_bar', type: 'NAND' as const, inputs: ['R_bar', 'Q'], label: "Q'" }], conceptualNotes: "SR NAND latch: Active-low inputs. S̄=0,R̄=1 → Set (Q=1). S̄=1,R̄=0 → Reset (Q=0). S̄=1,R̄=1 → Hold. S̄=0,R̄=0 → Invalid (both outputs HIGH). Foundation of all sequential logic." },
+        ];
+
+        let created = 0;
+        let skipped = 0;
+
+        for (const data of DEFAULT_CIRCUITS) {
+            if (existingTitles.has(data.title)) {
+                skipped++;
+                continue;
+            }
+            await dlService.createCircuit(adminId, data);
+            created++;
+        }
+
+        res.json({ created, skipped, total: DEFAULT_CIRCUITS.length });
+    } catch (error) {
+        console.error('[Admin DL] Error seeding circuits:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+/**
+ * GET /api/admin/dl/sessions
+ * List all DL interview sessions (paginated).
+ * Query params: page, limit, userId?, circuitId?, status?
+ */
+router.get('/dl/sessions', async (req, res) => {
+    try {
+        const page = Math.max(parseInt(req.query.page as string) || 1, 1);
+        const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 20, 1), 100);
+        const userId = (req.query.userId as string | undefined)?.trim() || undefined;
+        const circuitId = (req.query.circuitId as string | undefined)?.trim() || undefined;
+        const status = (req.query.status as string | undefined)?.trim() || undefined;
+
+        const result = await dlService.listAllSessions(page, limit, { userId, circuitId, status });
+        res.json({
+            sessions: result.sessions,
+            pagination: {
+                page,
+                limit,
+                total: result.total,
+                totalPages: Math.ceil(result.total / limit),
+            },
+        });
+    } catch (error) {
+        console.error('[Admin DL] Error listing sessions:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 });

@@ -11,6 +11,10 @@ export default async function Layout({ children }: LayoutProps) {
   const hdrs = await headers();
   const { companyName } = await getAppConfig(hdrs);
   const user = await currentUser();
+
+  // Unauthenticated visitors see the landing page without the app shell
+  if (!user) return <>{children}</>;
+
   const isAdmin = user?.publicMetadata?.role === 'admin';
 
   return (

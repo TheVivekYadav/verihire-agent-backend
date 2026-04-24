@@ -79,6 +79,8 @@ services:
       CREDITS_PACK_MEDIUM: ${CREDITS_PACK_MEDIUM:-50}
       CREDITS_PACK_LARGE: ${CREDITS_PACK_LARGE:-200}
       CREDITS_PER_PURCHASE: ${CREDITS_PER_PURCHASE:-10}
+      JUDGE0_URL: ${JUDGE0_URL:-http://judge0-server:2358}
+      JUDGE0_AUTH_TOKEN: ${JUDGE0_AUTH_TOKEN:-verihire-judge0-secret}
     expose:
       - "8000"
     networks:
@@ -164,12 +166,68 @@ services:
     networks:
       - shared-net
 
+  # ─── Judge0 CE (code execution sandbox) ───────────────────────────────────
+  # Start with: docker compose --profile judge up -d
+  judge0-server:
+    image: judge0/judge0:1.13.1
+    volumes:
+      - ./judge0.conf:/judge0.conf:ro
+    privileged: true
+    restart: unless-stopped
+    profiles:
+      - judge
+    expose:
+      - "2358"
+    depends_on:
+      - judge0-db
+      - judge0-redis
+    networks:
+      - shared-net
+
+  judge0-workers:
+    image: judge0/judge0:1.13.1
+    command: ["./scripts/workers"]
+    volumes:
+      - ./judge0.conf:/judge0.conf:ro
+    privileged: true
+    restart: unless-stopped
+    profiles:
+      - judge
+    depends_on:
+      - judge0-db
+      - judge0-redis
+    networks:
+      - shared-net
+
+  judge0-db:
+    image: postgres:13
+    restart: unless-stopped
+    profiles:
+      - judge
+    environment:
+      POSTGRES_DB: judge0
+      POSTGRES_USER: judge0
+      POSTGRES_PASSWORD: ${JUDGE0_DB_PASSWORD:-judge0secret}
+    volumes:
+      - judge0_db_data:/var/lib/postgresql/data
+    networks:
+      - shared-net
+
+  judge0-redis:
+    image: redis:6
+    restart: unless-stopped
+    profiles:
+      - judge
+    networks:
+      - shared-net
+
 volumes:
   neo4j_data:
   qdrant_data:
   caddy_data:
   caddy_config:
   mongodb_data:
+  judge0_db_data:
 
 networks:
   shared-net:
